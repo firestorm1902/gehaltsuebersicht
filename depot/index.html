@@ -96,6 +96,7 @@ input.price{width:110px;text-align:right}
   </header>
   <input type="file" id="fileIn" accept=".csv,text/csv" class="hidden">
   <nav id="nav"></nav>
+  <div class="row hidden" id="searchRow" style="margin:-4px 0 14px"><input type="search" id="viewSearch" placeholder="Suchen: Wertpapier, ISIN, Typ, Datum, Betrag …" style="flex:1;min-width:0" autocomplete="off"><span class="muted" id="searchInfo"></span></div>
   <div id="empty" class="card hidden">
     <h2>Noch keine Daten</h2>
     <p>So kommst du an die Datei: Trade-Republic-App → Profil → Kontoauszüge → <b>Transaktionsexport</b> (CSV). Dann hier auf „CSV importieren“ tippen.</p>
@@ -114,7 +115,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.2.1";
+const VERSION = "1.3.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -405,6 +406,8 @@ function render(){
   const v = $("#views"); v.innerHTML = "";
   if(!STATE.rows.length) return;
   ({uebersicht:vOverview, einzahlungen:vDeposits, ertraege:vIncome, kosten:vCosts, depot:vDepot, sparplaene:vPlans, buchungen:vBookings})[current](v, year);
+  $("#searchRow").classList.toggle("hidden", current === "uebersicht" || current === "buchungen");
+  applySearch();
 }
 
 function vOverview(v, year){
@@ -551,6 +554,24 @@ async function fetchLivePrices(showResult){
   }catch(e){ if(showResult) alert("Kurse konnten nicht geladen werden: " + e.message); else console.warn(e); }
   finally{ fetching = false; if(btn){ btn.disabled = false; btn.textContent = "Kurse aktualisieren"; } }
 }
+
+/* ================= Suche in der aktuellen Ansicht ================= */
+// Filtert Tabellenzeilen und Anteilsbalken; Groß-/Kleinschreibung egal, mehrere Wörter = alle müssen vorkommen.
+function applySearch(){
+  const inp = $("#viewSearch"); if(!inp) return;
+  const words = inp.value.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0, total = 0;
+  document.querySelectorAll("#views table tr, #views .hb").forEach(el => {
+    if(el.querySelector("th")) return;
+    if(el.querySelector('td[colspan]')) return; // Hinweiszeilen wie „Keine …“
+    total++;
+    const text = (el.innerText + " " + [...el.querySelectorAll("input")].map(i => i.value + " " + (i.dataset.k || "")).join(" ")).toLowerCase();
+    const hit = words.every(w => text.includes(w));
+    el.style.display = hit ? "" : "none"; if(hit) shown++;
+  });
+  $("#searchInfo").textContent = words.length ? `${shown} von ${total}` : "";
+}
+$("#viewSearch").addEventListener("input", applySearch);
 
 /* ================= Steuerung ================= */
 function updateMeta(){
