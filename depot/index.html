@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Sicherheit: keine Netzwerkverbindungen erlaubt. Die Seite kann nichts laden und nichts senden. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'">
+<!-- Sicherheit: einzige erlaubte Verbindung ist CoinGecko (Kurse). Gesendet werden nur Kürzel, keine Beträge. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src https://api.coingecko.com; form-action 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Depot-Analyse</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -114,7 +114,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.1.3";
+const VERSION = "1.2.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -161,7 +161,7 @@ async function stored(){
   return null;
 }
 /* ================= Zustand ================= */
-let STATE = { rows:[], prices:{}, imported:null };
+let STATE = { rows:[], prices:{}, live:{}, imported:null };
 let replaceNext = false;
 
 /* ================= CSV-Parser ================= */
@@ -290,8 +290,9 @@ function analyse(rows, year){
   const holdings = Object.values(pos).map(p => {
     const qty = p.lots.reduce((s,l)=>s+l.qty,0), cost = p.lots.reduce((s,l)=>s+l.cost,0);
     const manual = STATE.prices[p.key];
-    const price = manual > 0 ? manual : p.lastPrice;
-    return {...p, qty, cost, price, manual: manual > 0, value: qty * price};
+    const live = (STATE.live || {})[p.key];
+    const price = manual > 0 ? manual : live ? live.price : p.lastPrice;
+    return {...p, qty, cost, price, manual: manual > 0, live: !(manual > 0) && live ? live : null, value: qty * price};
   }).filter(h => h.qty > 1e-6).sort((a,b) => b.value - a.value);
 
   const yr = all.filter(inYear);
@@ -420,7 +421,7 @@ function vOverview(v, year){
   </div>
   <div class="card"><h2>Depot heute (geschätzt)</h2>
     <div class="tiles" style="margin:0">${tile("Wert", fmtE(A.value))}${tile("Einstand offen", fmtE(A.costOpen))}${tile("Nicht realisiert", fmtE(unreal), cls(unreal))}</div>
-    <p class="note">Die CSV enthält keine aktuellen Kurse. Der Wert nutzt den letzten Kurs aus deinen eigenen Buchungen, außer du trägst unter „Depot“ aktuelle Kurse ein.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
+    <p class="note">Krypto-Kurse sind live (CoinGecko). ETFs und Aktien nutzen den letzten Kurs aus deinen Buchungen, außer du trägst unter „Depot“ einen aktuellen Kurs ein.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
   </div>
   <div class="card"><h2>Erträge pro Monat</h2><div id="c1"></div></div>`;
   const ks = monthKeys(A.yr);
@@ -476,17 +477,18 @@ function vDepot(v){
   const H = A.holdings;
   const byClass = {}; H.forEach(h => { const k = h.assetClass || "Unbekannt"; byClass[k] = (byClass[k]||0) + h.value; });
   v.innerHTML = `<div class="tiles">${tile("Positionen", H.length)}${tile("Wert (geschätzt)", fmtE(A.value))}${tile("Einstand", fmtE(A.costOpen))}${tile("Nicht realisiert", fmtE(A.value-A.costOpen), cls(A.value-A.costOpen))}</div>
-  <div class="card"><h2>Positionen</h2>
-  <p class="note">Kurs vorausgefüllt mit dem letzten Kurs aus deinen Buchungen (Datum darunter). Trag einen aktuellen Kurs ein, um den Wert genau zu machen. Wird verschlüsselt gespeichert.</p>
+  <div class="card"><div class="row"><h2 style="margin:0">Positionen</h2><span class="spacer"></span><button class="ghost" id="liveBtn">Kurse aktualisieren</button></div>
+  <p class="note">Krypto-Kurse kommen live von CoinGecko („live“ + Uhrzeit). ETFs und Aktien: letzter Kurs aus deinen Buchungen (Datum darunter) oder dein eigener Eintrag („manuell“). Ein eigener Eintrag hat Vorrang; Feld leeren, um wieder Live-/Buchungskurs zu nutzen.</p>
   <div class="tablewrap"><table><tr><th>Wertpapier</th><th class="n">Stück</th><th class="n">Einstand</th><th class="n">Ø Kaufkurs</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th></tr>
   ${H.map(h=>{const pnl = h.value - h.cost; return `<tr><td>${esc(h.name)}<br><span class="muted">${esc(h.symbol)}</span></td><td class="n">${fmtN(h.qty)}</td><td class="n">${fmtE(h.cost)}</td><td class="n">${fmtE(h.cost/h.qty)}</td>
-    <td class="n"><input class="price" type="number" step="any" data-k="${esc(h.key)}" value="${h.price?+h.price.toFixed(4):""}"><br><span class="muted">${h.manual?"manuell":esc(h.lastDate)}</span></td>
+    <td class="n"><input class="price" type="number" step="any" data-k="${esc(h.key)}" value="${h.price?+h.price.toFixed(4):""}"><br><span class="muted">${h.manual?"manuell":h.live?"live "+new Date(h.live.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):esc(h.lastDate)}</span></td>
     <td class="n">${fmtE(h.value)}</td><td class="n ${cls(pnl)}">${fmtE(pnl)}<br><span class="muted">${h.cost?(pnl/h.cost*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" %":""}</span></td></tr>`}).join("")}</table></div></div>
   <div class="card"><h2>Aufteilung nach Position</h2><div id="h1"></div></div>
   <div class="card"><h2>Aufteilung nach Anlageklasse</h2><div id="h2"></div></div>
   <div class="card"><h2>Realisierte Gewinne/Verluste (FIFO)</h2><div class="tablewrap"><table><tr><th>Datum</th><th>Wertpapier</th><th class="n">Stück</th><th class="n">Erlös</th><th class="n">Einstand</th><th class="n">G/V</th></tr>
   ${A.realized.slice().reverse().map(r=>`<tr><td>${r.date}</td><td>${esc(r.name)}${r.incomplete?' <span class="pill">Kauf fehlt in Datei</span>':""}</td><td class="n">${fmtN(r.qty)}</td><td class="n">${fmtE(r.proceeds)}</td><td class="n">${fmtE(r.cost)}</td><td class="n ${cls(r.pnl)}">${fmtE(r.pnl)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Keine Verkäufe im Zeitraum.</td></tr>'}</table></div>
   <p class="note">Vereinfachte Berechnung vor Gebühren und Steuern. Für die Steuererklärung gilt die Jahressteuerbescheinigung von Trade Republic.</p></div>`;
+  $("#liveBtn").addEventListener("click", () => fetchLivePrices(true));
   hbars($("#h1"), H.map(h => ({label:h.name, v:h.value})));
   hbars($("#h2"), Object.entries(byClass).sort((a,b)=>b[1]-a[1]).map(([k,x]) => ({label:k, v:x})));
   v.querySelectorAll("input.price").forEach(inp => inp.addEventListener("change", async () => {
@@ -528,6 +530,28 @@ function vBookings(v){
   $("#q").addEventListener("input", draw); draw();
 }
 
+/* ================= Live-Kurse (CoinGecko, nur Krypto) ================= */
+const COINGECKO_IDS = {BTC:"bitcoin",ETH:"ethereum",SOL:"solana",XRP:"ripple",ADA:"cardano",DOGE:"dogecoin",DOT:"polkadot",LTC:"litecoin",LINK:"chainlink",AVAX:"avalanche-2",BNB:"binancecoin",TRX:"tron",XLM:"stellar",UNI:"uniswap",SHIB:"shiba-inu",BCH:"bitcoin-cash",ETC:"ethereum-classic",ATOM:"cosmos",NEAR:"near",SUI:"sui",PEPE:"pepe",TON:"the-open-network",POL:"polygon-ecosystem-token",MATIC:"matic-network"};
+let fetching = false;
+async function fetchLivePrices(showResult){
+  if(fetching || !KEY) return; fetching = true;
+  const btn = $("#liveBtn"); if(btn){ btn.disabled = true; btn.textContent = "Lade Kurse …"; }
+  try{
+    const H = analyse(STATE.rows, "alle").holdings.filter(h => /CRYPTO/i.test(h.assetClass || ""));
+    const map = {}; H.forEach(h => { const id = COINGECKO_IDS[(h.symbol || "").toUpperCase()]; if(id) map[id] = h.key; });
+    const ids = Object.keys(map);
+    if(!ids.length){ if(showResult) alert("Keine Krypto-Positionen mit bekanntem Kürzel gefunden."); return; }
+    const res = await fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&ids=" + encodeURIComponent(ids.join(",")), {referrerPolicy:"no-referrer", credentials:"omit"});
+    if(!res.ok) throw new Error("CoinGecko antwortet mit " + res.status + (res.status === 429 ? " (zu viele Anfragen, später erneut)" : ""));
+    const data = await res.json(); const ts = Date.now(); let n = 0;
+    STATE.live = STATE.live || {};
+    for(const id of ids){ const p = data[id] && data[id].eur; if(p > 0){ STATE.live[map[id]] = {price:p, ts, src:"CoinGecko"}; n++; } }
+    await saveState(); render();
+    if(showResult) alert(n + " Krypto-Kurse aktualisiert.");
+  }catch(e){ if(showResult) alert("Kurse konnten nicht geladen werden: " + e.message); else console.warn(e); }
+  finally{ fetching = false; if(btn){ btn.disabled = false; btn.textContent = "Kurse aktualisieren"; } }
+}
+
 /* ================= Steuerung ================= */
 function updateMeta(){
   $("#meta").innerHTML = (STATE.rows.length ? `${STATE.rows.length} Buchungen · zuletzt importiert ${new Date(STATE.imported).toLocaleString("de-DE")}` : "") +
@@ -550,7 +574,7 @@ $("#restoreIn").addEventListener("change", async e => {
     const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(o.iv)}, k, unb64(o.ct));
     STATE = JSON.parse(dec.decode(pt)); KEY = k; SALT = salt;
     await saveState();
-    $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden"); fillYears(); render(); poke();
+    $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden"); fillYears(); render(); poke(); fetchLivePrices(false);
   }catch(err){ $("#lockErr").textContent = "Sicherung konnte nicht geöffnet werden (falsches Passwort oder falsche Datei)."; }
 });
 
@@ -614,7 +638,7 @@ async function unlock(){
       catch(e){ err.textContent = "Falsches Passwort."; await new Promise(r => setTimeout(r, 800)); return; }
     }
     $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden");
-    fillYears(); render(); poke();
+    fillYears(); render(); poke(); fetchLivePrices(false);
   } finally { $("#unlockBtn").disabled = false; }
 }
 $("#unlockBtn").addEventListener("click", unlock);
