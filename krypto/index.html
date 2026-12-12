@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Krypto-Zentrale v8.3</title>
+    <title>Krypto-Zentrale</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
     <style>
@@ -52,9 +52,12 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
+<script>const APP_VERSION = "8.4.0"; // bei jeder Änderung erhöhen
+document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="container">
-    <div style="display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 10px;">
+    <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 10px;">
+        <span id="appVersion" style="margin-right:auto; white-space:nowrap; font-size:0.7rem; font-weight:bold; color:var(--dim); border:1px solid var(--border); border-radius:99px; padding:3px 9px;"></span>
         <button class="btn-backup" onclick="exportKryptoData()">📤 Backup</button>
         <button class="btn-backup" onclick="document.getElementById('fileIn').click()">📥 Import</button>
         <input type="file" id="fileIn" style="display:none" onchange="importKryptoData(event)">

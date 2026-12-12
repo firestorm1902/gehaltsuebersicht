@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Finanz-Planer v6.3</title>
+    <title>Finanz-Planer Pockets</title>
     <style>
         :root {
             --bg: #000000; --card: #1c1c1e; --text: #ffffff;
@@ -88,10 +88,12 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
+<script>const APP_VERSION = "6.4.0"; // bei jeder Änderung erhöhen
+document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">
     <div class="header">
-        <div style="color: rgba(255,255,255,0.6); font-size: 0.9rem; margin-bottom: 6px; font-weight: 500;">Gesamtsaldo Pockets</div>
+        <div style="color: rgba(255,255,255,0.6); font-size: 0.9rem; margin-bottom: 6px; font-weight: 500;">Gesamtsaldo Pockets <span id="appVersion" style="display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:4px 9px;border-radius:99px;vertical-align:middle;margin-left:8px;background:rgba(255,255,255,.14);color:#fff"></span></div>
         <div id="mainBalance" class="total-amount">0,00 €</div>
         <div id="headerInterest" style="color: rgba(255,255,255,0.7); font-size: 0.85rem; margin-top: 6px;"></div>
         

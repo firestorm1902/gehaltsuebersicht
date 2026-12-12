@@ -915,11 +915,13 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
+<script>const APP_VERSION = "14.1.0"; // bei jeder Änderung erhöhen
+document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
     <div class="container header-top">
       <div class="header-title">
-        <h1>Freistellungsaufträge &amp; Zinsrechner</h1>
+        <h1>Freistellungsaufträge &amp; Zinsrechner <span id="appVersion" style="display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:4px 9px;border-radius:99px;vertical-align:middle;margin-left:8px;background:rgba(255,255,255,.18);color:inherit"></span></h1>
         <p>Sparer-Pauschbetrag aufteilen &amp; Jahresend-Zinsen je Konto prognostizieren</p>
       </div>
       <div class="controls-bar">
