@@ -209,7 +209,7 @@ details{margin-top:18px}summary{cursor:pointer;color:var(--acc);min-height:44px;
 
 <section class="band" style="border-top:1px solid var(--rule)">
   <h2>Alle Monate</h2>
-  <div class="row" style="gap:8px;margin:-4px 0 10px;align-items:center"><input type="search" id="listSearch" placeholder="Monat oder Betrag suchen, z. B. „2025“ oder „März“" autocomplete="off" style="flex:1;min-width:0"><span class="hint" id="listSearchInfo" style="margin:0;white-space:nowrap"></span></div>
+  <div class="row" style="gap:8px;margin:-4px 0 10px;align-items:center"><input type="search" id="listSearch" placeholder="Suchen, z. B. 2025 oder März" autocomplete="off" style="flex:1;min-width:0"><span class="hint" id="listSearchInfo" style="margin:0;white-space:nowrap"></span></div>
   <div id="list"></div>
 </section>
 
@@ -244,7 +244,7 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.20.1';
+const VERSION='1.20.2';
 const CHANGELOG=[
   ['1.16.0','27.11.2026','Steuertarif, Beitragsbemessungsgrenzen, Pauschbeträge und Umlagen kommen ebenfalls aus werte.json und werden zum Jahreswechsel automatisch aktualisiert.'],
   ['1.15.0','27.11.2026','Tarif- und Rechenwerte (ERA-Tabelle, Tariferhöhungen, T-ZUG B, Rentenwert, Inflation, Krankenkassen, Verdienststatistik) kommen aus der Datei werte.json und werden monatlich automatisch aktualisiert. Hinweis bei neuen Werten.'],

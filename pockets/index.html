@@ -29,13 +29,14 @@
         .pocket-main { display: flex; align-items: center; width: 100%; }
         .icon-box { width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; margin-right: 15px; }
         .details { flex: 1; }
-        .name { font-size: 1.05rem; font-weight: 600; }
+        .name { font-size: 1.05rem; font-weight: 600; overflow-wrap: anywhere; }
+        @media (max-width: 380px) { .icon-box { width: 38px; height: 38px; margin-right: 10px; } .item { padding: 14px; } .pocket-card { margin: 0 10px 16px; } .add-form { margin: 0 10px; } }
         .input-group { text-align: right; margin-right: 8px; }
-        .editable-val { background: transparent; border: none; color: white; font-weight: 700; font-size: 1.1rem; text-align: right; width: 100px; outline: none; }
+        .editable-val { background: transparent; border: none; color: white; font-weight: 700; font-size: 1.1rem; text-align: right; width: 100px; max-width: 28vw; outline: none; }
         .monthly-add { background: rgba(48, 209, 88, 0.15); border: none; color: var(--green); font-size: 0.8rem; padding: 4px 8px; border-radius: 8px; width: 60px; text-align: center; margin-top: 6px; font-weight: 700; }
         
         /* Extra-Buchung Controls */
-        .extra-row { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.05); }
+        .extra-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.05); }
         .extra-label { font-size: 0.75rem; color: var(--dim); font-weight: 500; }
         .extra-input-group { display: flex; gap: 6px; align-items: center; }
         .extra-input { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: white; padding: 6px 10px; border-radius: 8px; font-size: 0.85rem; width: 65px; text-align: right; outline: none; }
@@ -102,7 +103,7 @@
     </div>
 
     <div style="margin: 20px 16px 0; display:flex; gap:8px; align-items:center;">
-        <input type="search" id="pocketSearch" class="form-input" placeholder="🔍 Suchen: Pocket, Notiz, Datum, Betrag" autocomplete="off" style="flex:1;">
+        <input type="search" id="pocketSearch" class="form-input" placeholder="🔍 Suchen …" autocomplete="off" style="flex:1;">
         <span id="pocketSearchInfo" style="font-size:0.75rem;color:var(--dim);white-space:nowrap;"></span>
     </div>
     <div class="section-title">Aktive Pockets</div>
