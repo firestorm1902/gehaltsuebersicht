@@ -24,6 +24,19 @@ async function call(method, path, body) {
   return json;
 }
 
+// Testmodus: KURSE_PROBE="EUNL,EUNL.DE,…" prüft, welche Kennungen Eulerpool versteht, und beendet sich ohne Datei zu schreiben
+if (process.env.KURSE_PROBE) {
+  const ids = process.env.KURSE_PROBE.split(',').map(x => x.trim()).filter(Boolean);
+  try { console.log('BULK', short(await call('POST', '/market/quotes/bulk', { isins: ids }))); } catch (e) { console.log('BULK FEHLER', e.message); }
+  for (const id of ids) {
+    for (const path of [`/market/quotes/exchanges/${encodeURIComponent(id)}`, `/etf/profile/${encodeURIComponent(id)}`, `/equity/search?q=${encodeURIComponent(id)}`]) {
+      try { console.log('PROBE', path, short(await call('GET', path))); } catch (e) { console.log('PROBE', path, 'FEHLER', e.message.slice(0, 120)); }
+      await sleep(250);
+    }
+  }
+  process.exit(0);
+}
+
 // Antwort der Bulk-Abfrage in eine Liste {isin, price, currency, timestamp, name} bringen (Form ist nicht ganz eindeutig dokumentiert)
 function normalize(data) {
   const out = [];
