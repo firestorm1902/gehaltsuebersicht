@@ -1,4 +1,4 @@
-// Gemeinsame App-Kacheln unten auf jeder Seite: große Bild-Links zu den jeweils anderen Apps. Ohne externe Abhängigkeiten.
+// Schwebender App-Knopf: öffnet ein Menü mit allen Apps als große Bild-Links. Ohne externe Abhängigkeiten.
 (function () {
   var me = document.currentScript;
   var root = new URL('.', me.src);
@@ -16,34 +16,54 @@
   var here = location.pathname.replace(/index\.html$/, '');
   var css = document.createElement('style');
   css.textContent =
-    '.appnav{display:flex;gap:10px;overflow-x:auto;padding:16px 12px;padding-bottom:calc(16px + env(safe-area-inset-bottom));margin-top:24px;' +
-    'background:#111;border-top:1px solid #2a2a2a;font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;' +
-    'scrollbar-width:none;position:relative;z-index:50;justify-content:center}' +
-    '.appnav::-webkit-scrollbar{display:none}' +
-    '.appnav a{flex:0 0 76px;display:flex;flex-direction:column;align-items:center;gap:6px;color:#e6e6e6;text-decoration:none;text-align:center}' +
-    '.appnav svg{width:60px;height:60px;display:block;border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.4)}' +
-    '.appnav a:active svg{transform:scale(.94)}';
+    '.appfab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:900;width:56px;height:56px;border-radius:50%;' +
+    'border:1px solid rgba(255,255,255,.22);background:#191919;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}' +
+    '.appfab svg{width:24px;height:24px}.appfab:active{transform:scale(.94)}' +
+    '.appmenu-bg{position:fixed;inset:0;z-index:901;background:rgba(0,0,0,.45);display:none}' +
+    '.appmenu{position:fixed;right:16px;z-index:902;background:#1c1c1e;color:#eee;border:1px solid #333;border-radius:20px;padding:16px;' +
+    'box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;width:min(320px,calc(100vw - 32px))}' +
+    '.appmenu.open,.appmenu-bg.open{display:block}' +
+    '.appmenu .t{font-size:13px;color:#9a9a9a;margin:0 0 12px 2px}' +
+    '.appmenu .g{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px}' +
+    '.appmenu a{display:flex;flex-direction:column;align-items:center;gap:6px;color:#eee;text-decoration:none;text-align:center;padding:4px;border-radius:14px}' +
+    '.appmenu a.on{background:#2c2c2e}.appmenu a.on span::after{content:" ✓"}' +
+    '.appmenu svg{width:60px;height:60px;display:block;border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.4)}' +
+    '.appmenu a:active svg{transform:scale(.94)}';
   document.head.appendChild(css);
-  var nav = document.createElement('nav');
-  nav.className = 'appnav';
-  nav.setAttribute('aria-label', 'Andere Apps');
+
+  var fab = document.createElement('button');
+  fab.type = 'button'; fab.className = 'appfab';
+  fab.setAttribute('aria-label', 'Alle Apps anzeigen'); fab.setAttribute('aria-expanded', 'false');
+  fab.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>';
+  var bg = document.createElement('div'); bg.className = 'appmenu-bg';
+  var menu = document.createElement('nav'); menu.className = 'appmenu'; menu.setAttribute('aria-label', 'Apps');
+  var grid = '<div class="t">Apps</div><div class="g">';
   apps.forEach(function (a) {
-    var url = new URL(a[0], root);
-    if (url.pathname === here) return; // nur die jeweils anderen Apps
-    var link = document.createElement('a');
-    link.href = url.pathname;
-    link.setAttribute('aria-label', a[1] + ' öffnen');
-    link.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true">' + ICON[a[2]] + '</svg><span>' + a[1] + '</span>';
-    nav.appendChild(link);
+    var url = new URL(a[0], root), on = url.pathname === here;
+    grid += '<a href="' + url.pathname + '"' + (on ? ' class="on" aria-current="page"' : '') + '><svg viewBox="0 0 64 64" aria-hidden="true">' + ICON[a[2]] + '</svg><span>' + a[1] + '</span></a>';
   });
+  menu.innerHTML = grid + '</div>';
+
+  function setOpen(o) {
+    menu.classList.toggle('open', o); bg.classList.toggle('open', o);
+    fab.setAttribute('aria-expanded', o ? 'true' : 'false');
+    if (o) menu.style.bottom = (parseFloat(getComputedStyle(fab).bottom) + 68) + 'px';
+  }
+  fab.addEventListener('click', function () { setOpen(!menu.classList.contains('open')); });
+  bg.addEventListener('click', function () { setOpen(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+
   function place() {
-    document.body.appendChild(nav);
-    // Platz lassen, falls die Seite unten fest angeheftete Knöpfe hat (z. B. Krypto)
-    var fixed = Array.prototype.some.call(document.body.querySelectorAll('*'), function (el) {
-      var cs = getComputedStyle(el);
-      return cs.position === 'fixed' && el.getBoundingClientRect().bottom >= innerHeight - 60 && el.offsetHeight > 0 && el.offsetHeight < innerHeight / 2;
+    document.body.appendChild(bg); document.body.appendChild(menu); document.body.appendChild(fab);
+    // Über fest angehefteten Knopfleisten unten schweben (z. B. Krypto)
+    var lift = 0;
+    Array.prototype.forEach.call(document.body.querySelectorAll('*'), function (el) {
+      if (el === fab || el === menu || el === bg) return;
+      var cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      if (cs.position === 'fixed' && r.bottom >= innerHeight - 60 && el.offsetHeight > 0 && el.offsetHeight < innerHeight / 2 && r.right > innerWidth - 90)
+        lift = Math.max(lift, innerHeight - r.top);
     });
-    if (fixed) nav.style.paddingBottom = 'calc(96px + env(safe-area-inset-bottom))';
+    if (lift) fab.style.bottom = 'calc(' + (lift + 12) + 'px + env(safe-area-inset-bottom))';
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', place); else place();
 })();
