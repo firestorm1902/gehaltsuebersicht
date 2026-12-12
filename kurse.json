@@ -1,0 +1,154 @@
+{
+ "quelle": "Eulerpool (Free-Plan, ggf. verzögert); Umrechnung EZB-Referenzkurs",
+ "stand": "2026-12-12T12:23:32.855Z",
+ "kurse": {
+  "IE00B4L5Y983": {
+   "name": "",
+   "preis": 104.7,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
+   "zeit": "+058913-11-26T08:00:00.000Z"
+  },
+  "IE00B4L5YC18": {
+   "name": "",
+   "preis": 55.16,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
+   "zeit": "+058913-11-26T08:00:00.000Z"
+  },
+  "IE00B5BMR087": {
+   "name": "",
+   "preis": 705,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
+   "zeit": "+058913-11-26T08:00:00.000Z"
+  },
+  "LU0908500753": {
+   "name": "",
+   "preis": 317.2,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
+   "zeit": "+058913-11-26T08:00:00.000Z"
+  },
+  "IE00B8GKDB10": {
+   "name": "",
+   "preis": 0.6846,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
+   "zeit": "+058913-11-26T08:00:00.000Z"
+  },
+  "IE00BK5BQT80": {
+   "name": "",
+   "preis": 176.58,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
+   "zeit": "+058913-11-26T08:00:00.000Z"
+  },
+  "IE00BGV5VN51": {
+   "name": "",
+   "preis": 194.78,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
+   "zeit": "+058913-11-26T08:00:00.000Z"
+  },
+  "IE00B4ND3602": {
+   "name": "",
+   "preis": 72.355,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
+   "zeit": "+058913-11-26T08:00:00.000Z"
+  },
+  "IE00B1FZS798": {
+   "name": "",
+   "preis": 1.2788,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
+   "zeit": "+058913-11-26T08:00:00.000Z"
+  },
+  "US0378331005": {
+   "name": "Apple Inc",
+   "preis": 315.5545,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 341.42999267578125,
+    "waehrung": "USD"
+   },
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "zeit": "2026-12-10T14:30:00.000Z"
+  },
+  "US8522341036": {
+   "name": "Block Inc",
+   "preis": 68.1146,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 73.69999694824219,
+    "waehrung": "USD"
+   },
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "zeit": "2026-12-10T14:30:00.000Z"
+  },
+  "BE0003604155": {
+   "name": "Lotus Bakeries NV",
+   "preis": 15020,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
+   "zeit": "2026-12-10T08:00:00.000Z"
+  },
+  "US5949181045": {
+   "name": "Microsoft Corp",
+   "preis": 408.1331,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 441.6000061035156,
+    "waehrung": "USD"
+   },
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "zeit": "2026-12-10T14:30:00.000Z"
+  },
+  "US67066G1040": {
+   "name": "NVIDIA Corp",
+   "preis": 116.0536,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 125.56999969482422,
+    "waehrung": "USD"
+   },
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "zeit": "2026-12-10T14:30:00.000Z"
+  },
+  "US6974351057": {
+   "name": "Palo Alto Networks Inc",
+   "preis": 405.841,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 439.1199951171875,
+    "waehrung": "USD"
+   },
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "zeit": "2026-12-10T14:30:00.000Z"
+  },
+  "US5949724083": {
+   "name": "Strategy Inc",
+   "preis": 59.4547,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 64.33000183105469,
+    "waehrung": "USD"
+   },
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "zeit": "2026-12-10T14:30:00.000Z"
+  },
+  "US92826C8394": {
+   "name": "Visa Inc",
+   "preis": 397.8836,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 430.510009765625,
+    "waehrung": "USD"
+   },
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "zeit": "2026-12-10T14:30:00.000Z"
+  }
+ },
+ "fehler": {}
+}
