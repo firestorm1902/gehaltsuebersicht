@@ -1,185 +1,246 @@
 {
  "quelle": "Eulerpool (Free-Plan, ggf. verzögert); Umrechnung EZB-Referenzkurs",
- "stand": "2026-12-12T12:26:11.535Z",
+ "stand": "2026-12-12T12:27:30.469Z",
  "kurse": {
   "IE00B4L5Y983": {
    "name": "",
-   "preis": 125.3817,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "verlauf",
+   "roh": {
     "preis": 104.7,
     "waehrung": "GBP"
    },
-   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
-   "zeit": "2026-12-11T08:00:00.000Z"
+   "zeit": "2026-12-11T08:00:00.000Z",
+   "kandidaten": {
+    "EUR": 104.7,
+    "USD": 96.7652,
+    "GBP": 125.3817,
+    "GBX": 1.2538
+   },
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "IE00B4L5YC18": {
    "name": "",
-   "preis": 66.0559,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "verlauf",
+   "roh": {
     "preis": 55.15999984741211,
     "waehrung": "GBP"
    },
-   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
-   "zeit": "2026-12-11T08:00:00.000Z"
+   "zeit": "2026-12-11T08:00:00.000Z",
+   "kandidaten": {
+    "EUR": 55.16,
+    "USD": 50.9797,
+    "GBP": 66.0559,
+    "GBX": 0.6606
+   },
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "IE00B5BMR087": {
    "name": "",
-   "preis": 844.2608,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "verlauf",
+   "roh": {
     "preis": 705,
     "waehrung": "GBP"
    },
-   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
-   "zeit": "2026-12-11T08:00:00.000Z"
+   "zeit": "2026-12-11T08:00:00.000Z",
+   "kandidaten": {
+    "EUR": 705,
+    "USD": 651.5712,
+    "GBP": 844.2608,
+    "GBX": 8.4426
+   },
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "LU0908500753": {
    "name": "",
-   "preis": 293.1608,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "verlauf",
+   "roh": {
     "preis": 317.20001220703125,
     "waehrung": "USD"
    },
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "zeit": "2026-12-11T08:00:00.000Z"
+   "zeit": "2026-12-11T08:00:00.000Z",
+   "kandidaten": {
+    "EUR": 317.2,
+    "USD": 293.1608,
+    "GBP": 379.8575,
+    "GBX": 3.7986
+   },
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "IE00B8GKDB10": {
    "name": "",
-   "preis": 0.8199,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "verlauf",
+   "roh": {
     "preis": 0.6846499633789063,
     "waehrung": "GBP"
    },
-   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
-   "zeit": "2026-12-11T08:00:00.000Z"
+   "zeit": "2026-12-11T08:00:00.000Z",
+   "kandidaten": {
+    "EUR": 0.6846,
+    "USD": 0.6328,
+    "GBP": 0.8199,
+    "GBX": 0.0082
+   },
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "IE00BK5BQT80": {
    "name": "",
-   "preis": 211.4604,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "verlauf",
+   "roh": {
     "preis": 176.5800018310547,
     "waehrung": "GBP"
    },
-   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
-   "zeit": "2026-12-11T08:00:00.000Z"
+   "zeit": "2026-12-11T08:00:00.000Z",
+   "kandidaten": {
+    "EUR": 176.58,
+    "USD": 163.1978,
+    "GBP": 211.4604,
+    "GBX": 2.1146
+   },
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "IE00BGV5VN51": {
    "name": "",
-   "preis": 194.78,
-   "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "2026-12-11T08:00:00.000Z"
+   "quelle": "verlauf",
+   "roh": {
+    "preis": 194.77999877929688,
+    "waehrung": "EUR"
+   },
+   "zeit": "2026-12-11T08:00:00.000Z",
+   "kandidaten": {
+    "EUR": 194.78,
+    "USD": 180.0185,
+    "GBP": 233.2555,
+    "GBX": 2.3326
+   },
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "IE00B4ND3602": {
    "name": "",
-   "preis": 86.6475,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "verlauf",
+   "roh": {
     "preis": 72.3550033569336,
     "waehrung": "GBP"
    },
-   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
-   "zeit": "2026-12-11T08:00:00.000Z"
+   "zeit": "2026-12-11T08:00:00.000Z",
+   "kandidaten": {
+    "EUR": 72.355,
+    "USD": 66.8715,
+    "GBP": 86.6475,
+    "GBX": 0.8665
+   },
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "IE00B1FZS798": {
    "name": "",
-   "preis": 1.5314,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "verlauf",
+   "roh": {
     "preis": 1.2787999725341797,
     "waehrung": "GBP"
    },
-   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
-   "zeit": "2026-12-11T08:00:00.000Z"
+   "zeit": "2026-12-11T08:00:00.000Z",
+   "kandidaten": {
+    "EUR": 1.2788,
+    "USD": 1.1819,
+    "GBP": 1.5314,
+    "GBX": 0.0153
+   },
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "US0378331005": {
    "name": "Apple Inc",
-   "preis": 315.5545,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "bulk",
+   "roh": {
     "preis": 341.42999267578125,
     "waehrung": "USD"
    },
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "zeit": "2026-12-10T14:30:00.000Z"
+   "zeit": "2026-12-10T14:30:00.000Z",
+   "preis": 315.5545,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
   "US8522341036": {
    "name": "Block Inc",
-   "preis": 68.1146,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "bulk",
+   "roh": {
     "preis": 73.69999694824219,
     "waehrung": "USD"
    },
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "zeit": "2026-12-10T14:30:00.000Z"
+   "zeit": "2026-12-10T14:30:00.000Z",
+   "preis": 68.1146,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
   "BE0003604155": {
    "name": "Lotus Bakeries NV",
+   "quelle": "bulk",
+   "roh": {
+    "preis": 15020,
+    "waehrung": "EUR"
+   },
+   "zeit": "2026-12-10T08:00:00.000Z",
    "preis": 15020,
    "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "2026-12-10T08:00:00.000Z"
+   "boerse": "Eulerpool"
   },
   "US5949181045": {
    "name": "Microsoft Corp",
-   "preis": 408.1331,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "bulk",
+   "roh": {
     "preis": 441.6000061035156,
     "waehrung": "USD"
    },
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "zeit": "2026-12-10T14:30:00.000Z"
+   "zeit": "2026-12-10T14:30:00.000Z",
+   "preis": 408.1331,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
   "US67066G1040": {
    "name": "NVIDIA Corp",
-   "preis": 116.0536,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "bulk",
+   "roh": {
     "preis": 125.56999969482422,
     "waehrung": "USD"
    },
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "zeit": "2026-12-10T14:30:00.000Z"
+   "zeit": "2026-12-10T14:30:00.000Z",
+   "preis": 116.0536,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
   "US6974351057": {
    "name": "Palo Alto Networks Inc",
-   "preis": 405.841,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "bulk",
+   "roh": {
     "preis": 439.1199951171875,
     "waehrung": "USD"
    },
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "zeit": "2026-12-10T14:30:00.000Z"
+   "zeit": "2026-12-10T14:30:00.000Z",
+   "preis": 405.841,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
   "US5949724083": {
    "name": "Strategy Inc",
-   "preis": 59.4547,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "bulk",
+   "roh": {
     "preis": 64.33000183105469,
     "waehrung": "USD"
    },
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "zeit": "2026-12-10T14:30:00.000Z"
+   "zeit": "2026-12-10T14:30:00.000Z",
+   "preis": 59.4547,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
   "US92826C8394": {
    "name": "Visa Inc",
-   "preis": 397.8836,
-   "waehrung": "EUR",
-   "original": {
+   "quelle": "bulk",
+   "roh": {
     "preis": 430.510009765625,
     "waehrung": "USD"
    },
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "zeit": "2026-12-10T14:30:00.000Z"
+   "zeit": "2026-12-10T14:30:00.000Z",
+   "preis": 397.8836,
+   "waehrung": "EUR",
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   }
  },
  "fehler": {}
