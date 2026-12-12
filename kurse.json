@@ -1,69 +1,69 @@
 {
  "quelle": "Eulerpool (Free-Plan, ggf. verzögert); Umrechnung EZB-Referenzkurs",
- "stand": "2026-12-12T12:23:32.855Z",
+ "stand": "2026-12-12T12:25:24.040Z",
  "kurse": {
   "IE00B4L5Y983": {
    "name": "",
    "preis": 104.7,
-   "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "+058913-11-26T08:00:00.000Z"
+   "waehrung": "",
+   "boerse": "Eulerpool (Währung unbekannt)",
+   "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00B4L5YC18": {
    "name": "",
    "preis": 55.16,
-   "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "+058913-11-26T08:00:00.000Z"
+   "waehrung": "",
+   "boerse": "Eulerpool (Währung unbekannt)",
+   "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00B5BMR087": {
    "name": "",
    "preis": 705,
-   "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "+058913-11-26T08:00:00.000Z"
+   "waehrung": "",
+   "boerse": "Eulerpool (Währung unbekannt)",
+   "zeit": "2026-12-11T08:00:00.000Z"
   },
   "LU0908500753": {
    "name": "",
    "preis": 317.2,
-   "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "+058913-11-26T08:00:00.000Z"
+   "waehrung": "",
+   "boerse": "Eulerpool (Währung unbekannt)",
+   "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00B8GKDB10": {
    "name": "",
    "preis": 0.6846,
-   "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "+058913-11-26T08:00:00.000Z"
+   "waehrung": "",
+   "boerse": "Eulerpool (Währung unbekannt)",
+   "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00BK5BQT80": {
    "name": "",
    "preis": 176.58,
-   "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "+058913-11-26T08:00:00.000Z"
+   "waehrung": "",
+   "boerse": "Eulerpool (Währung unbekannt)",
+   "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00BGV5VN51": {
    "name": "",
    "preis": 194.78,
-   "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "+058913-11-26T08:00:00.000Z"
+   "waehrung": "",
+   "boerse": "Eulerpool (Währung unbekannt)",
+   "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00B4ND3602": {
    "name": "",
    "preis": 72.355,
-   "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "+058913-11-26T08:00:00.000Z"
+   "waehrung": "",
+   "boerse": "Eulerpool (Währung unbekannt)",
+   "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00B1FZS798": {
    "name": "",
    "preis": 1.2788,
-   "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "zeit": "+058913-11-26T08:00:00.000Z"
+   "waehrung": "",
+   "boerse": "Eulerpool (Währung unbekannt)",
+   "zeit": "2026-12-11T08:00:00.000Z"
   },
   "US0378331005": {
    "name": "Apple Inc",
