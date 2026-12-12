@@ -1,4 +1,4 @@
-// Gemeinsame App-Kacheln: große Bild-Links zu den jeweils anderen Apps. Ohne externe Abhängigkeiten.
+// Gemeinsame App-Kacheln unten auf jeder Seite: große Bild-Links zu den jeweils anderen Apps. Ohne externe Abhängigkeiten.
 (function () {
   var me = document.currentScript;
   var root = new URL('.', me.src);
@@ -16,8 +16,8 @@
   var here = location.pathname.replace(/index\.html$/, '');
   var css = document.createElement('style');
   css.textContent =
-    '.appnav{display:flex;gap:10px;overflow-x:auto;padding:12px;padding-top:calc(12px + env(safe-area-inset-top));' +
-    'background:#111;border-bottom:1px solid #2a2a2a;font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;' +
+    '.appnav{display:flex;gap:10px;overflow-x:auto;padding:16px 12px;padding-bottom:calc(16px + env(safe-area-inset-bottom));margin-top:24px;' +
+    'background:#111;border-top:1px solid #2a2a2a;font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;' +
     'scrollbar-width:none;position:relative;z-index:50;justify-content:center}' +
     '.appnav::-webkit-scrollbar{display:none}' +
     '.appnav a{flex:0 0 76px;display:flex;flex-direction:column;align-items:center;gap:6px;color:#e6e6e6;text-decoration:none;text-align:center}' +
@@ -36,5 +36,14 @@
     link.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true">' + ICON[a[2]] + '</svg><span>' + a[1] + '</span>';
     nav.appendChild(link);
   });
-  me.parentNode.insertBefore(nav, me);
+  function place() {
+    document.body.appendChild(nav);
+    // Platz lassen, falls die Seite unten fest angeheftete Knöpfe hat (z. B. Krypto)
+    var fixed = Array.prototype.some.call(document.body.querySelectorAll('*'), function (el) {
+      var cs = getComputedStyle(el);
+      return cs.position === 'fixed' && el.getBoundingClientRect().bottom >= innerHeight - 60 && el.offsetHeight > 0 && el.offsetHeight < innerHeight / 2;
+    });
+    if (fixed) nav.style.paddingBottom = 'calc(96px + env(safe-area-inset-bottom))';
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', place); else place();
 })();
