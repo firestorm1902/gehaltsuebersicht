@@ -2760,12 +2760,14 @@
       render();
     });
 
+    // Dateiname: Freistellung_Backup_JJJJMMTTHHMM.json (lokale Zeit)
+    const backupName = (app, ext = "json") => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${app}_Backup_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}.${ext}`; };
     document.getElementById("exportBtn").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `freistellungsauftraege-backup-${state.selectedYear}.json`;
+      a.download = backupName("Freistellung");
       a.click();
       URL.revokeObjectURL(url);
     });

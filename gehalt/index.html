@@ -245,8 +245,9 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.21.1';
+const VERSION='1.21.2';
 const CHANGELOG=[
+  ['1.21.2','12.12.2026','Backup-Dateien heißen jetzt Gehalt_Backup_JJJJMMTTHHMM.json.'],
   ['1.21.1','12.12.2026','Updates werden automatisch übernommen, ohne „Neu laden“ zu tippen.'],
   ['1.21.0','12.12.2026','PIN-Sperre ist jetzt optional und standardmäßig aus; unter „Sicherheit“ ein- und ausschaltbar.'],
   ['1.16.0','27.11.2026','Steuertarif, Beitragsbemessungsgrenzen, Pauschbeträge und Umlagen kommen ebenfalls aus werte.json und werden zum Jahreswechsel automatisch aktualisiert.'],
@@ -417,9 +418,11 @@ function importText(t){
   for(const[k,v]of ent)data[k]=v;lsSave();render();toast(ent.length+' Monate'+(ns?' und '+ns+' Abrechnungen':'')+' importiert');
 }
 $('impBtn').addEventListener('click',()=>importText($('io').value));
+// Dateiname: Gehalt_Backup_JJJJMMTTHHMM.json (lokale Zeit)
+const backupName = (app, ext = "json") => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${app}_Backup_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}.${ext}`; };
 $('fileBtn').addEventListener('click',()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(backup())],{type:'application/json'}));
-  a.download='gehalt-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();
+  a.download=backupName('Gehalt');document.body.append(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
 });
 $('openBtn').addEventListener('click',()=>$('fileIn').click());

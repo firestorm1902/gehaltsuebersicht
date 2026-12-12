@@ -379,11 +379,13 @@
         render();
     }
 
+    // Dateiname: Pockets_Backup_JJJJMMTTHHMM.json (lokale Zeit)
+    const backupName = (app, ext = "json") => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${app}_Backup_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}.${ext}`; };
     function exportData() {
         const blob = new Blob([JSON.stringify(state)], {type: 'application/json'});
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `finanz_backup.json`;
+        a.download = backupName("Pockets");
         a.click();
     }
 

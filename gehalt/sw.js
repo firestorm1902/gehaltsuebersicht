@@ -1,5 +1,5 @@
 // Version hier UND in index.html (VERSION) erhöhen, damit Geräte das Update bekommen.
-const VERSION = '1.21.1';
+const VERSION = '1.21.2';
 const CACHE = 'gehaltapp-' + VERSION; // Präfix neu seit Umzug nach /gehalt/
 const ASSETS = [
   './',

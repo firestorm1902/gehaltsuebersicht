@@ -104,7 +104,7 @@ input.price{width:110px;text-align:right}
   <input type="password" id="pw1" autocomplete="new-password" placeholder="Passwort / PIN">
   <input type="password" id="pw2" autocomplete="new-password" placeholder="Wiederholen" class="hidden">
   <div class="err" id="lockErr"></div>
-  <div class="row"><button id="unlockBtn">Entsperren</button><button class="ghost" id="restoreBtn">Sicherung laden</button><input type="file" id="restoreIn" class="hidden"><span class="spacer"></span><button class="danger hidden" id="resetBtn">Alles löschen</button></div>
+  <div class="row"><button id="unlockBtn">Entsperren</button><button class="ghost" id="restoreBtn">Backup laden</button><input type="file" id="restoreIn" class="hidden"><span class="spacer"></span><button class="danger hidden" id="resetBtn">Alles löschen</button></div>
   <p class="note">Alles bleibt auf diesem Gerät. Die Seite darf technisch nur die eigene Kursdatei und CoinGecko abrufen (ohne Beträge). Mit Passwort-Sperre sind die Daten mit AES-256 verschlüsselt; vergisst du das Passwort, sind sie verloren (dann einfach neu importieren).</p>
 </div>
 
@@ -129,8 +129,8 @@ input.price{width:110px;text-align:right}
     <div class="row">
       <span class="muted" id="meta"></span><span class="spacer"></span>
       <button class="ghost" id="clearBtn">Daten ersetzen beim nächsten Import</button>
-      <button class="ghost" id="backupBtn">Sicherung speichern</button>
-      <button class="ghost" id="restoreBtn2">Sicherung laden</button>
+      <button class="ghost" id="backupBtn">Backup speichern</button>
+      <button class="ghost" id="restoreBtn2">Backup laden</button>
       <button class="ghost" id="pwToggle">Passwort-Sperre einschalten</button>
       <button class="danger" id="wipeBtn">Alle Daten löschen</button>
     </div>
@@ -140,7 +140,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.8.1";
+const VERSION = "1.8.2";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -183,7 +183,7 @@ async function saveState(){
   try{ await idbSet(blob); try{ localStorage.removeItem(STORE_KEY); }catch(e){} STORE_ERR = ""; return; }catch(e){ errs.push("IndexedDB: " + ((e && e.name) || e)); }
   try{ localStorage.setItem(STORE_KEY, blob); STORE_ERR = ""; return; }catch(e){ errs.push("localStorage: " + (e.name || e.message)); }
   STORE_ERR = errs.join(", ");
-  if(!warned){ warned = true; alert("Dieser Browser erlaubt der Seite kein Speichern (" + STORE_ERR + "). Häufige Ursache: Website-Daten/Cookies blockiert oder der lokale Server sperrt Speicher. Nutze unten „Sicherung speichern“, sonst sind die Daten nach dem Schließen weg."); }
+  if(!warned){ warned = true; alert("Dieser Browser erlaubt der Seite kein Speichern (" + STORE_ERR + "). Häufige Ursache: Website-Daten/Cookies blockiert oder der lokale Server sperrt Speicher. Nutze unten „Backup speichern“, sonst sind die Daten nach dem Schließen weg."); }
   updateMeta();
 }
 async function stored(){
@@ -745,8 +745,10 @@ $("#viewSearch").addEventListener("input", applySearch);
 /* ================= Steuerung ================= */
 function updateMeta(){
   $("#meta").innerHTML = (STATE.rows.length ? `${STATE.rows.length} Buchungen · zuletzt importiert ${new Date(STATE.imported).toLocaleString("de-DE")}` : "") +
-    (STORE_ERR ? `<br><span class="neg">Nicht auf dem Gerät gespeichert – Sicherung speichern!</span>` : "");
+    (STORE_ERR ? `<br><span class="neg">Nicht auf dem Gerät gespeichert – Backup speichern!</span>` : "");
 }
+// Dateiname: Depot_Backup_JJJJMMTTHHMM.json (lokale Zeit)
+const backupName = (app, ext = "json") => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${app}_Backup_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}.${ext}`; };
 // Verschlüsselte Sicherungsdatei (funktioniert auch, wenn der Browser-Speicher blockiert ist)
 $("#backupBtn").addEventListener("click", async () => {
   // Sicherungsdateien sind immer passwortgeschützt (auch wenn die App ohne Passwort läuft)
@@ -759,11 +761,11 @@ $("#backupBtn").addEventListener("click", async () => {
   }
   const blob = new Blob([await encryptState(key, salt)], {type:"application/octet-stream"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-  a.download = `depot-sicherung-${new Date().toISOString().slice(0,10)}.trenc`; document.body.appendChild(a); a.click();
+  a.download = backupName("Depot"); document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 });
 $("#restoreBtn").addEventListener("click", () => $("#restoreIn").click());
-$("#restoreBtn2").addEventListener("click", () => { if(confirm("Sicherung laden? Die aktuellen Daten in der App werden dabei ersetzt.")) $("#restoreIn").click(); });
+$("#restoreBtn2").addEventListener("click", () => { if(confirm("Backup laden? Die aktuellen Daten in der App werden dabei ersetzt.")) $("#restoreIn").click(); });
 $("#restoreIn").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; if(!f) return;
   try{
