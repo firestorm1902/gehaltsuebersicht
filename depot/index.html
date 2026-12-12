@@ -75,7 +75,7 @@ input.price{width:110px;text-align:right}
 
 <!-- ============ SPERRBILDSCHIRM ============ -->
 <div id="lock" class="card">
-  <h1 id="lockTitle">Depot-Analyse</h1>
+  <h1 id="lockTitle">Depot-Analyse <span class="pill" id="verTag2"></span></h1>
   <p class="muted" id="lockText"></p>
   <input type="password" id="pw1" autocomplete="new-password" placeholder="Passwort / PIN">
   <input type="password" id="pw2" autocomplete="new-password" placeholder="Wiederholen" class="hidden">
@@ -87,7 +87,7 @@ input.price{width:110px;text-align:right}
 <!-- ============ APP ============ -->
 <div id="app" class="wrap hidden">
   <header class="top">
-    <h1>Depot-Analyse</h1>
+    <h1>Depot-Analyse <span class="pill" id="verTag"></span></h1>
     <span class="spacer"></span>
     <label class="muted">Jahr <select id="yearSel"></select></label>
     <button id="importBtn">CSV importieren</button>
@@ -113,6 +113,8 @@ input.price{width:110px;text-align:right}
 
 <script>
 "use strict";
+// Version hier UND in sw.js (CACHE) erhöhen
+const VERSION = "1.0.3";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -570,7 +572,7 @@ $("#fileIn").addEventListener("change", async e => {
     STATE.imported = Date.now();
     await saveState(); fillYears(); render();
     alert(`${added} neue Buchungen übernommen.`);
-  }catch(err){ alert("Import fehlgeschlagen: " + err.message); }
+  }catch(err){ alert("Import fehlgeschlagen (v" + VERSION + "): " + err.message + (err.stack ? "\n\n" + String(err.stack).split("\n").slice(0,3).join("\n") : "")); }
 });
 $("#clearBtn").addEventListener("click", () => { replaceNext = !replaceNext; $("#clearBtn").textContent = replaceNext ? "✓ Nächster Import ersetzt alles" : "Daten ersetzen beim nächsten Import"; });
 async function wipe(){ if(!confirm("Alle gespeicherten Daten auf diesem Gerät endgültig löschen?")) return; try{ localStorage.removeItem(STORE_KEY); }catch(e){} await idbDel(); location.reload(); }
@@ -615,6 +617,7 @@ async function unlock(){
 }
 $("#unlockBtn").addEventListener("click", unlock);
 ["#pw1","#pw2"].forEach(id => $(id).addEventListener("keydown", e => { if(e.key === "Enter") unlock(); }));
+$("#verTag").textContent = "v" + VERSION; $("#verTag2").textContent = "v" + VERSION;
 setupLock();
 // Offline-Fähigkeit: eigener Service Worker nur für /depot/
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(()=>{});
