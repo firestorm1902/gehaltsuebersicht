@@ -576,14 +576,18 @@ async function fetchLivePrices(showResult){
       delete STATE.live[h.key]; // alten Wert verwerfen, damit kein unpassender Kurs stehen bleibt
       // Plausibilität gegen deinen eigenen letzten Kaufkurs (nur wenn der höchstens 60 Tage alt ist):
       // Aktien (Währung bekannt) dürfen höchstens 25 % abweichen; bei ETFs mit unsicherer Währung wird der
-      // Kandidat (EUR/USD/GBP/GBX) genommen, der am nächsten liegt – und nur, wenn er höchstens 10 % abweicht.
+      // Kandidat (EUR/USD/GBP/GBX) genommen, der eindeutig am nächsten liegt (höchstens 8 % Abweichung).
       const days = h.lastDate ? (Date.now() - Date.parse(h.lastDate)) / 864e5 : 9999;
       const ref = h.lastPrice > 0 && days <= 60 ? h.lastPrice : 0;
       let preis = 0;
       if(e && e.kandidaten){
         if(!ref){ unsicher.push(h.name); return; }
-        const best = Object.values(e.kandidaten).filter(v => v > 0).sort((a, b) => Math.abs(a / ref - 1) - Math.abs(b / ref - 1))[0];
-        if(best && Math.abs(best / ref - 1) <= 0.10) preis = best; else { unplaus.push(h.name); return; }
+        const dev = v => Math.abs(v / ref - 1);
+        const c = Object.values(e.kandidaten).filter(v => v > 0).sort((a, b) => dev(a) - dev(b));
+        // eindeutig: bester Kandidat höchstens 8 % daneben UND der zweitbeste mindestens 4 Prozentpunkte weiter weg
+        if(c[0] && dev(c[0]) <= 0.08 && (!c[1] || dev(c[1]) - dev(c[0]) >= 0.04)) preis = c[0];
+        else if(c[0] && dev(c[0]) <= 0.08){ unsicher.push(h.name); return; }
+        else { unplaus.push(h.name); return; }
       } else if(e && e.preis > 0 && e.waehrung === "EUR"){
         if(ref && Math.abs(e.preis / ref - 1) > 0.25){ unplaus.push(h.name); return; }
         preis = e.preis;
@@ -594,7 +598,7 @@ async function fetchLivePrices(showResult){
     });
     if(fehlt.length) msgs.push("Ohne Kurs in kurse.json: " + fehlt.join(", ") + ". ISIN in kurse-isins.txt im Repo ergänzen.");
     if(unplaus.length) msgs.push("Nicht übernommen, weil der gelieferte Kurs nicht zu deinem letzten Kaufkurs passt (vermutlich andere Währung oder Börse): " + unplaus.join(", ") + ".");
-    if(unsicher.length) msgs.push("Nicht übernommen, weil die Währung unsicher ist und kein Kauf aus den letzten 60 Tagen zum Abgleich da ist: " + unsicher.join(", ") + ".");
+    if(unsicher.length) msgs.push("Nicht übernommen, weil sich die Währung nicht sicher bestimmen lässt (kein Kauf aus den letzten 60 Tagen oder mehrere Währungen passen): " + unsicher.join(", ") + ".");
   }catch(e){ msgs.push("ETF-/Aktienkurse: " + e.message); }
   // 2) Krypto: CoinGecko
   try{
