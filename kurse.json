@@ -1,68 +1,100 @@
 {
  "quelle": "Eulerpool (Free-Plan, ggf. verzögert); Umrechnung EZB-Referenzkurs",
- "stand": "2026-12-12T12:25:24.040Z",
+ "stand": "2026-12-12T12:26:11.535Z",
  "kurse": {
   "IE00B4L5Y983": {
    "name": "",
-   "preis": 104.7,
-   "waehrung": "",
-   "boerse": "Eulerpool (Währung unbekannt)",
+   "preis": 125.3817,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 104.7,
+    "waehrung": "GBP"
+   },
+   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
    "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00B4L5YC18": {
    "name": "",
-   "preis": 55.16,
-   "waehrung": "",
-   "boerse": "Eulerpool (Währung unbekannt)",
+   "preis": 66.0559,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 55.15999984741211,
+    "waehrung": "GBP"
+   },
+   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
    "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00B5BMR087": {
    "name": "",
-   "preis": 705,
-   "waehrung": "",
-   "boerse": "Eulerpool (Währung unbekannt)",
+   "preis": 844.2608,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 705,
+    "waehrung": "GBP"
+   },
+   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
    "zeit": "2026-12-11T08:00:00.000Z"
   },
   "LU0908500753": {
    "name": "",
-   "preis": 317.2,
-   "waehrung": "",
-   "boerse": "Eulerpool (Währung unbekannt)",
+   "preis": 293.1608,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 317.20001220703125,
+    "waehrung": "USD"
+   },
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
    "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00B8GKDB10": {
    "name": "",
-   "preis": 0.6846,
-   "waehrung": "",
-   "boerse": "Eulerpool (Währung unbekannt)",
+   "preis": 0.8199,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 0.6846499633789063,
+    "waehrung": "GBP"
+   },
+   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
    "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00BK5BQT80": {
    "name": "",
-   "preis": 176.58,
-   "waehrung": "",
-   "boerse": "Eulerpool (Währung unbekannt)",
+   "preis": 211.4604,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 176.5800018310547,
+    "waehrung": "GBP"
+   },
+   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
    "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00BGV5VN51": {
    "name": "",
    "preis": 194.78,
-   "waehrung": "",
-   "boerse": "Eulerpool (Währung unbekannt)",
+   "waehrung": "EUR",
+   "boerse": "Eulerpool",
    "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00B4ND3602": {
    "name": "",
-   "preis": 72.355,
-   "waehrung": "",
-   "boerse": "Eulerpool (Währung unbekannt)",
+   "preis": 86.6475,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 72.3550033569336,
+    "waehrung": "GBP"
+   },
+   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
    "zeit": "2026-12-11T08:00:00.000Z"
   },
   "IE00B1FZS798": {
    "name": "",
-   "preis": 1.2788,
-   "waehrung": "",
-   "boerse": "Eulerpool (Währung unbekannt)",
+   "preis": 1.5314,
+   "waehrung": "EUR",
+   "original": {
+    "preis": 1.2787999725341797,
+    "waehrung": "GBP"
+   },
+   "boerse": "Eulerpool (aus GBP, EZB-Kurs)",
    "zeit": "2026-12-11T08:00:00.000Z"
   },
   "US0378331005": {
