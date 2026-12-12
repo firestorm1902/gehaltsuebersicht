@@ -75,7 +75,7 @@ input.price{width:110px;text-align:right}
 
 <!-- ============ SPERRBILDSCHIRM ============ -->
 <div id="lock" class="card">
-  <h1 id="lockTitle">Depot-Analyse <span class="pill" id="verTag2"></span></h1>
+  <div class="row"><h1 id="lockTitle">Depot-Analyse <span class="pill" id="verTag2"></span></h1><span class="spacer"></span><a class="navlink" href="../">→ Gehalt</a></div>
   <p class="muted" id="lockText"></p>
   <input type="password" id="pw1" autocomplete="new-password" placeholder="Passwort / PIN">
   <input type="password" id="pw2" autocomplete="new-password" placeholder="Wiederholen" class="hidden">
@@ -114,7 +114,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.0.3";
+const VERSION = "1.1.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -235,26 +235,25 @@ function classify(r){
   const D = (r.description || "").toUpperCase();
   const hasShares = Math.abs(r.shares) > 0;
   if(/CANCEL|REJECT|STORNO/.test(T)) return "ignoriert";
-  if(hasShares && /SAVINGS_PLAN|SAVINGSPLAN|SPARPLAN/.test(T)) return "kauf";
-  if(hasShares && /SAVEBACK|ROUND_UP|ROUNDUP/.test(T)) return "kauf";
+  // Endfälligkeit (Anleihe): Depot-Zeile = Verkauf, Konto-Zeile = Erlös dazu
+  if(/FINAL_MATURITY|MATURITY/.test(T)) return hasShares ? "verkauf" : "rueckzahlung";
   if(hasShares && /SELL|VERKAUF/.test(T)) return "verkauf";
-  if(hasShares && /BUY|KAUF/.test(T)) return "kauf";
-  if(/DIVIDEND|DISTRIBUTION|AUSSCHÜTTUNG|AUSSCHUETTUNG|COUPON|KUPON/.test(T)) return "dividende";
+  if(hasShares && /BUY|KAUF|SAVINGS_PLAN|SAVEBACK|ROUND_UP/.test(T)) return "kauf";
+  if(/DIVIDEND|DISTRIBUTION|AUSSCHÜTTUNG|COUPON|KUPON/.test(T)) return "dividende";
   if(/INTEREST|ZINS/.test(T)) return "zinsen";
-  if(hasShares && /DELIVERY|FREE_RECEIPT|RECEIPT|STAKING|BONUS|GIFT|STOCK_PERK|EINBUCHUNG|SPLIT/.test(T)) return r.shares > 0 ? "einbuchung" : "ausbuchung";
-  if(/CARD/.test(T) && !/FEE/.test(T)) return "karte";
-  if(/FEE|GEBÜHR|GEBUEHR/.test(T)) return "gebuehr";
-  if(/TAX|STEUER/.test(T) && !hasShares) return "steuer";
-  if(/DEPOSIT|PAYIN|PAY_IN|INBOUND|INCOMING|EINZAHLUNG/.test(T)) return "einzahlung";
-  if(/WITHDRAW|PAYOUT|OUTBOUND|OUTGOING|AUSZAHLUNG/.test(T)) return "auszahlung";
-  if(/TRANSFER|SEPA|UEBERWEISUNG|ÜBERWEISUNG|PAYMENT|DIRECT_DEBIT|LASTSCHRIFT/.test(T)) return r.amount >= 0 ? "einzahlung" : "auszahlung";
-  if(hasShares && !/CASH/.test(r.account.toUpperCase())) return r.amount < 0 ? "kauf" : r.amount > 0 ? "verkauf" : (r.shares > 0 ? "einbuchung" : "ausbuchung");
+  if(/SAVEBACK|BENEFIT|BONUS|REWARD/.test(T)) return "praemie";
+  if(hasShares && /SPLIT|DELIVERY|FREE_RECEIPT|RECEIPT|STAKING|GIFT|STOCK_PERK|EINBUCHUNG/.test(T)) return r.shares > 0 ? "einbuchung" : "ausbuchung";
+  if(/FEE|GEBÜHR/.test(T)) return "gebuehr";
+  if(/TAX|STEUER/.test(T)) return "steuer";
+  if(/CARD|DIRECT_DEBIT|LASTSCHRIFT|GIFT/.test(T)) return "ausgabe";
+  if(/TRANSFER|PAYMENT|PAYIN|PAYOUT|INPAYMENT|DEPOSIT|WITHDRAW|SEPA|ÜBERWEISUNG/.test(T)) return r.amount >= 0 ? "einzahlung" : "auszahlung";
+  if(hasShares) return r.amount < 0 ? "kauf" : r.amount > 0 ? "verkauf" : (r.shares > 0 ? "einbuchung" : "ausbuchung");
   if(/DIVIDEND/.test(D)) return "dividende";
   return "sonstiges";
 }
-const isPlan = r => /SAVINGS_PLAN|SAVINGSPLAN|SPARPLAN/.test((r.category+" "+r.type).toUpperCase());
-const isSaveback = r => /SAVEBACK|ROUND_UP|ROUNDUP/.test((r.category+" "+r.type).toUpperCase());
-const KIND_LABEL = {kauf:"Kauf",verkauf:"Verkauf",dividende:"Dividende",zinsen:"Zinsen",einbuchung:"Einbuchung",ausbuchung:"Ausbuchung",karte:"Karte",gebuehr:"Gebühr",steuer:"Steuer",einzahlung:"Einzahlung",auszahlung:"Auszahlung",ignoriert:"Storniert",sonstiges:"Nicht zugeordnet"};
+const isPlan = r => /SAVINGS_PLAN|SAVINGSPLAN|SPARPLAN|SAVINGS PLAN/.test((r.category+" "+r.type+" "+r.description).toUpperCase());
+const isSaveback = r => /SAVEBACK|ROUND_UP|ROUNDUP/.test((r.category+" "+r.type+" "+r.description).toUpperCase());
+const KIND_LABEL = {kauf:"Kauf",verkauf:"Verkauf",dividende:"Dividende",zinsen:"Zinsen",einbuchung:"Einbuchung",ausbuchung:"Ausbuchung",karte:"Karte",gebuehr:"Gebühr",steuer:"Steuer",einzahlung:"Einzahlung",auszahlung:"Auszahlung",ignoriert:"Storniert",sonstiges:"Nicht zugeordnet",praemie:"Saveback/Prämie",ausgabe:"Ausgabe (Karte/Lastschrift)",rueckzahlung:"Rückzahlung (Anleihe)"};
 
 /* ================= Auswertung ================= */
 function analyse(rows, year){
@@ -263,6 +262,7 @@ function analyse(rows, year){
   const key = r => r.symbol || r.name;
   // FIFO über die gesamte Historie (auch bei Jahresfilter nötig)
   const pos = {}; const realized = [];
+  const maturityCash = {}; all.filter(r => r.kind === "rueckzahlung").forEach(r => { maturityCash[r.symbol] = (maturityCash[r.symbol] || 0) + r.amount; });
   for(const r of all){
     if(!["kauf","verkauf","einbuchung","ausbuchung"].includes(r.kind)) continue;
     const k = key(r); if(!k) continue;
@@ -271,7 +271,7 @@ function analyse(rows, year){
     const qty = Math.abs(r.shares);
     if(r.price > 0){ p.lastPrice = r.price; p.lastDate = r.date; }
     if(r.kind === "kauf" || r.kind === "einbuchung"){
-      const cost = r.kind === "einbuchung" ? 0 : (Math.abs(r.amount) || qty * r.price);
+      const cost = r.kind === "einbuchung" ? 0 : (Math.abs(r.amount) || qty * r.price) + Math.abs(r.fee);
       p.lots.push({qty, cost});
     } else {
       let left = qty, costOut = 0;
@@ -281,7 +281,8 @@ function analyse(rows, year){
         if(lot.qty <= 1e-9) p.lots.shift();
       }
       if(r.kind === "verkauf"){
-        const proceeds = Math.abs(r.amount) || qty * r.price;
+        let proceeds = (Math.abs(r.amount) || qty * r.price) - Math.abs(r.fee);
+        if(!r.amount && !r.price && maturityCash[r.symbol]){ proceeds = maturityCash[r.symbol]; delete maturityCash[r.symbol]; }
         realized.push({date:r.date, name:p.name, key:k, qty, proceeds, cost:costOut, pnl:proceeds - costOut, incomplete:left > 1e-6});
       }
     }
@@ -295,16 +296,16 @@ function analyse(rows, year){
 
   const yr = all.filter(inYear);
   const sum = (k, f = r => r.amount) => yr.filter(r => r.kind === k).reduce((s,r) => s + f(r), 0);
-  const deposits = sum("einzahlung"), withdrawals = sum("auszahlung");
-  const dividends = sum("dividende"), interest = sum("zinsen");
-  const fees = yr.reduce((s,r) => s + Math.abs(r.fee), 0) + Math.abs(sum("gebuehr"));
-  const taxes = -(yr.reduce((s,r) => s + r.tax, 0) + sum("steuer")); // positiv = gezahlt
   const real = realized.filter(inYear);
   const realizedPnl = real.reduce((s,r) => s + r.pnl, 0);
-  const invested = sum("kauf", r => Math.abs(r.amount) || Math.abs(r.shares*r.price));
-  const sold = sum("verkauf", r => Math.abs(r.amount) || Math.abs(r.shares*r.price));
+  const deposits = sum("einzahlung"), withdrawals = sum("auszahlung");
+  const dividends = sum("dividende"), interest = sum("zinsen"), bonus = sum("praemie"), spending = sum("ausgabe");
+  const fees = yr.reduce((s,r) => s + Math.abs(r.fee), 0) + Math.abs(sum("gebuehr"));
+  const taxes = -(yr.reduce((s,r) => s + r.tax, 0) + sum("steuer")); // positiv = gezahlt
+  const invested = sum("kauf", r => (Math.abs(r.amount) || Math.abs(r.shares*r.price)) + Math.abs(r.fee));
+  const sold = real.reduce((s,r) => s + r.proceeds, 0);
   const value = holdings.reduce((s,h)=>s+h.value,0), costOpen = holdings.reduce((s,h)=>s+h.cost,0);
-  return {all, yr, holdings, realized: real, deposits, withdrawals, dividends, interest, fees, taxes, realizedPnl, invested, sold, value, costOpen};
+  return {all, yr, holdings, realized: real, deposits, withdrawals, dividends, interest, bonus, spending, fees, taxes, realizedPnl, invested, sold, value, costOpen};
 }
 
 /* ================= Diagramme (SVG, ohne externe Bibliotheken) ================= */
@@ -409,10 +410,11 @@ function vOverview(v, year){
   const net = A.deposits + A.withdrawals;
   const unreal = A.value - A.costOpen;
   v.innerHTML = `<div class="tiles">
-    ${tile("Netto eingezahlt", fmtE(net))}
+    ${tile("Investiert netto", fmtE(A.invested - A.sold))}
     ${tile("Realisierter Gewinn/Verlust", fmtE(A.realizedPnl), cls(A.realizedPnl))}
     ${tile("Dividenden", fmtE(A.dividends), cls(A.dividends))}
     ${tile("Zinsen", fmtE(A.interest), cls(A.interest))}
+    ${tile("Saveback/Prämien", fmtE(A.bonus), cls(A.bonus))}
     ${tile("Gebühren", fmtE(A.fees))}
     ${tile("Steuern (netto)", fmtE(A.taxes))}
   </div>
@@ -423,7 +425,7 @@ function vOverview(v, year){
   <div class="card"><h2>Erträge pro Monat</h2><div id="c1"></div></div>`;
   const ks = monthKeys(A.yr);
   const by = (kind) => ks.map(k => A.yr.filter(r => r.kind===kind && r.date.startsWith(k)).reduce((s,r)=>s+r.amount,0));
-  barChart($("#c1"), ks.map(mLabel), [{name:"Dividenden", color:"var(--s1)", values:by("dividende")},{name:"Zinsen", color:"var(--s2)", values:by("zinsen")}]);
+  barChart($("#c1"), ks.map(mLabel), [{name:"Dividenden", color:"var(--s1)", values:by("dividende")},{name:"Zinsen", color:"var(--s2)", values:by("zinsen")},{name:"Saveback", color:"var(--s3)", values:by("praemie")}]);
 }
 
 function vDeposits(v){
@@ -432,7 +434,7 @@ function vDeposits(v){
   const yks = monthKeys(A.yr);
   const monthly = yks.map(k => A.yr.filter(r => (r.kind==="einzahlung"||r.kind==="auszahlung") && r.date.startsWith(k)).reduce((s,r)=>s+r.amount,0));
   const list = A.yr.filter(r => r.kind==="einzahlung"||r.kind==="auszahlung").reverse();
-  v.innerHTML = `<div class="tiles">${tile("Einzahlungen", fmtE(A.deposits), "pos")}${tile("Auszahlungen", fmtE(A.withdrawals), "neg")}${tile("Netto", fmtE(A.deposits + A.withdrawals))}${tile("Gekauft", fmtE(A.invested))}${tile("Verkauft", fmtE(A.sold))}</div>
+  v.innerHTML = `<div class="tiles">${tile("Einzahlungen", fmtE(A.deposits), "pos")}${tile("Auszahlungen", fmtE(A.withdrawals), "neg")}${tile("Netto (Überweisungen)", fmtE(A.deposits + A.withdrawals))}${tile("Ausgaben Karte/Lastschrift", fmtE(A.spending), "neg")}${tile("Gekauft inkl. Gebühren", fmtE(A.invested))}${tile("Verkauft", fmtE(A.sold))}</div>
   <div class="card"><h2>Netto-Einzahlungen kumuliert (gesamt)</h2><div id="c1"></div></div>
   <div class="card"><h2>Netto-Einzahlungen pro Monat</h2><div id="c2"></div></div>
   <div class="card"><h2>Einzelbuchungen</h2><div class="tablewrap"><table><tr><th>Datum</th><th>Art</th><th>Gegenpartei / Beschreibung</th><th class="n">Betrag</th></tr>
@@ -444,14 +446,14 @@ function vDeposits(v){
 function vIncome(v){
   const divs = A.yr.filter(r => r.kind==="dividende");
   const bySym = {}; divs.forEach(r => { const k = r.name||r.symbol||"?"; (bySym[k] ??= {n:0, sum:0, tax:0}); bySym[k].n++; bySym[k].sum += r.amount; bySym[k].tax += r.tax; });
-  const years = {}; A.all.filter(r=>r.kind==="dividende"||r.kind==="zinsen").forEach(r => { const y = r.date.slice(0,4); (years[y] ??= {d:0,z:0}); years[y][r.kind==="dividende"?"d":"z"] += r.amount; });
+  const years = {}; A.all.filter(r=>r.kind==="dividende"||r.kind==="zinsen"||r.kind==="praemie").forEach(r => { const y = r.date.slice(0,4); (years[y] ??= {d:0,z:0,p:0}); years[y][r.kind==="dividende"?"d":r.kind==="zinsen"?"z":"p"] += r.amount; });
   const ys = Object.keys(years).sort();
-  v.innerHTML = `<div class="tiles">${tile("Dividenden", fmtE(A.dividends), "pos")}${tile("Zinsen", fmtE(A.interest), "pos")}${tile("Zusammen", fmtE(A.dividends + A.interest), "pos")}</div>
+  v.innerHTML = `<div class="tiles">${tile("Dividenden", fmtE(A.dividends), "pos")}${tile("Zinsen", fmtE(A.interest), "pos")}${tile("Saveback/Prämien", fmtE(A.bonus), "pos")}${tile("Zusammen", fmtE(A.dividends + A.interest + A.bonus), "pos")}</div>
   <div class="card"><h2>Pro Jahr (gesamt)</h2><div id="c1"></div></div>
   <div class="card"><h2>Dividenden nach Wertpapier</h2><div class="tablewrap"><table><tr><th>Wertpapier</th><th class="n">Zahlungen</th><th class="n">Steuer</th><th class="n">Betrag</th></tr>
   ${Object.entries(bySym).sort((a,b)=>b[1].sum-a[1].sum).map(([k,o])=>`<tr><td>${esc(k)}</td><td class="n">${o.n}</td><td class="n">${fmtE(o.tax)}</td><td class="n">${fmtE(o.sum)}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Keine Dividenden im Zeitraum.</td></tr>'}</table></div>
   <p class="note">„Betrag“ ist die Gutschrift laut Datei, „Steuer“ die Spalte tax. Ob TR die Steuer im Betrag schon abgezogen hat, siehst du am Vergleich mit deiner Dividendenabrechnung.</p></div>`;
-  barChart($("#c1"), ys, [{name:"Dividenden", color:"var(--s1)", values:ys.map(y=>years[y].d)},{name:"Zinsen", color:"var(--s2)", values:ys.map(y=>years[y].z)}]);
+  barChart($("#c1"), ys, [{name:"Dividenden", color:"var(--s1)", values:ys.map(y=>years[y].d)},{name:"Zinsen", color:"var(--s2)", values:ys.map(y=>years[y].z)},{name:"Saveback", color:"var(--s3)", values:ys.map(y=>years[y].p)}]);
 }
 
 function vCosts(v){
@@ -497,7 +499,7 @@ function vPlans(v){
   const plan = A.all.filter(r => r.kind==="kauf" && (isPlan(r) || isSaveback(r)));
   const last = A.all.length ? A.all[A.all.length-1].date : "";
   const g = {};
-  plan.forEach(r => { const k = (r.name||r.symbol) + (isSaveback(r)?" (Saveback/Round-up)":""); const o = g[k] ??= {n:0, sum:0, first:r.date, last:r.date, months:new Set()};
+  plan.forEach(r => { const k = (r.name||r.symbol) + (isSaveback(r) && !isPlan(r) ?" (Saveback/Round-up)":""); const o = g[k] ??= {n:0, sum:0, first:r.date, last:r.date, months:new Set()};
     o.n++; o.sum += Math.abs(r.amount); o.last = r.date; o.months.add(r.date.slice(0,7)); });
   const days = (a,b) => (new Date(b) - new Date(a)) / 864e5;
   const rows = Object.entries(g).map(([k,o]) => ({k, ...o, active: days(o.last, last) <= 40, perMonth: o.sum / o.months.size})).sort((a,b) => b.active - a.active || b.sum - a.sum);
