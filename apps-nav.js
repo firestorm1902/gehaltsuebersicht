@@ -18,6 +18,7 @@
   var here = location.pathname.replace(/index\.html$/, '');
   var css = document.createElement('style');
   css.textContent =
+    'body{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}' + // Platz, damit der App-Knopf nichts verdeckt
     '.appfab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:900;width:56px;height:56px;border-radius:50%;' +
     'border:1px solid rgba(255,255,255,.22);background:#191919;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}' +
     '.appfab svg{width:24px;height:24px}.appfab:active{transform:scale(.94)}' +

@@ -33,7 +33,7 @@ button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9p
 a.navlink{display:inline-block;padding:9px 14px;border:1px solid var(--border);border-radius:8px;color:var(--text);text-decoration:none}
 button.ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
 button.danger{background:transparent;color:var(--neg);border:1px solid var(--neg)}
-input[type=password],input[type=text],input[type=number],select{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+input[type=password],input[type=text],input[type=search],input[type=number],select{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
 .wrap{max-width:1080px;margin:0 auto;padding:16px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
 h1{font-size:20px;margin:0}
@@ -59,6 +59,28 @@ th{color:var(--text2);font-weight:500;font-size:13px}
 td.n,th.n{text-align:right;white-space:nowrap}
 td:first-child{white-space:nowrap}
 .tablewrap{overflow-x:auto}
+/* Handy: Tabellen als Karten, jede Zelle mit ihrer Spaltenüberschrift */
+@media (max-width:640px){
+  .wrap{padding:12px}
+  .card{padding:14px}
+  .tablewrap{overflow:visible}
+  .tablewrap table,.tablewrap tbody,.tablewrap tr,.tablewrap td{display:block;width:100%}
+  .tablewrap tr:has(th){display:none}
+  .tablewrap tr{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:8px}
+  .tablewrap td{border:0;padding:3px 0;display:flex;justify-content:flex-end;flex-wrap:wrap;align-items:baseline;gap:4px 10px;text-align:right;white-space:normal}
+  .tablewrap td::before{content:attr(data-label);color:var(--text2);font-size:13px;text-align:left;flex:0 0 auto;margin-right:auto}
+  .tablewrap td:first-child{display:block;text-align:left;font-weight:600;padding-bottom:5px;margin-bottom:3px;border-bottom:1px solid var(--grid)}
+  .tablewrap td:first-child::before,.tablewrap td[colspan]::before{content:none}
+  .tablewrap td[colspan]{display:block;text-align:left;font-weight:400;border:0;margin:0;padding:0}
+  .tablewrap td br + .muted,.tablewrap td .muted{font-weight:400}
+  .tablewrap td input.price{width:120px}
+  .tablewrap td:empty{display:none}
+  .tablewrap td > br{display:none}
+  .tablewrap td > .muted{margin-left:6px}
+  .tiles{grid-template-columns:1fr 1fr;gap:8px}
+  .tile{padding:10px 12px}.tile .v{font-size:18px}
+  header.top h1{font-size:18px}
+}
 .chart{width:100%;position:relative}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}
 .chart text{fill:var(--text2);font-size:11px}
@@ -116,7 +138,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -555,6 +577,17 @@ async function fetchLivePrices(showResult){
   }catch(e){ if(showResult) alert("Kurse konnten nicht geladen werden: " + e.message); else console.warn(e); }
   finally{ fetching = false; if(btn){ btn.disabled = false; btn.textContent = "Kurse aktualisieren"; } }
 }
+
+/* ================= Tabellen fürs Handy beschriften ================= */
+// Schreibt die Spaltenüberschrift als data-label in jede Zelle (für die Kartenansicht auf schmalen Bildschirmen).
+function labelTables(root){
+  root.querySelectorAll("table").forEach(t => {
+    const head = t.querySelector("tr:has(th)"); if(!head) return;
+    const names = [...head.children].map(th => th.textContent.trim());
+    t.querySelectorAll("tr").forEach(tr => { if(tr === head) return; [...tr.children].forEach((td, i) => { if(names[i] && !td.dataset.label) td.dataset.label = names[i]; }); });
+  });
+}
+new MutationObserver(() => labelTables($("#views"))).observe($("#views"), {childList:true, subtree:true});
 
 /* ================= Suche in der aktuellen Ansicht ================= */
 // Filtert Tabellenzeilen und Anteilsbalken; Groß-/Kleinschreibung egal, mehrere Wörter = alle müssen vorkommen.
