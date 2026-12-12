@@ -381,9 +381,9 @@ function parseTR(text){
   const grab = re => { const m = t.match(re); return m ? deNum(m[1]) : null; };
   return {
     coin,
-    q: grab(/Assets?\s*[:>»›]?\s*([\d][\d.,]*)/i) ?? grab(/(?:Anteile|Stück|Menge)\s*[:>»›]?\s*([\d][\d.,]*)/i),
-    b: grab(/Einstands(?:kurs|preis)\s*[:>»›]?\s*([\d][\d.,]*)/i),
-    wert: grab(/Gesamtwert\s*[:>»›]?\s*([\d][\d.,]*)/i)
+    q: grab(/^(?:Assets?|Aktien|Anteile|Stück|Menge)\s*[:>»›]?\s*([\d][\d.,]*)\s*$/im),
+    b: grab(/^Einstands(?:kurs|preis)\s*[:>»›]?\s*([\d][\d.,]*)/im),
+    wert: grab(/^Gesamtwert\s*[:>»›]?\s*([\d][\d.,]*)/im)
   };
 }
 async function importScreenshots(ev){

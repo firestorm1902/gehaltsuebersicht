@@ -140,7 +140,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -654,16 +654,24 @@ async function prepareShot(file){
   ctx.putImageData(img, 0, 0); return c;
 }
 const ocrNum = x => { if(x == null) return null; x = String(x).replace(/[^\d.,]/g, ""); if(x.includes(",")) x = x.replace(/\./g, "").replace(",", "."); else if((x.match(/\./g) || []).length > 1) x = x.replace(/\./g, ""); const n = parseFloat(x); return isFinite(n) ? n : null; };
+const MON = {jan:0,feb:1,"mär":2,mar:2,"märz":2,apr:3,mai:4,jun:5,jul:6,aug:7,sep:8,okt:9,nov:10,dez:11};
 function parseShot(text){
   const lines = text.split(/\n/).map(l => l.trim()).filter(Boolean);
+  // Wert immer aus derselben Zeile wie die Beschriftung lesen (die Kaufliste darunter enthält ebenfalls „Anteile“)
   const grab = re => { const m = text.match(re); return m ? ocrNum(m[1]) : null; };
   const iPos = lines.findIndex(l => /^position\b/i.test(l));
+  const nameLine = iPos >= 0 ? lines.slice(iPos + 1, iPos + 3).find(l => !/^(letzte\s+aktualisierung|übersicht)/i.test(l)) || "" : "";
+  // „Letzte Aktualisierung: 2. Dez., 15:59“ → Zeitpunkt des Kurses
+  let ts = null; const mu = text.match(/Letzte\s+Aktualisierung:?\s*(\d{1,2})\.\s*([A-Za-zäÄ]{3,4})\.?,?\s*(?:(\d{4}),?\s*)?(\d{1,2}):(\d{2})/i);
+  if(mu){ const mon = MON[mu[2].toLowerCase()]; if(mon != null){ const now = new Date(); let y = mu[3] ? +mu[3] : now.getFullYear();
+    let d = new Date(y, mon, +mu[1], +mu[4], +mu[5]); if(!mu[3] && d > now) d = new Date(y - 1, mon, +mu[1], +mu[4], +mu[5]); ts = d.getTime(); } }
   return {
-    name: iPos >= 0 && lines[iPos + 1] ? lines[iPos + 1] : "",
-    wert: grab(/Gesamtwert\s*[:>»›]?\s*([\d][\d.,]*)/i),
-    qty: grab(/(?:Assets?|Anteile|Stück|Stk\.?)\s*[:>»›]?\s*([\d][\d.,]*)/i),
-    kurs: grab(/(?:Aktueller\s+Kurs|Kurs)\s*[:>»›]?\s*([\d][\d.,]*)\s*€/i),
-    einstand: grab(/Einstands(?:kurs|preis)\s*[:>»›]?\s*([\d][\d.,]*)/i)
+    name: /^gesamtwert/i.test(nameLine) ? "" : nameLine,
+    wert: grab(/^Gesamtwert\s*[:>»›]?\s*([\d][\d.,]*)/im),
+    qty: grab(/^(?:Aktien|Assets?|Anteile|Stück|Stk\.?)\s*[:>»›]?\s*([\d][\d.,]*)\s*$/im),
+    kurs: grab(/^(?:Aktueller\s+Kurs|Kurs)\s*[:>»›]?\s*([\d][\d.,]*)\s*€/im),
+    einstand: grab(/^Einstands(?:kurs|preis)\s*[:>»›]?\s*([\d][\d.,]*)/im),
+    ts
   };
 }
 // Passende Position finden: Stückzahl (sehr zuverlässig) und Namensähnlichkeit
@@ -695,8 +703,8 @@ async function importShots(ev){
       const h = matchHolding(r, H);
       if(!price || !h){ bad.push(`${f.name}: ${!h ? "keine passende Position gefunden" + (r.name ? " („" + r.name + "“)" : "") : "Gesamtwert oder Stückzahl nicht erkannt"}`); continue; }
       const qInfo = r.qty && Math.abs(r.qty / h.qty - 1) > 0.0005 ? `\nHinweis: Stückzahl im Screenshot ${fmtN(r.qty, 6)}, in deiner CSV ${fmtN(h.qty, 6)}.` : "";
-      if(confirm(`Kurs für „${h.name}“ übernehmen?\n\n${fmtE(price, price < 10 ? 4 : 2)}${r.wert && r.qty ? `  (= ${fmtE(r.wert)} ÷ ${fmtN(r.qty, 6)} Stück)` : ""}\nbisher: ${fmtE(h.price, h.price < 10 ? 4 : 2)}${qInfo}`)){
-        STATE.shots = STATE.shots || {}; STATE.shots[h.key] = { price, ts: Date.now(), src: "Trade Republic (Screenshot)" }; ok.push(h.name);
+      if(confirm(`Kurs für „${h.name}“ übernehmen?\n\n${fmtE(price, price < 10 ? 4 : 2)}${r.ts ? " (Stand " + new Date(r.ts).toLocaleString("de-DE", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) + ")" : ""}${r.wert && r.qty ? `  (= ${fmtE(r.wert)} ÷ ${fmtN(r.qty, 6)} Stück)` : ""}\nbisher: ${fmtE(h.price, h.price < 10 ? 4 : 2)}${qInfo}`)){
+        STATE.shots = STATE.shots || {}; STATE.shots[h.key] = { price, ts: r.ts || Date.now(), src: "Trade Republic (Screenshot)" }; ok.push(h.name);
       }
     }
   }catch(e){ bad.push("Fehler: " + e.message); }
