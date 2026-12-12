@@ -11,7 +11,7 @@
     pockets: '<rect width="64" height="64" rx="16" fill="#0a84ff"/><rect x="12" y="20" width="40" height="28" rx="6" fill="#fff"/><path d="M12 26h40" stroke="#0a84ff" stroke-width="3"/><rect x="38" y="31" width="14" height="10" rx="3" fill="#0a84ff"/><circle cx="44" cy="36" r="2" fill="#fff"/>'
   };
   var apps = [
-    ['start/', 'Start', 'start'], ['', 'Gehalt', 'gehalt'], ['depot/', 'Depot', 'depot'], ['freistellung/', 'Freistellung', 'freistellung'],
+    ['', 'Start', 'start'], ['gehalt/', 'Gehalt', 'gehalt'], ['depot/', 'Depot', 'depot'], ['freistellung/', 'Freistellung', 'freistellung'],
     ['krypto/', 'Krypto', 'krypto'], ['pockets/', 'Pockets', 'pockets']
   ];
   window.APPS_NAV = { apps: apps, icons: ICON, root: root };
