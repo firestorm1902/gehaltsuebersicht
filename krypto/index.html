@@ -58,6 +58,10 @@
         <button class="btn-backup" onclick="exportKryptoData()">📤 Backup</button>
         <button class="btn-backup" onclick="document.getElementById('fileIn').click()">📥 Import</button>
         <input type="file" id="fileIn" style="display:none" onchange="importKryptoData(event)">
+        <button class="btn-backup" onclick="document.getElementById('shotIn').click()">📷 TR-Screenshot</button>
+        <input type="file" id="shotIn" accept="image/*" multiple style="display:none" onchange="importScreenshots(event)">
+    </div>
+    <div id="shotStatus" style="display:none; font-size:0.75rem; color:var(--dim); text-align:right; margin:-4px 0 8px;">
     </div>
 
     <input type="search" id="coinSearch" placeholder="🔍 Coin suchen (z. B. BTC, SOL)" autocomplete="off" style="width:100%;box-sizing:border-box;background:var(--glass);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 12px;font-size:0.9rem;outline:none;">
@@ -333,5 +337,79 @@ function liveSearch(input, container, itemSelector, infoEl){
 })();
 </script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(()=>{});</script>
+<script>
+// ===== Trade-Republic-Screenshot einlesen =====
+// Liest Coin, „Assets“ (Menge) und „Einstandskurs“ (Buy-In) aus einem Screenshot der TR-Positionsansicht.
+// Die Texterkennung (Tesseract.js) läuft komplett im Browser; das Bild verlässt das Gerät nicht.
+const COIN_NAMES = { bitcoin:["bitcoin","btc"], ethereum:["ethereum","eth","ether"], solana:["solana","sol"], ripple:["xrp","ripple"], cardano:["cardano","ada"] };
+let ocrWorker = null;
+function shotStatus(t){ const el = document.getElementById("shotStatus"); el.style.display = t ? "block" : "none"; el.textContent = t || ""; }
+function loadScript(src){ return new Promise((ok, err) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => err(new Error("Konnte " + src + " nicht laden")); document.head.appendChild(s); }); }
+async function getOcr(){
+  if(ocrWorker) return ocrWorker;
+  if(!window.Tesseract) await loadScript("ocr/tesseract.min.js");
+  const base = new URL("ocr/", location.href).href;
+  ocrWorker = await Tesseract.createWorker("deu", 1, {
+    workerPath: base + "worker.min.js", corePath: base, langPath: base.replace(/\/$/, ""), gzip: true, workerBlobURL: false,
+    logger: m => { if(m.status === "recognizing text") shotStatus("Lese Text … " + Math.round(m.progress * 100) + " %"); }
+  });
+  return ocrWorker;
+}
+// Graustufen, dunkle Screenshots invertieren, Kontrast so anheben, dass auch graue Beschriftungen lesbar werden
+async function prepareImage(file){
+  const bmp = await createImageBitmap(file);
+  const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+  const ctx = c.getContext("2d", { willReadFrequently: true }); ctx.drawImage(bmp, 0, 0);
+  const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
+  let sum = 0; for(let i = 0; i < d.length; i += 16) sum += (d[i] + d[i+1] + d[i+2]) / 3;
+  const dark = sum / (d.length / 16) < 128;
+  for(let i = 0; i < d.length; i += 4){
+    let v = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+    if(dark) v = 255 - v;
+    v = v > 215 ? 255 : v * 0.6;
+    d[i] = d[i+1] = d[i+2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+const deNum = s => { s = String(s).replace(/[^\d.,]/g, ""); if(s.includes(",")) s = s.replace(/\./g, "").replace(",", "."); else if((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, ""); const n = parseFloat(s); return isFinite(n) ? n : null; };
+function parseTR(text){
+  const t = text.replace(/\r/g, "");
+  const low = t.toLowerCase();
+  let coin = null;
+  for(const c of coinConfigs){ const names = COIN_NAMES[c.id] || [c.sym.toLowerCase(), c.id]; if(names.some(n => new RegExp("(^|[^a-z])" + n + "([^a-z]|$)", "m").test(low))){ coin = c; break; } }
+  const grab = re => { const m = t.match(re); return m ? deNum(m[1]) : null; };
+  return {
+    coin,
+    q: grab(/Assets?\s*[:>»›]?\s*([\d][\d.,]*)/i) ?? grab(/(?:Anteile|Stück|Menge)\s*[:>»›]?\s*([\d][\d.,]*)/i),
+    b: grab(/Einstands(?:kurs|preis)\s*[:>»›]?\s*([\d][\d.,]*)/i),
+    wert: grab(/Gesamtwert\s*[:>»›]?\s*([\d][\d.,]*)/i)
+  };
+}
+async function importScreenshots(ev){
+  const files = [...ev.target.files]; ev.target.value = "";
+  if(!files.length) return;
+  const done = [], failed = [];
+  try{
+    shotStatus("Texterkennung wird geladen …");
+    const w = await getOcr();
+    for(const [i, f] of files.entries()){
+      shotStatus(`Bild ${i + 1} von ${files.length} …`);
+      const { data } = await w.recognize(await prepareImage(f));
+      const r = parseTR(data.text);
+      if(!r.coin || !r.q || !r.b){ failed.push(`${f.name}: ${!r.coin ? "Coin nicht erkannt" : !r.q ? "Menge („Assets“) nicht erkannt" : "Einstandskurs nicht erkannt"}`); continue; }
+      const qEl = document.getElementById("q-" + r.coin.id), bEl = document.getElementById("b-" + r.coin.id);
+      const fmt = (n, d) => n.toLocaleString("de-DE", { maximumFractionDigits: d });
+      const check = r.wert ? `\nGesamtwert laut Screenshot: ${fmt(r.wert, 2)} €` : "";
+      if(confirm(`${r.coin.sym} aus Screenshot übernehmen?\n\nMenge: ${fmt(r.q, 8)}  (bisher ${qEl.innerText})\nBuy-In: ${fmt(r.b, 6)} €  (bisher ${bEl.innerText} €)${check}`)){
+        qEl.innerText = String(r.q); bEl.innerText = String(r.b); done.push(r.coin.sym);
+      }
+    }
+  }catch(e){ failed.push("Fehler: " + e.message); }
+  shotStatus("");
+  if(done.length){ updateUI(); saveData(); }
+  if(failed.length) alert("Nicht übernommen:\n" + failed.join("\n") + "\n\nTipp: Screenshot der Positionsansicht in Trade Republic (mit „Assets“ und „Einstandskurs“), nicht zugeschnitten.");
+}
+</script>
 </body>
 </html>
