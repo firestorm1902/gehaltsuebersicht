@@ -53,6 +53,8 @@
         <input type="file" id="fileIn" style="display:none" onchange="importKryptoData(event)">
     </div>
 
+    <input type="search" id="coinSearch" placeholder="🔍 Coin suchen (z. B. BTC, SOL)" autocomplete="off" style="width:100%;box-sizing:border-box;background:var(--glass);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 12px;font-size:0.9rem;outline:none;">
+    <div id="coinSearchInfo" style="font-size:0.7rem;color:var(--dim);text-align:right;min-height:1em;margin-top:4px;"></div>
     <h2>Portfolio Status</h2>
     <div class="card">
         <div id="totalPortfolioValue" class="total-val">0,00 €</div>
@@ -282,6 +284,46 @@
         syncAll(); fetchPrices();
         setInterval(() => { timeLeft--; document.getElementById('refreshProgress').style.width = ((30 - timeLeft) / 30) * 100 + '%'; if (timeLeft <= 0) { fetchPrices(); timeLeft = 30; } }, 1000);
     };
+</script>
+
+<script>
+// Suche: blendet Einträge aus, die nicht alle Suchwörter enthalten. Wird bei jedem Neuzeichnen erneut angewendet.
+function liveSearch(input, container, itemSelector, infoEl){
+  const run = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0, total = 0;
+    container().forEach(c => c.querySelectorAll(itemSelector).forEach(el => {
+      total++;
+      const t = (el.innerText + " " + [...el.querySelectorAll("input,select")].map(i => i.value).join(" ")).toLowerCase();
+      const hit = words.every(w => t.includes(w));
+      el.style.display = hit ? "" : "none"; if(hit) shown++;
+    }));
+    if(infoEl) infoEl.textContent = words.length ? shown + " von " + total : "";
+  };
+  input.addEventListener("input", run);
+  const obs = new MutationObserver(() => { obs.disconnect(); run(); container().forEach(c => obs.observe(c, {childList:true, subtree:true})); });
+  container().forEach(c => obs.observe(c, {childList:true, subtree:true}));
+  run();
+}
+</script>
+<script>
+// Coin-Karten bestehen aus Überschrift + Karte: beide zusammen ein-/ausblenden
+(function(){
+  const inp = document.getElementById("coinSearch"), info = document.getElementById("coinSearchInfo");
+  function run(){
+    const words = inp.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = t => words.every(w => t.toLowerCase().includes(w));
+    let shown = 0, total = 0;
+    document.querySelectorAll("#settings-body tr").forEach(tr => { tr.style.display = hit(tr.innerText) ? "" : "none"; });
+    document.querySelectorAll("#asset-container > h2").forEach(h => {
+      const card = h.nextElementSibling; total++;
+      const ok = hit(h.innerText + " " + (card ? card.innerText : ""));
+      h.style.display = ok ? "" : "none"; if(card) card.style.display = ok ? "" : "none"; if(ok) shown++;
+    });
+    info.textContent = words.length ? shown + " von " + total + " Coins" : "";
+  }
+  inp.addEventListener("input", run);
+})();
 </script>
 </body>
 </html>

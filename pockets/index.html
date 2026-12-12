@@ -94,6 +94,10 @@
         </div>
     </div>
 
+    <div style="margin: 20px 16px 0; display:flex; gap:8px; align-items:center;">
+        <input type="search" id="pocketSearch" class="form-input" placeholder="🔍 Suchen: Pocket, Notiz, Datum, Betrag" autocomplete="off" style="flex:1;">
+        <span id="pocketSearchInfo" style="font-size:0.75rem;color:var(--dim);white-space:nowrap;"></span>
+    </div>
     <div class="section-title">Aktive Pockets</div>
     <div class="pocket-card" id="pocketsList"></div>
 
@@ -382,6 +386,32 @@
     }
 
     window.onload = render;
+</script>
+
+<script>
+// Suche: blendet Einträge aus, die nicht alle Suchwörter enthalten. Wird bei jedem Neuzeichnen erneut angewendet.
+function liveSearch(input, container, itemSelector, infoEl){
+  const run = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0, total = 0;
+    container().forEach(c => c.querySelectorAll(itemSelector).forEach(el => {
+      total++;
+      const t = (el.innerText + " " + [...el.querySelectorAll("input,select")].map(i => i.value).join(" ")).toLowerCase();
+      const hit = words.every(w => t.includes(w));
+      el.style.display = hit ? "" : "none"; if(hit) shown++;
+    }));
+    if(infoEl) infoEl.textContent = words.length ? shown + " von " + total : "";
+  };
+  input.addEventListener("input", run);
+  const obs = new MutationObserver(() => { obs.disconnect(); run(); container().forEach(c => obs.observe(c, {childList:true, subtree:true})); });
+  container().forEach(c => obs.observe(c, {childList:true, subtree:true}));
+  run();
+}
+</script>
+<script>
+liveSearch(document.getElementById("pocketSearch"),
+  () => [document.getElementById("pocketsList"), document.getElementById("interestLog"), document.getElementById("historyList")],
+  ":scope > .item, :scope > .log-item", document.getElementById("pocketSearchInfo"));
 </script>
 </body>
 </html>

@@ -3,6 +3,7 @@
   var me = document.currentScript;
   var root = new URL('.', me.src);
   var ICON = {
+    start: '<rect width="64" height="64" rx="16" fill="#3a3a3c"/><path d="M14 31L32 15l18 16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 29v19h24V29" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><rect x="28" y="36" width="8" height="12" rx="1" fill="#fff"/>',
     gehalt: '<rect width="64" height="64" rx="16" fill="#0d5c63"/><path d="M14 44l11-12 9 7 16-18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="21" r="4" fill="#9be7e0"/>',
     depot: '<rect width="64" height="64" rx="16" fill="#1f3b73"/><rect x="14" y="34" width="8" height="16" rx="2" fill="#7fb2ff"/><rect x="28" y="24" width="8" height="26" rx="2" fill="#a9cbff"/><rect x="42" y="14" width="8" height="36" rx="2" fill="#fff"/>',
     freistellung: '<rect width="64" height="64" rx="16" fill="#2563eb"/><path d="M32 12l16 6v12c0 11-7 18-16 22-9-4-16-11-16-22V18z" fill="#fff"/><path d="M26 38l12-12" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/><circle cx="26.5" cy="27.5" r="3" fill="#2563eb"/><circle cx="37.5" cy="37.5" r="3" fill="#2563eb"/>',
@@ -10,9 +11,10 @@
     pockets: '<rect width="64" height="64" rx="16" fill="#0a84ff"/><rect x="12" y="20" width="40" height="28" rx="6" fill="#fff"/><path d="M12 26h40" stroke="#0a84ff" stroke-width="3"/><rect x="38" y="31" width="14" height="10" rx="3" fill="#0a84ff"/><circle cx="44" cy="36" r="2" fill="#fff"/>'
   };
   var apps = [
-    ['', 'Gehalt', 'gehalt'], ['depot/', 'Depot', 'depot'], ['freistellung/', 'Freistellung', 'freistellung'],
+    ['start/', 'Start', 'start'], ['', 'Gehalt', 'gehalt'], ['depot/', 'Depot', 'depot'], ['freistellung/', 'Freistellung', 'freistellung'],
     ['krypto/', 'Krypto', 'krypto'], ['pockets/', 'Pockets', 'pockets']
   ];
+  window.APPS_NAV = { apps: apps, icons: ICON, root: root };
   var here = location.pathname.replace(/index\.html$/, '');
   var css = document.createElement('style');
   css.textContent =
