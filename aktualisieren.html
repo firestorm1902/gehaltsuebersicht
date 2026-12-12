@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apps aktualisieren</title>
+<style>
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#111;color:#eee;display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box}
+.box{max-width:420px}h1{font-size:22px;margin:0 0 8px}p{color:#aaa}a{color:#6cb6ff}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Apps werden aktualisiert …</h1>
+  <p id="msg">Alte gespeicherte App-Versionen werden entfernt. Deine Daten bleiben erhalten.</p>
+</div>
+<script>
+// Entfernt alle Service Worker und App-Caches dieser Seite, damit überall die neueste Version geladen wird.
+// localStorage und IndexedDB (deine Daten) werden NICHT angefasst.
+(async () => {
+  const msg = document.getElementById("msg");
+  let regs = 0, caches_ = 0;
+  try{
+    if("serviceWorker" in navigator){
+      for(const r of await navigator.serviceWorker.getRegistrations()){ if(await r.unregister()) regs++; }
+    }
+    if(window.caches){
+      for(const k of await caches.keys()){ if(await caches.delete(k)) caches_++; }
+    }
+    msg.textContent = `Fertig: ${regs} alte App-Version(en) und ${caches_} Zwischenspeicher entfernt. Deine Daten sind unverändert. Du wirst gleich weitergeleitet …`;
+  }catch(e){ msg.textContent = "Konnte nicht alles entfernen: " + e.message; }
+  const ziel = new URLSearchParams(location.search).get("ziel") || "./";
+  setTimeout(() => { location.replace(ziel.startsWith("./") || ziel.startsWith("/") ? ziel : "./"); }, 2500);
+})();
+</script>
+</body>
+</html>
