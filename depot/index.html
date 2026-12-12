@@ -105,7 +105,7 @@ input.price{width:110px;text-align:right}
   <input type="password" id="pw2" autocomplete="new-password" placeholder="Wiederholen" class="hidden">
   <div class="err" id="lockErr"></div>
   <div class="row"><button id="unlockBtn">Entsperren</button><button class="ghost" id="restoreBtn">Sicherung laden</button><input type="file" id="restoreIn" class="hidden"><span class="spacer"></span><button class="danger hidden" id="resetBtn">Alles löschen</button></div>
-  <p class="note">Alles bleibt auf diesem Gerät. Die Seite darf technisch nur die eigene Kursdatei und CoinGecko abrufen (ohne Beträge). Gespeicherte Daten sind mit AES-256 verschlüsselt. Vergisst du das Passwort, sind sie verloren (dann einfach neu importieren).</p>
+  <p class="note">Alles bleibt auf diesem Gerät. Die Seite darf technisch nur die eigene Kursdatei und CoinGecko abrufen (ohne Beträge). Mit Passwort-Sperre sind die Daten mit AES-256 verschlüsselt; vergisst du das Passwort, sind sie verloren (dann einfach neu importieren).</p>
 </div>
 
 <!-- ============ APP ============ -->
@@ -130,6 +130,8 @@ input.price{width:110px;text-align:right}
       <span class="muted" id="meta"></span><span class="spacer"></span>
       <button class="ghost" id="clearBtn">Daten ersetzen beim nächsten Import</button>
       <button class="ghost" id="backupBtn">Sicherung speichern</button>
+      <button class="ghost" id="restoreBtn2">Sicherung laden</button>
+      <button class="ghost" id="pwToggle">Passwort-Sperre einschalten</button>
       <button class="danger" id="wipeBtn">Alle Daten löschen</button>
     </div>
   </div>
@@ -138,7 +140,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.7.0";
+const VERSION = "1.8.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -157,6 +159,11 @@ async function deriveKey(pw, salt){
   return crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:600000, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
 }
 let KEY = null, SALT = null;
+// Sperrmodus: "open" = ohne Passwort (Schlüssel liegt mit im Speicher, Schutz nur über die Gerätesperre),
+// "pw" = Passwort-Sperre (Schlüssel wird aus dem Passwort abgeleitet und nie gespeichert)
+let LOCKMODE = "open", RAWKEY = null;
+const importRaw = raw => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt","decrypt"]);
+async function newOpenKey(){ RAWKEY = crypto.getRandomValues(new Uint8Array(32)); SALT = crypto.getRandomValues(new Uint8Array(16)); KEY = await importRaw(RAWKEY); LOCKMODE = "open"; }
 // Speicher: zuerst localStorage, sonst IndexedDB. Gespeichert wird nur verschlüsselter Text.
 let STORE_ERR = "", warned = false;
 function idb(){ return new Promise((res, rej) => { const r = indexedDB.open("deposAnalyse", 1);
@@ -164,14 +171,14 @@ function idb(){ return new Promise((res, rej) => { const r = indexedDB.open("dep
 async function idbGet(){ const db = await idb(); return new Promise((res, rej) => { const q = db.transaction("kv").objectStore("kv").get(STORE_KEY); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); }
 async function idbSet(v){ const db = await idb(); return new Promise((res, rej) => { const t = db.transaction("kv","readwrite"); t.objectStore("kv").put(v, STORE_KEY); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 async function idbDel(){ try{ const db = await idb(); await new Promise(res => { const t = db.transaction("kv","readwrite"); t.objectStore("kv").delete(STORE_KEY); t.oncomplete = res; t.onerror = res; }); }catch(e){} }
-async function encryptState(){
+async function encryptState(key = KEY, salt = SALT, extra = {}){
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, KEY, enc.encode(JSON.stringify(STATE)));
-  return JSON.stringify({v:1, salt:b64(SALT), iv:b64(iv), ct:b64(ct)});
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, enc.encode(JSON.stringify(STATE)));
+  return JSON.stringify({v:1, salt:b64(salt), iv:b64(iv), ct:b64(ct), ...extra});
 }
 async function saveState(){
   if(!KEY) return;
-  const blob = await encryptState(); const errs = [];
+  const blob = await encryptState(KEY, SALT, LOCKMODE === "open" ? {k:b64(RAWKEY), mode:"open"} : {mode:"pw"}); const errs = [];
   // IndexedDB zuerst (viel Platz), localStorage nur als Ersatz (max. ~5 MB)
   try{ await idbSet(blob); try{ localStorage.removeItem(STORE_KEY); }catch(e){} STORE_ERR = ""; return; }catch(e){ errs.push("IndexedDB: " + ((e && e.name) || e)); }
   try{ localStorage.setItem(STORE_KEY, blob); STORE_ERR = ""; return; }catch(e){ errs.push("localStorage: " + (e.name || e.message)); }
@@ -734,21 +741,32 @@ function updateMeta(){
 }
 // Verschlüsselte Sicherungsdatei (funktioniert auch, wenn der Browser-Speicher blockiert ist)
 $("#backupBtn").addEventListener("click", async () => {
-  const blob = new Blob([await encryptState()], {type:"application/octet-stream"});
+  // Sicherungsdateien sind immer passwortgeschützt (auch wenn die App ohne Passwort läuft)
+  let key = KEY, salt = SALT;
+  if(LOCKMODE === "open"){
+    const pw = prompt("Passwort für die Sicherungsdatei (mindestens 8 Zeichen). Du brauchst es zum Wiederherstellen."); if(pw == null) return;
+    if(pw.length < 8){ alert("Mindestens 8 Zeichen."); return; }
+    if(prompt("Passwort wiederholen") !== pw){ alert("Passwörter stimmen nicht überein."); return; }
+    salt = crypto.getRandomValues(new Uint8Array(16)); key = await deriveKey(pw, salt);
+  }
+  const blob = new Blob([await encryptState(key, salt)], {type:"application/octet-stream"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = `depot-sicherung-${new Date().toISOString().slice(0,10)}.trenc`; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 });
 $("#restoreBtn").addEventListener("click", () => $("#restoreIn").click());
+$("#restoreBtn2").addEventListener("click", () => { if(confirm("Sicherung laden? Die aktuellen Daten in der App werden dabei ersetzt.")) $("#restoreIn").click(); });
 $("#restoreIn").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; if(!f) return;
   try{
     const o = JSON.parse(await f.text());
-    const pw = $("#pw1").value; if(!pw){ $("#lockErr").textContent = "Erst das Passwort der Sicherung eingeben, dann laden."; return; }
+    const pw = $("#pw1").value || prompt("Passwort der Sicherungsdatei"); if(!pw){ $("#lockErr").textContent = "Erst das Passwort der Sicherung eingeben, dann laden."; return; }
     const salt = unb64(o.salt), k = await deriveKey(pw, salt);
     const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(o.iv)}, k, unb64(o.ct));
-    STATE = JSON.parse(dec.decode(pt)); KEY = k; SALT = salt;
-    await saveState();
+    STATE = JSON.parse(dec.decode(pt));
+    if(LOCKMODE === "pw" && KEY){ /* Passwort-Modus aktiv: mit bisherigem Schlüssel weiter speichern */ }
+    else await newOpenKey();
+    await saveState(); updateLockUi();
     $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden"); fillYears(); render(); poke(); fetchLivePrices(false);
   }catch(err){ $("#lockErr").textContent = "Sicherung konnte nicht geöffnet werden (falsches Passwort oder falsche Datei)."; }
 });
@@ -780,42 +798,63 @@ async function wipe(){ if(!confirm("Alle gespeicherten Daten auf diesem Gerät e
 $("#wipeBtn").addEventListener("click", wipe);
 $("#resetBtn").addEventListener("click", wipe);
 
-function lockApp(){ KEY = null; STATE = {rows:[], prices:{}, imported:null}; $("#views").innerHTML = ""; $("#app").classList.add("hidden"); $("#lock").classList.remove("hidden"); setupLock(); }
+function lockApp(){ if(LOCKMODE !== "pw") return; KEY = null; STATE = {rows:[], prices:{}, imported:null}; $("#views").innerHTML = ""; $("#app").classList.add("hidden"); $("#lock").classList.remove("hidden"); setupLock(); }
 $("#lockBtn").addEventListener("click", lockApp);
 // Automatische Sperre nach 5 Minuten ohne Aktivität oder wenn der Tab im Hintergrund ist
 let idleT; const IDLE = 5*60*1000;
-const poke = () => { clearTimeout(idleT); if(KEY) idleT = setTimeout(lockApp, IDLE); };
+const poke = () => { clearTimeout(idleT); if(KEY && LOCKMODE === "pw") idleT = setTimeout(lockApp, IDLE); };
 ["pointerdown","keydown","scroll"].forEach(ev => addEventListener(ev, poke, {passive:true}));
 let hiddenAt = 0;
-document.addEventListener("visibilitychange", () => { if(document.hidden) hiddenAt = Date.now(); else if(KEY && Date.now() - hiddenAt > IDLE) lockApp(); });
+document.addEventListener("visibilitychange", () => { if(document.hidden) hiddenAt = Date.now(); else if(KEY && LOCKMODE === "pw" && Date.now() - hiddenAt > IDLE) lockApp(); });
 
+function updateLockUi(){
+  const pw = LOCKMODE === "pw";
+  $("#lockBtn").classList.toggle("hidden", !pw);
+  $("#pwToggle").textContent = pw ? "Passwort-Sperre ausschalten" : "Passwort-Sperre einschalten";
+}
+function openApp(){ $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden"); updateLockUi(); fillYears(); render(); poke(); fetchLivePrices(false); }
 async function setupLock(){
-  const s = await stored(), isNew = !s;
+  const s = await stored();
+  if(!crypto?.subtle){ $("#lockErr").textContent = "Dieser Browser unterstützt die Verschlüsselung hier nicht. Bitte Chrome, Edge, Firefox oder Safari aktuell verwenden."; return; }
+  // Ohne Passwort-Sperre (Standard): direkt öffnen
+  if(!s){ await newOpenKey(); await saveState(); openApp(); return; }
+  if(s.k){
+    try{ RAWKEY = unb64(s.k); SALT = unb64(s.salt); KEY = await importRaw(RAWKEY); LOCKMODE = "open";
+      STATE = JSON.parse(dec.decode(await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(s.iv)}, KEY, unb64(s.ct)))); openApp(); return; }
+    catch(e){ $("#lockErr").textContent = "Gespeicherte Daten konnten nicht geöffnet werden."; }
+  }
+  LOCKMODE = "pw";
   $("#pw1").value = ""; $("#pw2").value = ""; $("#lockErr").textContent = "";
-  $("#pw2").classList.toggle("hidden", !isNew); $("#resetBtn").classList.toggle("hidden", isNew);
-  $("#lockText").textContent = isNew ? "Lege ein Passwort fest (mindestens 8 Zeichen). Damit werden deine Daten verschlüsselt. Hast du eine Sicherungsdatei: Passwort eingeben und „Sicherung laden“." : "Gib dein Passwort ein.";
-  $("#unlockBtn").textContent = isNew ? "Festlegen" : "Entsperren";
+  $("#pw2").classList.add("hidden"); $("#resetBtn").classList.remove("hidden");
+  $("#lockText").textContent = "Gib dein Passwort ein.";
+  $("#unlockBtn").textContent = "Entsperren";
   $("#pw1").focus();
 }
 async function unlock(){
   const pw = $("#pw1").value, s = await stored(), err = $("#lockErr");
-  if(!crypto?.subtle){ err.textContent = "Dieser Browser unterstützt die Verschlüsselung hier nicht. Bitte Chrome, Edge, Firefox oder Safari aktuell verwenden."; return; }
+  if(!s) return setupLock();
   $("#unlockBtn").disabled = true; err.textContent = "";
   try{
-    if(!s){
-      if(pw.length < 8){ err.textContent = "Mindestens 8 Zeichen."; return; }
-      if(pw !== $("#pw2").value){ err.textContent = "Passwörter stimmen nicht überein."; return; }
-      SALT = crypto.getRandomValues(new Uint8Array(16)); KEY = await deriveKey(pw, SALT);
-      await saveState();
-    } else {
-      SALT = unb64(s.salt); const k = await deriveKey(pw, SALT);
-      try{ const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(s.iv)}, k, unb64(s.ct)); STATE = JSON.parse(dec.decode(pt)); KEY = k; }
-      catch(e){ err.textContent = "Falsches Passwort."; await new Promise(r => setTimeout(r, 800)); return; }
-    }
-    $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden");
-    fillYears(); render(); poke(); fetchLivePrices(false);
+    SALT = unb64(s.salt); const k = await deriveKey(pw, SALT);
+    try{ const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(s.iv)}, k, unb64(s.ct)); STATE = JSON.parse(dec.decode(pt)); KEY = k; LOCKMODE = "pw"; }
+    catch(e){ err.textContent = "Falsches Passwort."; await new Promise(r => setTimeout(r, 800)); return; }
+    // Noch keine Wahl getroffen (ältere Version): Standard ist „ohne Passwort“
+    if(!s.mode){ await newOpenKey(); await saveState(); setTimeout(() => alert("Die Passwort-Sperre ist jetzt aus. Du kannst sie unten unter „Passwort-Sperre einschalten“ wieder aktivieren."), 300); }
+    openApp();
   } finally { $("#unlockBtn").disabled = false; }
 }
+$("#pwToggle").addEventListener("click", async () => {
+  if(LOCKMODE === "pw"){
+    if(!confirm("Passwort-Sperre ausschalten? Die App öffnet dann ohne Passwort; geschützt ist sie nur noch über die Sperre deines Handys.")) return;
+    await newOpenKey(); await saveState(); updateLockUi(); clearTimeout(idleT); alert("Passwort-Sperre ist aus.");
+  } else {
+    const pw = prompt("Neues Passwort für die App (mindestens 8 Zeichen)"); if(pw == null) return;
+    if(pw.length < 8){ alert("Mindestens 8 Zeichen."); return; }
+    if(prompt("Passwort wiederholen") !== pw){ alert("Passwörter stimmen nicht überein."); return; }
+    SALT = crypto.getRandomValues(new Uint8Array(16)); KEY = await deriveKey(pw, SALT); RAWKEY = null; LOCKMODE = "pw";
+    await saveState(); updateLockUi(); poke(); alert("Passwort-Sperre ist an. Ohne Passwort lassen sich die Daten nicht mehr öffnen.");
+  }
+});
 $("#unlockBtn").addEventListener("click", unlock);
 ["#pw1","#pw2"].forEach(id => $(id).addEventListener("keydown", e => { if(e.key === "Enter") unlock(); }));
 $("#verTag").textContent = "v" + VERSION; $("#verTag2").textContent = "v" + VERSION;
