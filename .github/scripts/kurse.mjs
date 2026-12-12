@@ -74,7 +74,9 @@ for (const isin of isins.filter(x => !roh[x])) {
     if (!arr.length) throw new Error('kein Kurs: ' + short(hist));
     const last = arr.sort((a, b) => toMs(a.timestamp) - toMs(b.timestamp))[arr.length - 1];
     let currency = '';
-    try { const prof = await call('GET', `/equity/profile/${isin}`); currency = prof && prof.currency || ''; } catch {}
+    for (const path of [`/etf/profile/${isin}`, `/equity/profile/${isin}`]) {
+      try { const prof = await call('GET', path); currency = (prof && (prof.currency || prof.tradingCurrency || prof.baseCurrency || prof.fundCurrency)) || ''; if (currency) break; } catch {}
+    }
     roh[isin] = { isin, price: last.price, timestamp: last.timestamp, currency };
   } catch (e) { fehler[isin] = e.message; }
   await sleep(300);
