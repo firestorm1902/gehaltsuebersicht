@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Sicherheit: einzige erlaubte Verbindung ist CoinGecko (Kurse). Gesendet werden nur Kürzel, keine Beträge. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src https://api.coingecko.com; form-action 'none'; base-uri 'none'; frame-src 'none'">
+<!-- Sicherheit: erlaubt sind nur die eigene Seite (kurse.json) und CoinGecko (Krypto-Kurse). Gesendet werden nur Kürzel, keine Beträge. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src 'self' https://api.coingecko.com; form-action 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Depot-Analyse</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -105,7 +105,7 @@ input.price{width:110px;text-align:right}
   <input type="password" id="pw2" autocomplete="new-password" placeholder="Wiederholen" class="hidden">
   <div class="err" id="lockErr"></div>
   <div class="row"><button id="unlockBtn">Entsperren</button><button class="ghost" id="restoreBtn">Sicherung laden</button><input type="file" id="restoreIn" class="hidden"><span class="spacer"></span><button class="danger hidden" id="resetBtn">Alles löschen</button></div>
-  <p class="note">Alles bleibt auf diesem Gerät. Die Seite darf technisch nur CoinGecko erreichen (Krypto-Kurse, ohne Beträge). Gespeicherte Daten sind mit AES-256 verschlüsselt. Vergisst du das Passwort, sind sie verloren (dann einfach neu importieren).</p>
+  <p class="note">Alles bleibt auf diesem Gerät. Die Seite darf technisch nur die eigene Kursdatei und CoinGecko abrufen (ohne Beträge). Gespeicherte Daten sind mit AES-256 verschlüsselt. Vergisst du das Passwort, sind sie verloren (dann einfach neu importieren).</p>
 </div>
 
 <!-- ============ APP ============ -->
@@ -138,7 +138,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.5.0";
+const VERSION = "1.6.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -447,7 +447,7 @@ function vOverview(v, year){
   </div>
   <div class="card"><h2>Depot heute (geschätzt)</h2>
     <div class="tiles" style="margin:0">${tile("Wert", fmtE(A.value))}${tile("Einstand offen", fmtE(A.costOpen))}${tile("Nicht realisiert", fmtE(unreal), cls(unreal))}</div>
-    <p class="note">Krypto-Kurse sind live (CoinGecko). ETFs und Aktien nutzen den letzten Kurs aus deinen Buchungen, außer du trägst unter „Depot“ einen aktuellen Kurs ein.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
+    <p class="note">Kurse: ETFs/Aktien von onvista (stündlich), Krypto live von CoinGecko. Fehlt ein Kurs, gilt der letzte Kurs aus deinen Buchungen oder dein eigener Eintrag unter „Depot“.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
   </div>
   <div class="card"><h2>Erträge pro Monat</h2><div id="c1"></div></div>`;
   const ks = monthKeys(A.yr);
@@ -504,10 +504,10 @@ function vDepot(v){
   const byClass = {}; H.forEach(h => { const k = h.assetClass || "Unbekannt"; byClass[k] = (byClass[k]||0) + h.value; });
   v.innerHTML = `<div class="tiles">${tile("Positionen", H.length)}${tile("Wert (geschätzt)", fmtE(A.value))}${tile("Einstand", fmtE(A.costOpen))}${tile("Nicht realisiert", fmtE(A.value-A.costOpen), cls(A.value-A.costOpen))}</div>
   <div class="card"><div class="row"><h2 style="margin:0">Positionen</h2><span class="spacer"></span><button class="ghost" id="liveBtn">Kurse aktualisieren</button></div>
-  <p class="note">Krypto-Kurse kommen live von CoinGecko („live“ + Uhrzeit). ETFs und Aktien: letzter Kurs aus deinen Buchungen (Datum darunter) oder dein eigener Eintrag („manuell“). Ein eigener Eintrag hat Vorrang; Feld leeren, um wieder Live-/Buchungskurs zu nutzen.</p>
+  <p class="note">Kurse: ETFs und Aktien von onvista (stündlich werktags über GitHub geholt), Krypto live von CoinGecko; Quelle und Uhrzeit stehen unter dem Kurs. Ohne Kurs: letzter Kurs aus deinen Buchungen (Datum) oder dein eigener Eintrag („manuell“). Ein eigener Eintrag hat Vorrang; Feld leeren, um wieder Live-/Buchungskurs zu nutzen.</p>
   <div class="tablewrap"><table><tr><th>Wertpapier</th><th class="n">Stück</th><th class="n">Einstand</th><th class="n">Ø Kaufkurs</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th></tr>
   ${H.map(h=>{const pnl = h.value - h.cost; return `<tr><td>${esc(h.name)}<br><span class="muted">${esc(h.symbol)}</span></td><td class="n">${fmtN(h.qty)}</td><td class="n">${fmtE(h.cost)}</td><td class="n">${fmtE(h.cost/h.qty)}</td>
-    <td class="n"><input class="price" type="number" step="any" data-k="${esc(h.key)}" value="${h.price?+h.price.toFixed(4):""}"><br><span class="muted">${h.manual?"manuell":h.live?"live "+new Date(h.live.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):esc(h.lastDate)}</span></td>
+    <td class="n"><input class="price" type="number" step="any" data-k="${esc(h.key)}" value="${h.price?+h.price.toFixed(4):""}"><br><span class="muted">${h.manual?"manuell":h.live?(h.live.stale?"alt ":"")+(h.live.src||"live").split(" · ")[0]+" "+new Date(h.live.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):esc(h.lastDate)}</span></td>
     <td class="n">${fmtE(h.value)}</td><td class="n ${cls(pnl)}">${fmtE(pnl)}<br><span class="muted">${h.cost?(pnl/h.cost*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" %":""}</span></td></tr>`}).join("")}</table></div></div>
   <div class="card"><h2>Aufteilung nach Position</h2><div id="h1"></div></div>
   <div class="card"><h2>Aufteilung nach Anlageklasse</h2><div id="h2"></div></div>
@@ -556,26 +556,44 @@ function vBookings(v){
   $("#q").addEventListener("input", draw); draw();
 }
 
-/* ================= Live-Kurse (CoinGecko, nur Krypto) ================= */
+/* ================= Live-Kurse (kurse.json von onvista + CoinGecko) ================= */
 const COINGECKO_IDS = {BTC:"bitcoin",ETH:"ethereum",SOL:"solana",XRP:"ripple",ADA:"cardano",DOGE:"dogecoin",DOT:"polkadot",LTC:"litecoin",LINK:"chainlink",AVAX:"avalanche-2",BNB:"binancecoin",TRX:"tron",XLM:"stellar",UNI:"uniswap",SHIB:"shiba-inu",BCH:"bitcoin-cash",ETC:"ethereum-classic",ATOM:"cosmos",NEAR:"near",SUI:"sui",PEPE:"pepe",TON:"the-open-network",POL:"polygon-ecosystem-token",MATIC:"matic-network"};
 let fetching = false;
 async function fetchLivePrices(showResult){
   if(fetching || !KEY) return; fetching = true;
   const btn = $("#liveBtn"); if(btn){ btn.disabled = true; btn.textContent = "Lade Kurse …"; }
+  const msgs = []; let nCrypto = 0, nFonds = 0;
+  STATE.live = STATE.live || {};
+  const H = analyse(STATE.rows, "alle").holdings;
+  // 1) ETFs/Aktien: kurse.json, die der GitHub-Job stündlich von onvista holt (gleiche Seite, keine Anfrage nach außen)
   try{
-    const H = analyse(STATE.rows, "alle").holdings.filter(h => /CRYPTO/i.test(h.assetClass || ""));
-    const map = {}; H.forEach(h => { const id = COINGECKO_IDS[(h.symbol || "").toUpperCase()]; if(id) map[id] = h.key; });
+    const res = await fetch("../kurse.json", {cache:"no-store"});
+    if(!res.ok) throw new Error("kurse.json fehlt (" + res.status + ")");
+    const kj = await res.json(), k = kj.kurse || {};
+    const fehlt = [];
+    H.filter(h => !/CRYPTO/i.test(h.assetClass || "")).forEach(h => {
+      const e = k[(h.symbol || "").toUpperCase()];
+      if(e && e.preis > 0 && (!e.waehrung || e.waehrung === "EUR")){
+        STATE.live[h.key] = {price:e.preis, ts: e.zeit ? Date.parse(e.zeit) || Date.parse(kj.stand) : Date.parse(kj.stand), src:"onvista" + (e.boerse ? " · " + e.boerse : ""), stale: !!e.veraltet}; nFonds++;
+      } else fehlt.push(h.name);
+    });
+    if(fehlt.length) msgs.push("Ohne Kurs in kurse.json: " + fehlt.join(", ") + ". ISIN in kurse-isins.txt im Repo ergänzen.");
+  }catch(e){ msgs.push("ETF-/Aktienkurse: " + e.message); }
+  // 2) Krypto: CoinGecko
+  try{
+    const map = {}; H.filter(h => /CRYPTO/i.test(h.assetClass || "")).forEach(h => { const id = COINGECKO_IDS[(h.symbol || "").toUpperCase()]; if(id) map[id] = h.key; });
     const ids = Object.keys(map);
-    if(!ids.length){ if(showResult) alert("Keine Krypto-Positionen mit bekanntem Kürzel gefunden."); return; }
-    const res = await fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&ids=" + encodeURIComponent(ids.join(",")), {referrerPolicy:"no-referrer", credentials:"omit"});
-    if(!res.ok) throw new Error("CoinGecko antwortet mit " + res.status + (res.status === 429 ? " (zu viele Anfragen, später erneut)" : ""));
-    const data = await res.json(); const ts = Date.now(); let n = 0;
-    STATE.live = STATE.live || {};
-    for(const id of ids){ const p = data[id] && data[id].eur; if(p > 0){ STATE.live[map[id]] = {price:p, ts, src:"CoinGecko"}; n++; } }
-    await saveState(); render();
-    if(showResult) alert(n + " Krypto-Kurse aktualisiert.");
-  }catch(e){ if(showResult) alert("Kurse konnten nicht geladen werden: " + e.message); else console.warn(e); }
-  finally{ fetching = false; if(btn){ btn.disabled = false; btn.textContent = "Kurse aktualisieren"; } }
+    if(ids.length){
+      const res = await fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=eur&ids=" + encodeURIComponent(ids.join(",")), {referrerPolicy:"no-referrer", credentials:"omit"});
+      if(!res.ok) throw new Error("CoinGecko antwortet mit " + res.status + (res.status === 429 ? " (zu viele Anfragen, später erneut)" : ""));
+      const data = await res.json(), ts = Date.now();
+      for(const id of ids){ const p = data[id] && data[id].eur; if(p > 0){ STATE.live[map[id]] = {price:p, ts, src:"CoinGecko"}; nCrypto++; } }
+    }
+  }catch(e){ msgs.push("Krypto: " + e.message); }
+  try{ await saveState(); render(); }catch(e){}
+  if(showResult) alert(`${nFonds} ETF-/Aktienkurse und ${nCrypto} Krypto-Kurse aktualisiert.` + (msgs.length ? "\n\n" + msgs.join("\n") : ""));
+  else if(msgs.length) console.warn(msgs.join("\n"));
+  fetching = false; if(btn){ btn.disabled = false; btn.textContent = "Kurse aktualisieren"; }
 }
 
 /* ================= Tabellen fürs Handy beschriften ================= */

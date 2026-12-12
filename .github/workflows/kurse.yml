@@ -1,0 +1,34 @@
+name: Kurse holen
+
+on:
+  schedule:
+    # werktags stündlich zwischen ca. 8 und 23 Uhr deutscher Zeit (Angaben in UTC)
+    - cron: '17 6-21 * * 1-5'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kurse
+  cancel-in-progress: false
+
+jobs:
+  kurse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Kurse von onvista laden
+        run: node .github/scripts/kurse.mjs
+      - name: kurse.json speichern
+        run: |
+          git config user.name "kurse-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kurse.json
+          git diff --cached --quiet && echo "Keine Änderung" && exit 0
+          git commit -m "Kurse aktualisiert"
+          git push

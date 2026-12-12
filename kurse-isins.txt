@@ -1,0 +1,19 @@
+# ISINs, für die der GitHub-Job „Kurse holen“ aktuelle Kurse von onvista lädt.
+# Eine ISIN pro Zeile; Text nach # wird ignoriert. Krypto kommt separat von CoinGecko.
+IE00B4L5Y983  # Core MSCI World
+IE00B4L5YC18  # MSCI EM
+IE00B5BMR087  # Core S&P 500
+LU0908500753  # Core Stoxx Europe 600
+IE00B8GKDB10  # FTSE All-World High Dividend
+IE00BK5BQT80  # FTSE All-World
+IE00BGV5VN51  # AI & Big Data
+IE00B4ND3602  # Physical Gold
+IE00B1FZS798  # USD Treasury Bond 7-10y
+US0378331005  # Apple
+US8522341036  # Block
+BE0003604155  # Lotus Bakeries
+US5949181045  # Microsoft
+US67066G1040  # NVIDIA
+US6974351057  # Palo Alto Networks
+US5949724083  # Strategy A
+US92826C8394  # Visa
