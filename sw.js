@@ -1,5 +1,5 @@
 // Version hier UND in index.html (VERSION) erhöhen, damit Geräte das Update bekommen.
-const VERSION = '1.16.2';
+const VERSION = '1.17.0';
 const CACHE = 'gehalt-' + VERSION;
 const ASSETS = [
   './',
@@ -14,7 +14,8 @@ const ASSETS = [
   './lib/pdf.min.js',
   './lib/pdf.worker.min.js',
   './lib/jszip.min.js',
-  './werte.json'
+  './werte.json',
+  './apps-nav.js'
 ];
 
 self.addEventListener('install', e => {

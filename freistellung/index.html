@@ -1,0 +1,2801 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Freistellungsaufträge &amp; Zinsrechner – Sparer-Pauschbetrag</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --border: #e2e8f0;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: calc(48px + env(safe-area-inset-bottom));
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff;
+      padding: clamp(20px, 4vw, 32px) 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 clamp(14px, 3vw, 24px);
+    }
+
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .header-title {
+      flex: 1 1 280px;
+    }
+
+    .header-top h1 {
+      font-size: clamp(1.35rem, 3vw, 1.75rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .header-top p {
+      font-size: clamp(0.85rem, 2vw, 0.95rem);
+      opacity: 0.92;
+      margin-top: 4px;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 10px 14px;
+      border-radius: 12px;
+      backdrop-filter: blur(8px);
+    }
+
+    .control-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .controls-bar select,
+    .controls-bar input {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      background: #fff;
+      min-height: 38px;
+    }
+
+    /* Alert Banner */
+    .alert {
+      margin-top: 20px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      font-weight: 600;
+      font-size: 0.92rem;
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .alert.danger {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      display: flex;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: clamp(16px, 2.5vw, 22px);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .kpi-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      font-size: clamp(1.45rem, 2.8vw, 1.8rem);
+      font-weight: 800;
+      margin: 6px 0 4px;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+
+    .progress-wrap {
+      margin-top: 12px;
+      background: #e2e8f0;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--primary);
+      transition: width 0.35s ease, background 0.35s ease;
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2.15fr) minmax(290px, 1fr);
+      gap: 20px;
+      margin-top: 20px;
+      align-items: start;
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .section-header h2 {
+      font-size: clamp(1.05rem, 2.2vw, 1.2rem);
+      font-weight: 700;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      min-height: 40px;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-soft {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+
+    .btn-soft:hover {
+      background: #dbeafe;
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-outline:hover {
+      background: #f8fafc;
+    }
+
+    .btn-sm {
+      padding: 7px 11px;
+      font-size: 0.82rem;
+      min-height: 34px;
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .btn-danger:hover {
+      background: #fecaca;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-sort-bar {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(140px, 1fr)) auto;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      align-items: center;
+    }
+
+    .filter-sort-bar input,
+    .filter-sort-bar select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.86rem;
+      background: #fff;
+      color: var(--text);
+      min-height: 36px;
+    }
+
+    .sort-th-btn {
+      background: none;
+      border: none;
+      color: inherit;
+      font: inherit;
+      text-transform: inherit;
+      letter-spacing: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0;
+    }
+
+    .sort-th-btn:hover {
+      color: var(--primary);
+    }
+
+    @media (max-width: 900px) {
+      .filter-sort-bar {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .filter-sort-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Desktop Table */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 13px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .badge-unlimited {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .badge-limited {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .badge-calc {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+
+    .mini-bar {
+      width: 100px;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+
+    .mini-bar-fill {
+      height: 100%;
+      background: var(--success);
+    }
+
+    /* Mobile Card List */
+    .mobile-cards {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .order-mobile-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      background: #fcfdff;
+    }
+
+    .omc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .omc-bank {
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .omc-meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .omc-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .omc-stat-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .omc-stat-val {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .omc-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .omc-actions .btn {
+      flex: 1;
+    }
+
+    /* Donut Chart */
+    .chart-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .chart-box svg {
+      width: 210px;
+      max-width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+
+    .legend {
+      width: 100%;
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .legend-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .legend-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 540px;
+      border-radius: 18px;
+      padding: clamp(18px, 4vw, 26px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.22);
+      margin: auto;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .modal h3 {
+      margin-bottom: 16px;
+      font-size: 1.2rem;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--text);
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      background: #fff;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* Zinsrechner Box im Modal */
+    .calc-toggle-box {
+      border: 1px solid #bfdbfe;
+      background: #f8fbff;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .calc-toggle-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .calc-toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: #1e3a8a;
+      cursor: pointer;
+    }
+
+    .calc-toggle-label input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .calc-fields {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed #bfdbfe;
+      display: none;
+    }
+
+        .hopping-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+    }
+
+    .hopping-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #0369a1;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .calc-fields.active {
+      display: block;
+    }
+
+    .calc-result-card {
+      background: #fff;
+      border: 1px solid #dbeafe;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 6px;
+      font-size: 0.85rem;
+    }
+
+    .calc-hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.35;
+    }
+
+    .calc-result-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 3px 0;
+    }
+
+    .calc-result-row.highlight {
+      font-weight: 700;
+      color: #1e3a8a;
+      border-top: 1px solid #e2e8f0;
+      margin-top: 4px;
+      padding-top: 6px;
+      font-size: 0.92rem;
+    }
+
+    .calc-actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .calc-actions-row .btn {
+      flex: 1 1 auto;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    
+    /* Steuererklärungs-Hilfen */
+    .tax-assistant-card {
+      margin-top: 20px;
+    }
+
+    .tax-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .tax-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .tax-box-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .tax-box-val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    .tax-box-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .tax-checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .tax-note-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      border: 1px solid var(--border);
+      background: #fcfdff;
+    }
+
+    .tax-note-item.warn {
+      background: #fffbeb;
+      border-color: #fde68a;
+      color: #78350f;
+    }
+
+    .tax-note-item.danger-soft {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+
+    .tax-note-item.ok {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+      color: #166534;
+    }
+
+    .tax-report-pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    
+    /* Hopping-Zeitstrahl & Steuerbescheinigungs-Abgleich */
+    .hopping-timeline {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+    }
+
+    .hopping-timeline-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e2e8f0;
+      margin: 8px 0;
+    }
+
+    .hopping-seg-1 {
+      background: #0284c7;
+      height: 100%;
+    }
+
+    .hopping-seg-2 {
+      background: #38bdf8;
+      height: 100%;
+    }
+
+    .hopping-phases {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+
+    @media (max-width: 520px) {
+      .hopping-phases {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hopping-phase-card {
+      border: 1px solid #e0f2fe;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 960px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .controls-bar {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .control-item {
+        flex: 1 1 auto;
+      }
+
+      .control-item select {
+        width: 100%;
+      }
+
+      .table-wrap {
+        display: none;
+      }
+
+      .mobile-cards {
+        display: flex;
+      }
+
+      .toolbar-actions {
+        width: 100%;
+      }
+
+      .toolbar-actions .btn,
+      .toolbar-actions label {
+        flex: 1 1 auto;
+      }
+
+      #addBtn {
+        flex: 1 1 100%;
+        order: -1;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .kpi-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+
+      .modal-backdrop {
+        align-items: flex-end;
+        padding: 0;
+      }
+
+      .modal {
+        border-radius: 20px 20px 0 0;
+        max-width: 100%;
+        max-height: 94vh;
+        padding-bottom: calc(20px + env(safe-area-inset-bottom));
+      }
+
+      .modal-actions {
+        flex-direction: column-reverse;
+      }
+
+      .modal-actions .btn {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<script src="../apps-nav.js"></script>
+
+  <header>
+    <div class="container header-top">
+      <div class="header-title">
+        <h1>Freistellungsaufträge &amp; Zinsrechner</h1>
+        <p>Sparer-Pauschbetrag aufteilen &amp; Jahresend-Zinsen je Konto prognostizieren</p>
+      </div>
+      <div class="controls-bar">
+        <div class="control-item">
+          <label for="yearSelect">Jahr:</label>
+          <select id="yearSelect"></select>
+        </div>
+        <div class="control-item">
+          <label for="filingSelect">Veranlagung:</label>
+          <select id="filingSelect">
+            <option value="1000">Einzel (1.000 €)</option>
+            <option value="2000">Zusammen (2.000 €)</option>
+            <option value="custom">Eigener Betrag</option>
+          </select>
+        </div>
+        <input type="number" id="customLimitInput" min="0" step="1" value="1000" aria-label="Eigener Freibetrag" style="width:105px; display:none;" />
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="overLimitAlert" class="alert danger">
+      <span>⚠️</span>
+      <span>Achtung: Deine erteilten Freistellungsaufträge überschreiten deinen zulässigen Sparer-Pauschbetrag! Bitte passe die Beträge an.</span>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="kpi-title">Sparer-Pauschbetrag</div>
+        <div class="kpi-value" id="kpiTotalLimit">1.000,00 €</div>
+        <div class="kpi-sub" id="kpiFilingLabel">Einzelveranlagung</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-title">Erteilte Aufträge</div>
+        <div class="kpi-value" id="kpiAllocated">0,00 €</div>
+        <div class="kpi-sub" id="kpiAllocatedPct">0 % verteilt</div>
+        <div class="progress-wrap">
+          <div class="progress-bar" id="allocatedBar" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-title">Noch verfügbar</div>
+        <div class="kpi-value" id="kpiRemaining">1.000,00 €</div>
+        <div class="kpi-sub" id="kpiOverhangSub">Freier Puffer · Überhang: 0,00 €</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-title">Voraussichtlich angefallen</div>
+        <div class="kpi-value" id="kpiUsed">0,00 €</div>
+        <div class="kpi-sub" id="kpiTaxSaved">~ 0,00 € Steuer gespart</div>
+        <div class="kpi-sub" id="kpiEstTaxDue" style="margin-top:2px;font-weight:600;"></div>
+      </div>
+    </section>
+
+    <!-- Main Content -->
+    <section class="main-grid">
+      <!-- List / Table Card -->
+      <div class="card">
+        <div class="section-header">
+          <h2>Banken &amp; Depots (<span id="yearTitle">2026</span>)</h2>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-soft btn-sm" id="rolloverYearBtn" title="Einträge ins nächste Steuerjahr übernehmen">↪️ Jahr übernehmen</button>
+            <button class="btn btn-outline btn-sm" id="exportBtn">⬇️ Backup</button>
+            <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+              ⬆️ Import
+              <input type="file" id="importInput" accept=".json" style="display:none;" />
+            </label>
+            <button class="btn btn-primary" id="addBtn">+ Neuer Auftrag</button>
+          </div>
+        </div>
+
+        <!-- Filter & Sort Bar -->
+        <div class="filter-sort-bar" id="filterSortBar">
+          <input type="search" id="filterSearch" placeholder="🔍 Suche nach Bank, Konto, Notiz..." aria-label="Einträge durchsuchen" />
+          <select id="filterValidity" aria-label="Nach Gültigkeit filtern">
+            <option value="all">Alle Gültigkeiten</option>
+            <option value="unlimited">Nur unbefristet</option>
+            <option value="limited">Nur befristet</option>
+          </select>
+          <select id="filterCalcStatus" aria-label="Nach Zinsrechner oder Auslastung filtern">
+            <option value="all">Alle Einträge</option>
+            <option value="with_calc">Mit Zinsrechner</option>
+            <option value="without_calc">Ohne Zinsrechner</option>
+            <option value="high_usage">Auslastung ≥ 85 %</option>
+            <option value="exceeded">Freistellung überschritten</option>
+          </select>
+          <select id="sortSelect" aria-label="Einträge sortieren">
+            <option value="bank_asc">Sortieren: Bank (A–Z)</option>
+            <option value="bank_desc">Sortieren: Bank (Z–A)</option>
+            <option value="amount_desc">Sortieren: Freistellung (hoch → niedrig)</option>
+            <option value="amount_asc">Sortieren: Freistellung (niedrig → hoch)</option>
+            <option value="forecast_desc">Sortieren: Erwarteter Zins (hoch → niedrig)</option>
+            <option value="forecast_asc">Sortieren: Erwarteter Zins (niedrig → hoch)</option>
+            <option value="used_desc">Sortieren: Ausgeschöpft (hoch → niedrig)</option>
+          </select>
+          <button type="button" class="btn btn-outline btn-sm" id="resetFiltersBtn" title="Filter & Sortierung zurücksetzen">Reset</button>
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><button type="button" class="sort-th-btn" data-sort="bank">Bank / Institut <span id="sortInd_bank"></span></button></th>
+                <th><button type="button" class="sort-th-btn" data-sort="amount">Freistellung <span id="sortInd_amount"></span></button></th>
+                <th><button type="button" class="sort-th-btn" data-sort="forecast">Zins-Prognose (Jahresende) <span id="sortInd_forecast"></span></button></th>
+                <th><button type="button" class="sort-th-btn" data-sort="used">Ausgeschöpft <span id="sortInd_used"></span></button></th>
+                <th>Gültigkeit</th>
+                <th style="text-align:right;">Aktionen</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Cards -->
+        <div class="mobile-cards" id="ordersMobileList"></div>
+
+        <div id="emptyState" class="empty-state" style="display:none;">
+          Noch keine Freistellungsaufträge für dieses Jahr hinterlegt.<br/>
+          Tippe auf <strong>„+ Neuer Auftrag“</strong>, um zu starten.
+        </div>
+      </div>
+
+      <!-- Chart Card -->
+      <div class="card">
+        <div class="section-header">
+          <h2>Verteilung</h2>
+        </div>
+        <div class="chart-box">
+          <div style="font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);margin-bottom:6px;">Freistellungsaufträge</div>
+          <svg id="donutChart" width="210" height="210" viewBox="0 0 210 210"></svg>
+          <div class="legend" id="chartLegend"></div>
+
+          <hr style="width:100%;border:none;border-top:1px solid var(--border);margin:20px 0 16px;" />
+
+          <div style="font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);margin-bottom:8px;">Gebucht / Aufgelaufen vs. Prognose</div>
+          <div style="display:flex;gap:6px;margin-bottom:10px;width:100%;">
+            <button type="button" id="chartModeCombinedBtn" class="btn btn-primary btn-sm" style="flex:1;font-size:0.78rem;">Gebucht + Prognose</button>
+            <button type="button" id="chartModeBookedBtn" class="btn btn-outline btn-sm" style="flex:1;font-size:0.78rem;">Nur Gebucht / Aufgelaufen</button>
+          </div>
+          <svg id="usedDonutChart" width="210" height="210" viewBox="0 0 210 210"></svg>
+          <div class="legend" id="usedChartLegend"></div>
+        </div>
+      </div>
+    </section>
+      <!-- Steuererklärungs-Hilfen -->
+    <section class="card tax-assistant-card" id="taxAssistantSection">
+      <div class="section-header">
+        <div>
+          <h2>🧾 Hilfen für die Steuererklärung (<span id="taxYearTitle">2026</span>)</h2>
+          <div style="font-size:0.82rem;color:var(--muted);margin-top:2px;">
+            Orientierungshilfe für Sparer-Pauschbetrag, Überhang &amp; Anlage KAP (keine Rechts- oder Steuerberatung)
+          </div>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" class="btn btn-soft btn-sm" id="copyTaxSummaryBtn">📋 Übersicht kopieren</button>
+          <button type="button" class="btn btn-outline btn-sm" id="downloadTaxCsvBtn">📄 Steuer-CSV</button>
+        </div>
+      </div>
+
+      <div class="tax-summary-grid" id="taxSummaryGrid"></div>
+      <div class="tax-checklist" id="taxChecklist"></div>
+      <pre class="tax-report-pre" id="taxReportText"></pre>
+    </section>
+  </main>
+
+  <!-- Modal / Mobile Bottom Sheet -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <h3 id="modalTitle">Neuer Freistellungsauftrag</h3>
+      <form id="orderForm">
+        <input type="hidden" id="orderId" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="bankName">Bank / Broker *</label>
+            <input type="text" id="bankName" placeholder="z. B. Chase, Trading 212" required />
+          </div>
+          <div class="form-group">
+            <label for="accountType">Kontoart / Typ</label>
+            <input type="text" id="accountType" placeholder="z. B. Tagesgeld, Depot" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="amount">Freistellungsbetrag (€) *</label>
+            <input type="number" id="amount" min="0" step="0.01" inputmode="decimal" required />
+          </div>
+          <div class="form-group">
+            <label for="usedAmount">Ausgeschöpft (€)</label>
+            <input type="number" id="usedAmount" min="0" step="0.01" inputmode="decimal" value="0" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="taxCertAmount">Ist-Ertrag lt. Steuerbescheinigung (€, optional – für Abgleich)</label>
+          <input type="number" id="taxCertAmount" min="0" step="0.01" inputmode="decimal" placeholder="z. B. Belegwert aus Jahressteuerbescheinigung" />
+          <div class="calc-hint" id="taxCertDiffHint">Noch kein Belegwert hinterlegt.</div>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+          <button type="button" class="btn btn-outline btn-sm" id="fillRemainingBtn" style="width:100%;">
+            Restbetrag zuweisen (<span id="modalRemainingHint">0,00 €</span>)
+          </button>
+        </div>
+
+        <!-- Optionaler Zinsrechner -->
+        <div class="calc-toggle-box">
+          <div class="calc-toggle-header">
+            <label class="calc-toggle-label" for="useInterestCalc">
+              <input type="checkbox" id="useInterestCalc" />
+              <span>🧮 Optional: Zinsrechner bis Jahresende aktivieren</span>
+            </label>
+          </div>
+
+          <div class="calc-fields" id="calcFields">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="balance">Aktueller Kontostand (€)</label>
+                <input type="number" id="balance" min="0" step="0.01" inputmode="decimal" placeholder="z. B. 15000" />
+              </div>
+              <div class="form-group">
+                <label for="interestRate">Zinssatz p.a. (%)</label>
+                <input type="number" id="interestRate" min="0" max="100" step="0.01" inputmode="decimal" placeholder="z. B. 3,00" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="payoutFrequency">Ausschüttungsrhythmus</label>
+                <select id="payoutFrequency">
+                  <option value="daily">Täglich (365 / 366× p. a.)</option>
+                  <option value="monthly">Monatlich (12× / Jahr)</option>
+                  <option value="quarterly">Vierteljährlich (4× / Jahr)</option>
+                  <option value="semiannual">Halbjährlich (2× / Jahr)</option>
+                  <option value="yearly" selected>Jährlich (1× zum Jahresende)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="accruedInterest">Bereits aufgelaufene Zinsen (€)</label>
+                <input type="number" id="accruedInterest" min="0" step="0.01" inputmode="decimal" placeholder="z. B. 120,50" value="0" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="accountStartDate">Konto-Start / Eröffnung (optional)</label>
+                <input type="date" id="accountStartDate" />
+              </div>
+              <div class="form-group">
+                <label for="calcAsOfDate">Berechnungsstichtag</label>
+                <input type="date" id="calcAsOfDate" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="compoundInterest">Zinseszins im Konto?</label>
+                <select id="compoundInterest">
+                  <option value="yes" selected>Ja (Zinsen bleiben verzinst)</option>
+                  <option value="no">Nein (Auszahlung / ohne Zinseszins)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="savingsGoal">Sparziel (€, optional)</label>
+                <input type="number" id="savingsGoal" min="0" step="0.01" inputmode="decimal" placeholder="z. B. 12000" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="goalMode">Sparziel-Berechnung</label>
+                <select id="goalMode">
+                  <option value="none" selected>Nur aktueller Kontostand</option>
+                  <option value="immediate">Sparziel sofort (ab Stichtag)</option>
+                  <option value="halfway">Sparziel zur Hälfte der Restzeit</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label style="opacity:0;user-select:none;">Platzhalter</label>
+                <div class="calc-hint" id="accountStartHint" style="margin-top:0;">Ohne Konto-Start wird ab Berechnungsstichtag gerechnet.</div>
+              </div>
+            </div>
+
+            <div class="hopping-box">
+              <div class="hopping-title">
+                <span>🔄 Tagesgeld-Hopping (zeitlich begrenztes Parken)</span>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="hoppingMonths">Verweildauer auf Konto (Monate)</label>
+                  <input type="number" id="hoppingMonths" min="0" max="60" step="0.5" inputmode="decimal" placeholder="z. B. 3 (0 = bis Jahresende)" value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="postHopRate">Anschlusszins nach Hopping (% p. a.)</label>
+                  <input type="number" id="postHopRate" min="0" max="100" step="0.01" inputmode="decimal" placeholder="z. B. 1,00 oder neuer Zinssatz" value="0" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="hopTargetOrderId">Folgekonto / Hopping-Zielkonto</label>
+                  <select id="hopTargetOrderId">
+                    <option value="">Kein separates Folgekonto (nur Anschlusszins)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                  <button type="button" class="btn btn-soft btn-sm" id="createHopTargetBtn" style="width:100%;">+ Folgekonto anlegen</button>
+                </div>
+              </div>
+              <div class="calc-hint" id="resHoppingHint">
+                Bei z. B. <strong>3 Monaten</strong> wird die Restlaufzeit bis 31.12. in <strong>Hopping-Phase</strong> (aktueller Zinssatz) und <strong>Folgephase</strong> (Anschlusszins / nächstes Konto) aufgeteilt.
+              </div>
+              <div class="hopping-timeline" id="hoppingTimelineBox" style="display:none;">
+                <div style="font-size:0.78rem;font-weight:700;color:#0369a1;">Zeitstrahl bis 31.12.</div>
+                <div class="hopping-timeline-bar">
+                  <div class="hopping-seg-1" id="hopBarSeg1" style="width:50%;"></div>
+                  <div class="hopping-seg-2" id="hopBarSeg2" style="width:50%;"></div>
+                </div>
+                <div class="hopping-phases" id="hopPhasesGrid"></div>
+              </div>
+            </div>
+
+            <div class="calc-result-card" id="calcResultCard">
+              <div class="calc-result-row">
+                <span>Bereits aufgelaufene Zinsen:</span>
+                <span id="resAccrued">0,00 €</span>
+              </div>
+              <div class="calc-result-row">
+                <span>Restliche Zinsen (<span id="resDaysLeft">0</span> Tage bis 31.12.):</span>
+                <span id="resRemainingInterest">0,00 €</span>
+              </div>
+              <div class="calc-result-row highlight">
+                <span>Erwartete Gesamtzinsen Jahresende:</span>
+                <span id="resTotalYearInterest">0,00 €</span>
+              </div>
+              <div class="calc-hint" id="resFreqHint"></div>
+            </div>
+
+            <div class="calc-actions-row">
+              <button type="button" class="btn btn-soft btn-sm" id="applyToAmountBtn">
+                Als Freistellung übernehmen
+              </button>
+              <button type="button" class="btn btn-soft btn-sm" id="applyToUsedBtn">
+                Als „Ausgeschöpft“ übernehmen
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="validityType">Gültigkeit</label>
+            <select id="validityType">
+              <option value="unlimited">Unbefristet (bis auf Widerruf)</option>
+              <option value="limited">Befristet auf dieses Jahr</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="taxTreatment">Steuerstatus (Steuererklärung)</label>
+            <select id="taxTreatment">
+              <option value="standard" selected>Steuereinfach (DE-Abzug)</option>
+              <option value="foreign_check">Ausland / Anlage KAP prüfen</option>
+              <option value="loss_offset">Verlusttopf / Besonderheit</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="notes">Notizen (optional)</label>
+          <textarea id="notes" rows="2" placeholder="z. B. Zinsgutschrift monatlich / jährlich..."></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" id="cancelModalBtn">Abbrechen</button>
+          <button type="submit" class="btn btn-primary">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "fsa_manager_data_v2";
+    const PALETTE = ["#2563eb", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#f97316", "#64748b"];
+    const currentYear = new Date().getFullYear();
+
+    let state = {
+      selectedYear: currentYear,
+      filingMode: "1000",
+      customLimit: 1000,
+      orders: [],
+      viewPrefs: {
+        search: "",
+        validity: "all",
+        calcStatus: "all",
+        sort: "bank_asc"
+      }
+    };
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("fsa_manager_data_v1");
+      if (raw) {
+        try {
+          state = { ...state, ...JSON.parse(raw) };
+        } catch (e) {
+          console.error("Fehler beim Laden:", e);
+        }
+      } else {
+        state.orders = [];
+        saveState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function formatEUR(val) {
+      return new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(val || 0);
+    }
+
+    function formatPct(val) {
+      return new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val || 0) + " %";
+    }
+
+    function getLimit() {
+      if (state.filingMode === "custom") return Number(state.customLimit) || 0;
+      return Number(state.filingMode);
+    }
+
+    function isLeapYear(year) {
+      return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+    }
+
+    const FREQ_LABELS = {
+      daily: "Täglich",
+      monthly: "Monatlich",
+      quarterly: "Vierteljährlich",
+      semiannual: "Halbjährlich",
+      yearly: "Jährlich"
+    };
+
+    function getPeriodsPerYear(payoutFrequency, year) {
+      if (payoutFrequency === "daily") return isLeapYear(year) ? 366 : 365;
+      const map = { monthly: 12, quarterly: 4, semiannual: 2, yearly: 1 };
+      return map[payoutFrequency] || 1;
+    }
+
+    // Zinsberechnung bis zum 31.12. des ausgewählten Steuerjahres inkl. Ausschüttungsrhythmus & Sparziel
+    function calculateYearEndInterest({
+      balance,
+      interestRate,
+      accruedInterest,
+      accountStartDateStr = "",
+      asOfDateStr,
+      targetYear,
+      payoutFrequency = "yearly",
+      compoundInterest = "yes",
+      savingsGoal = 0,
+      goalMode = "none",
+      hoppingMonths = 0,
+      postHopRate = 0
+    }) {
+      const bal = Math.max(0, Number(balance) || 0);
+      const rate = Math.max(0, Number(interestRate) || 0);
+      const accrued = Math.max(0, Number(accruedInterest) || 0);
+      const year = Number(targetYear) || currentYear;
+      const periodsPerYear = getPeriodsPerYear(payoutFrequency, year);
+      const useCompound = compoundInterest !== "no";
+
+      const daysInYear = isLeapYear(year) ? 366 : 365;
+      const yearStart = new Date(year, 0, 1);
+      const yearEnd = new Date(year, 11, 31);
+
+      let refDate = asOfDateStr ? new Date(asOfDateStr + "T00:00:00") : new Date();
+      if (isNaN(refDate.getTime())) refDate = new Date();
+
+      if (accountStartDateStr) {
+        const startD = new Date(accountStartDateStr + "T00:00:00");
+        if (!isNaN(startD.getTime()) && startD > refDate) {
+          refDate = startD;
+        }
+      }
+
+      let daysLeft = 0;
+      if (refDate < yearStart) {
+        daysLeft = daysInYear;
+      } else if (refDate >= yearEnd) {
+        daysLeft = 0;
+      } else {
+        const diffMs = yearEnd.getTime() - refDate.getTime();
+        daysLeft = Math.round(diffMs / (1000 * 60 * 60 * 24));
+      }
+
+      const goal = Math.max(0, Number(savingsGoal) || 0);
+      const effectiveGoalBalance = (goal > bal && goalMode !== "none") ? goal : bal;
+
+      function calcPeriodInterest(principal, daysCount) {
+        if (daysCount <= 0 || principal <= 0 || rate <= 0) return 0;
+        const yFrac = daysCount / daysInYear;
+        const pCount = yFrac * periodsPerYear;
+        if (useCompound && pCount > 0) {
+          const pRate = (rate / 100) / periodsPerYear;
+          return principal * (Math.pow(1 + pRate, pCount) - 1);
+        }
+        return principal * (rate / 100) * yFrac;
+      }
+
+      function calcWithRateAndGoal(annualRatePct, daysCount, startDayOffset = 0, totalWindowDays = daysCount) {
+        if (daysCount <= 0 || annualRatePct <= 0) return 0;
+        const rDec = annualRatePct / 100;
+        function segInterest(principal, dLen) {
+          if (dLen <= 0 || principal <= 0) return 0;
+          const yFrac = dLen / daysInYear;
+          const pCount = yFrac * periodsPerYear;
+          if (useCompound && pCount > 0) {
+            const pRate = rDec / periodsPerYear;
+            return principal * (Math.pow(1 + pRate, pCount) - 1);
+          }
+          return principal * rDec * yFrac;
+        }
+
+        if (goalMode === "immediate" && effectiveGoalBalance > bal) {
+          return segInterest(effectiveGoalBalance, daysCount);
+        }
+        if (goalMode === "halfway" && effectiveGoalBalance > bal) {
+          const halfPoint = Math.floor(totalWindowDays / 2);
+          const segStart = startDayOffset;
+          const segEnd = startDayOffset + daysCount;
+          if (segEnd <= halfPoint) {
+            return segInterest(bal, daysCount);
+          }
+          if (segStart >= halfPoint) {
+            return segInterest(effectiveGoalBalance, daysCount);
+          }
+          const beforeHalf = halfPoint - segStart;
+          const afterHalf = segEnd - halfPoint;
+          return segInterest(bal, beforeHalf) + segInterest(effectiveGoalBalance, afterHalf);
+        }
+        return segInterest(bal, daysCount);
+      }
+
+      const hopM = Math.max(0, Number(hoppingMonths) || 0);
+      const afterRate = Math.max(0, Number(postHopRate) || 0);
+      const hasHopping = hopM > 0 && daysLeft > 0;
+      const hopDays = hasHopping ? Math.min(daysLeft, Math.round(hopM * (daysInYear / 12))) : daysLeft;
+      const postDays = hasHopping ? Math.max(0, daysLeft - hopDays) : 0;
+
+      let hopInterest = 0;
+      let postInterest = 0;
+      let remainingInterest = 0;
+
+      if (daysLeft > 0) {
+        if (hasHopping) {
+          hopInterest = calcWithRateAndGoal(rate, hopDays, 0, daysLeft);
+          postInterest = calcWithRateAndGoal(afterRate, postDays, hopDays, daysLeft);
+          remainingInterest = hopInterest + postInterest;
+        } else {
+          remainingInterest = calcWithRateAndGoal(rate, daysLeft, 0, daysLeft);
+          hopInterest = remainingInterest;
+        }
+      }
+
+      let hopExitDateStr = "";
+      if (hasHopping) {
+        const exitDate = new Date(refDate.getTime() + hopDays * 86400000);
+        hopExitDateStr = exitDate.toLocaleDateString("de-DE");
+      }
+
+      const totalYearEndInterest = accrued + remainingInterest;
+
+      return {
+        daysLeft,
+        daysInYear,
+        accrued,
+        remainingInterest,
+        hopInterest,
+        postInterest,
+        hopDays,
+        postDays,
+        hasHopping,
+        hopExitDateStr,
+        totalYearEndInterest,
+        payoutFrequency,
+        periodsPerYear,
+        useCompound
+      };
+    }
+
+    function getOrdersForYear(year) {
+      const directOrders = state.orders.filter(o => o.year === year);
+      const inherited = state.orders.filter(o =>
+        o.validityType === "unlimited" &&
+        o.year < year &&
+        !directOrders.some(d => d.originId === o.id || d.bankName.toLowerCase() === o.bankName.toLowerCase())
+      );
+      return [...directOrders, ...inherited];
+    }
+
+    function initYearSelect() {
+      const sel = document.getElementById("yearSelect");
+      sel.innerHTML = "";
+      for (let y = currentYear - 2; y <= currentYear + 3; y++) {
+        const opt = document.createElement("option");
+        opt.value = y;
+        opt.textContent = y;
+        if (y === state.selectedYear) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    function render() {
+      const limit = getLimit();
+      const allYearOrders = getOrdersForYear(state.selectedYear);
+      const totalAllocated = allYearOrders.reduce((sum, o) => sum + Number(o.amount), 0);
+      function getOrderBreakdown(order) {
+        const manualUsed = Math.max(0, Number(order.usedAmount || 0));
+        if (order.useInterestCalc) {
+          const calc = calculateYearEndInterest({
+            balance: order.balance,
+            interestRate: order.interestRate,
+            accruedInterest: order.accruedInterest,
+            accountStartDateStr: order.accountStartDate || "",
+            asOfDateStr: order.calcAsOfDate,
+            targetYear: state.selectedYear,
+            payoutFrequency: order.payoutFrequency,
+            compoundInterest: order.compoundInterest,
+            savingsGoal: order.savingsGoal,
+            goalMode: order.goalMode,
+            hoppingMonths: order.hoppingMonths,
+            postHopRate: order.postHopRate
+          });
+          const bookedOrAccrued = Math.max(manualUsed, Number(calc.accrued || 0));
+          const totalYearEnd = Math.max(bookedOrAccrued, Number(calc.totalYearEndInterest || 0));
+          const additionalForecast = Math.max(0, totalYearEnd - bookedOrAccrued);
+          return {
+            bookedOrAccrued,
+            additionalForecast,
+            totalYearEnd
+          };
+        }
+        return {
+          bookedOrAccrued: manualUsed,
+          additionalForecast: 0,
+          totalYearEnd: manualUsed
+        };
+      }
+
+      function getEffectiveUsed(order) {
+        return getOrderBreakdown(order).totalYearEnd;
+      }
+
+      const totalBookedOrAccrued = allYearOrders.reduce((sum, o) => sum + getOrderBreakdown(o).bookedOrAccrued, 0);
+      const totalAdditionalForecast = allYearOrders.reduce((sum, o) => sum + getOrderBreakdown(o).additionalForecast, 0);
+      const totalUsedManual = allYearOrders.reduce((sum, o) => sum + Math.min(Number(o.usedAmount || 0), Number(o.amount)), 0);
+      const totalProjectedUsed = totalBookedOrAccrued + totalAdditionalForecast;
+      const totalUsed = totalProjectedUsed;
+      const remaining = limit - totalAllocated;
+      const pct = limit > 0 ? (totalAllocated / limit) * 100 : 0;
+
+      document.getElementById("yearTitle").textContent = state.selectedYear;
+      document.getElementById("kpiTotalLimit").textContent = formatEUR(limit);
+      document.getElementById("kpiFilingLabel").textContent =
+        state.filingMode === "1000" ? "Einzelveranlagung" :
+        state.filingMode === "2000" ? "Zusammenveranlagung" : "Individueller Freibetrag";
+
+      document.getElementById("kpiAllocated").textContent = formatEUR(totalAllocated);
+      document.getElementById("kpiAllocatedPct").textContent = `${pct.toFixed(1)} % verteilt`;
+
+      const bar = document.getElementById("allocatedBar");
+      bar.style.width = `${Math.min(pct, 100)}%`;
+      bar.style.background = totalAllocated > limit ? "var(--danger)" : "var(--primary)";
+
+      const overhangAmount = Math.max(0, totalProjectedUsed - limit);
+      const estTaxDue = overhangAmount * 0.26375;
+
+      const remEl = document.getElementById("kpiRemaining");
+      remEl.textContent = formatEUR(remaining);
+      remEl.style.color = remaining < 0 ? "var(--danger)" : "var(--success)";
+
+      const overhangSubEl = document.getElementById("kpiOverhangSub");
+      if (overhangAmount > 0) {
+        overhangSubEl.innerHTML = `<span style="color:var(--danger);font-weight:700;">Überhang: ${formatEUR(overhangAmount)}</span>`;
+      } else {
+        overhangSubEl.textContent = `Überhang: 0,00 € · Puffer vs. Prognose: ${formatEUR(Math.max(0, limit - totalProjectedUsed))}`;
+      }
+
+      document.getElementById("kpiUsed").textContent = formatEUR(totalProjectedUsed);
+      const coveredForTaxSaved = Math.min(totalProjectedUsed, limit);
+      const taxSaved = coveredForTaxSaved * 0.26375;
+      document.getElementById("kpiTaxSaved").innerHTML = `Gebucht/Aufgel.: <strong>${formatEUR(totalBookedOrAccrued)}</strong> · Prognose: <strong>+${formatEUR(totalAdditionalForecast)}</strong><br/>~ ${formatEUR(taxSaved)} Steuer gespart`;
+
+      const taxDueEl = document.getElementById("kpiEstTaxDue");
+      if (overhangAmount > 0) {
+        taxDueEl.innerHTML = `<span style="color:var(--danger);">Überhang: ${formatEUR(overhangAmount)} · ~ ${formatEUR(estTaxDue)} Steuer fällig</span>`;
+      } else {
+        taxDueEl.innerHTML = `<span style="color:var(--success);">Kein Überhang über Pauschbetrag</span>`;
+      }
+
+      const alertBox = document.getElementById("overLimitAlert");
+      if (totalAllocated > limit) {
+        alertBox.classList.add("danger");
+      } else {
+        alertBox.classList.remove("danger");
+      }
+
+      const tbody = document.getElementById("ordersTableBody");
+      const mobileList = document.getElementById("ordersMobileList");
+      const emptyState = document.getElementById("emptyState");
+      tbody.innerHTML = "";
+      mobileList.innerHTML = "";
+
+      function getOrderForecast(order) {
+        if (!order.useInterestCalc) return 0;
+        return calculateYearEndInterest({
+          balance: order.balance,
+          interestRate: order.interestRate,
+          accruedInterest: order.accruedInterest,
+          asOfDateStr: order.calcAsOfDate,
+          targetYear: state.selectedYear,
+          payoutFrequency: order.payoutFrequency,
+          compoundInterest: order.compoundInterest,
+          savingsGoal: order.savingsGoal,
+          goalMode: order.goalMode
+        }).totalYearEndInterest;
+      }
+
+      if (!state.viewPrefs) {
+        state.viewPrefs = { search: "", validity: "all", calcStatus: "all", sort: "bank_asc" };
+      }
+      const searchInputEl = document.getElementById("filterSearch");
+      const validitySelectEl = document.getElementById("filterValidity");
+      const calcStatusSelectEl = document.getElementById("filterCalcStatus");
+      const sortSelectEl = document.getElementById("sortSelect");
+
+      if (searchInputEl && !searchInputEl.dataset.init) {
+        searchInputEl.dataset.init = "1";
+        searchInputEl.value = state.viewPrefs.search || "";
+      }
+      if (validitySelectEl && !validitySelectEl.dataset.init) {
+        validitySelectEl.dataset.init = "1";
+        validitySelectEl.value = state.viewPrefs.validity || "all";
+      }
+      if (calcStatusSelectEl && !calcStatusSelectEl.dataset.init) {
+        calcStatusSelectEl.dataset.init = "1";
+        calcStatusSelectEl.value = state.viewPrefs.calcStatus || "all";
+      }
+      if (sortSelectEl && !sortSelectEl.dataset.init) {
+        sortSelectEl.dataset.init = "1";
+        sortSelectEl.value = state.viewPrefs.sort || "bank_asc";
+      }
+
+      const searchTerm = (searchInputEl?.value || "").trim().toLowerCase();
+      const validityFilter = validitySelectEl?.value || "all";
+      const calcStatusFilter = calcStatusSelectEl?.value || "all";
+      const sortMode = sortSelectEl?.value || "bank_asc";
+
+      state.viewPrefs = {
+        search: searchInputEl?.value || "",
+        validity: validityFilter,
+        calcStatus: calcStatusFilter,
+        sort: sortMode
+      };
+      saveState();
+
+      let orders = allYearOrders.filter(order => {
+        if (searchTerm) {
+          const hay = `${order.bankName || ""} ${order.accountType || ""} ${order.notes || ""}`.toLowerCase();
+          if (!hay.includes(searchTerm)) return false;
+        }
+        if (validityFilter !== "all" && order.validityType !== validityFilter) {
+          return false;
+        }
+        const forecast = getOrderForecast(order);
+        const effUsed = Math.max(Number(order.usedAmount || 0), forecast);
+        const amt = Number(order.amount || 0);
+        if (calcStatusFilter === "with_calc" && !order.useInterestCalc) return false;
+        if (calcStatusFilter === "without_calc" && order.useInterestCalc) return false;
+        if (calcStatusFilter === "high_usage") {
+          const ratio = amt > 0 ? effUsed / amt : 0;
+          if (ratio < 0.85) return false;
+        }
+        if (calcStatusFilter === "exceeded") {
+          if (!(effUsed > amt && amt > 0)) return false;
+        }
+        return true;
+      });
+
+      orders = [...orders].sort((a, b) => {
+        if (sortMode === "bank_asc") return (a.bankName || "").localeCompare(b.bankName || "", "de");
+        if (sortMode === "bank_desc") return (b.bankName || "").localeCompare(a.bankName || "", "de");
+        if (sortMode === "amount_desc") return Number(b.amount || 0) - Number(a.amount || 0);
+        if (sortMode === "amount_asc") return Number(a.amount || 0) - Number(b.amount || 0);
+        if (sortMode === "forecast_desc") return getOrderForecast(b) - getOrderForecast(a);
+        if (sortMode === "forecast_asc") return getOrderForecast(a) - getOrderForecast(b);
+        if (sortMode === "used_desc") return getEffectiveUsed(b) - getEffectiveUsed(a);
+        return 0;
+      });
+
+      const indBank = document.getElementById("sortInd_bank");
+      const indAmt = document.getElementById("sortInd_amount");
+      const indFc = document.getElementById("sortInd_forecast");
+      const indUsed = document.getElementById("sortInd_used");
+      if (indBank) indBank.textContent = sortMode === "bank_asc" ? "▲" : sortMode === "bank_desc" ? "▼" : "";
+      if (indAmt) indAmt.textContent = sortMode === "amount_desc" ? "▼" : sortMode === "amount_asc" ? "▲" : "";
+      if (indFc) indFc.textContent = sortMode === "forecast_desc" ? "▼" : sortMode === "forecast_asc" ? "▲" : "";
+      if (indUsed) indUsed.textContent = sortMode === "used_desc" ? "▼" : "";
+
+      if (orders.length === 0) {
+        emptyState.style.display = "block";
+        emptyState.innerHTML = allYearOrders.length === 0
+          ? 'Noch keine Freistellungsaufträge für dieses Jahr hinterlegt.<br/>Tippe auf <strong>„+ Neuer Auftrag“</strong>, um zu starten.'
+          : 'Keine Einträge passen zu den aktuellen Filterkriterien.<br/>Klicke auf <strong>„Reset“</strong>, um alle Einträge wieder anzuzeigen.';
+      } else {
+        emptyState.style.display = "none";
+        orders.forEach(order => {
+          const usedPct = order.amount > 0 ? Math.min((order.usedAmount / order.amount) * 100, 100) : 0;
+          const isInherited = order.year !== state.selectedYear;
+          const barColor = usedPct >= 95 ? "var(--warning)" : "var(--success)";
+          const badgeClass = order.validityType === "unlimited" ? "badge-unlimited" : "badge-limited";
+          const badgeText = order.validityType === "unlimited" ? "Unbefristet" : "Nur " + order.year;
+
+          let calcCellHTML = `<span style="color:var(--muted);font-size:0.82rem;">–</span>`;
+          let calcMobileHTML = "";
+
+          if (order.useInterestCalc) {
+            const calc = calculateYearEndInterest({
+              balance: order.balance,
+              interestRate: order.interestRate,
+              accruedInterest: order.accruedInterest,
+              asOfDateStr: order.calcAsOfDate,
+              targetYear: state.selectedYear,
+              payoutFrequency: order.payoutFrequency,
+              compoundInterest: order.compoundInterest
+            });
+            const freqLabel = FREQ_LABELS[order.payoutFrequency || "yearly"] || "Jährlich";
+            calcCellHTML = `
+              <div><strong>${formatEUR(calc.totalYearEndInterest)}</strong></div>
+              <div style="font-size:0.78rem;color:var(--muted);">
+                ${formatEUR(order.balance)} @ ${formatPct(order.interestRate)} (${freqLabel})
+              </div>
+              <div style="font-size:0.75rem;color:#1d4ed8;">
+                Aufgelaufen: ${formatEUR(calc.accrued)}
+              </div>
+            `;
+            calcMobileHTML = `
+              <div style="background:#f8fbff;border:1px solid #dbeafe;border-radius:10px;padding:9px 10px;margin-bottom:10px;font-size:0.82rem;">
+                <div style="display:flex;justify-content:space-between;font-weight:700;color:#1e3a8a;">
+                  <span>🧮 Zins-Prognose 31.12. (${freqLabel}):</span>
+                  <span>${formatEUR(calc.totalYearEndInterest)}</span>
+                </div>
+                <div style="color:var(--muted);font-size:0.77rem;margin-top:2px;">
+                  Stand: ${formatEUR(order.balance)} · ${formatPct(order.interestRate)} · Aufgelaufen: ${formatEUR(calc.accrued)}
+                </div>
+              </div>
+            `;
+          }
+
+          // 1. Desktop Table Row
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>
+              <strong>${escapeHTML(order.bankName)}</strong>
+              ${order.accountType ? `<div style="font-size:0.8rem;color:var(--muted);">${escapeHTML(order.accountType)}</div>` : ""}
+              ${order.notes ? `<div style="font-size:0.78rem;color:var(--muted);font-style:italic;">${escapeHTML(order.notes)}</div>` : ""}
+            </td>
+            <td><strong>${formatEUR(order.amount)}</strong></td>
+            <td>${calcCellHTML}</td>
+            <td>
+              ${formatEUR(order.usedAmount || 0)}
+              <div class="mini-bar">
+                <div class="mini-bar-fill" style="width:${usedPct}%; background:${barColor}"></div>
+              </div>
+              ${order.useInterestCalc ? (() => {
+                const c = calculateYearEndInterest({
+                  balance: order.balance,
+                  interestRate: order.interestRate,
+                  accruedInterest: order.accruedInterest,
+                  asOfDateStr: order.calcAsOfDate,
+                  targetYear: state.selectedYear,
+                  payoutFrequency: order.payoutFrequency,
+                  compoundInterest: order.compoundInterest
+                });
+                return `<div style="font-size:0.75rem;color:#0f766e;margin-top:4px;font-weight:600;">Erwarteter Zins: ${formatEUR(c.totalYearEndInterest)}</div>`;
+              })() : ""}
+            </td>
+            <td>
+              <span class="badge ${badgeClass}">${badgeText}</span>
+              ${isInherited ? `<div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">Aus ${order.year}</div>` : ""}
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button class="btn btn-outline btn-sm" onclick="editOrder('${order.id}', ${isInherited})">Bearbeiten</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteOrder('${order.id}')">Löschen</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+
+          // 2. Mobile Card
+          const mCard = document.createElement("div");
+          mCard.className = "order-mobile-card";
+          mCard.innerHTML = `
+            <div class="omc-top">
+              <div>
+                <div class="omc-bank">${escapeHTML(order.bankName)}</div>
+                ${order.accountType ? `<div class="omc-meta">${escapeHTML(order.accountType)}</div>` : ""}
+              </div>
+              <div style="text-align:right;">
+                <span class="badge ${badgeClass}">${badgeText}</span>
+                ${isInherited ? `<div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">Aus ${order.year}</div>` : ""}
+              </div>
+            </div>
+            <div class="omc-stats">
+              <div>
+                <div class="omc-stat-label">Freistellung</div>
+                <div class="omc-stat-val">${formatEUR(order.amount)}</div>
+              </div>
+              <div>
+                <div class="omc-stat-label">Ausgeschöpft</div>
+                <div class="omc-stat-val">${formatEUR(order.usedAmount || 0)}</div>
+                <div class="mini-bar" style="width:100%;">
+                  <div class="mini-bar-fill" style="width:${usedPct}%; background:${barColor}"></div>
+                </div>
+                ${order.useInterestCalc ? (() => {
+                  const c = calculateYearEndInterest({
+                    balance: order.balance,
+                    interestRate: order.interestRate,
+                    accruedInterest: order.accruedInterest,
+                    asOfDateStr: order.calcAsOfDate,
+                    targetYear: state.selectedYear,
+                    payoutFrequency: order.payoutFrequency,
+                    compoundInterest: order.compoundInterest
+                  });
+                  return `<div style="font-size:0.74rem;color:#0f766e;margin-top:4px;font-weight:600;">Erwarteter Zins: ${formatEUR(c.totalYearEndInterest)}</div>`;
+                })() : ""}
+              </div>
+            </div>
+            ${calcMobileHTML}
+            ${order.notes ? `<div style="font-size:0.8rem;color:var(--muted);font-style:italic;margin-bottom:10px;">${escapeHTML(order.notes)}</div>` : ""}
+            <div class="omc-actions">
+              <button class="btn btn-outline btn-sm" onclick="editOrder('${order.id}', ${isInherited})">Bearbeiten</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteOrder('${order.id}')">Löschen</button>
+            </div>
+          `;
+          mobileList.appendChild(mCard);
+        });
+      }
+
+      renderChart(allYearOrders, remaining);
+      renderUsedChart(allYearOrders, limit, getOrderBreakdown);
+      renderTaxAssistant(state.selectedYear, limit, allYearOrders, getOrderBreakdown);
+
+      ["filterSearch", "filterValidity", "filterCalcStatus", "sortSelect"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.dataset.bound) {
+          el.dataset.bound = "1";
+          el.addEventListener("input", render);
+          el.addEventListener("change", render);
+        }
+      });
+
+      const resetBtn = document.getElementById("resetFiltersBtn");
+      if (resetBtn && !resetBtn.dataset.bound) {
+        resetBtn.dataset.bound = "1";
+        resetBtn.addEventListener("click", () => {
+          document.getElementById("filterSearch").value = "";
+          document.getElementById("filterValidity").value = "all";
+          document.getElementById("filterCalcStatus").value = "all";
+          document.getElementById("sortSelect").value = "bank_asc";
+          render();
+        });
+      }
+
+      document.querySelectorAll(".sort-th-btn").forEach(btn => {
+        if (!btn.dataset.bound) {
+          btn.dataset.bound = "1";
+          btn.addEventListener("click", () => {
+            const col = btn.dataset.sort;
+            const sel = document.getElementById("sortSelect");
+            if (col === "bank") sel.value = sel.value === "bank_asc" ? "bank_desc" : "bank_asc";
+            if (col === "amount") sel.value = sel.value === "amount_desc" ? "amount_asc" : "amount_desc";
+            if (col === "forecast") sel.value = sel.value === "forecast_desc" ? "forecast_asc" : "forecast_desc";
+            if (col === "used") sel.value = "used_desc";
+            render();
+          });
+        }
+      });
+    }
+
+    function createDonutSectorPath(cx, cy, rOuter, rInner, startAngleDeg, endAngleDeg) {
+      const span = endAngleDeg - startAngleDeg;
+      if (span >= 359.999) {
+        return [
+          `M ${cx} ${cy - rOuter}`,
+          `A ${rOuter} ${rOuter} 0 1 0 ${cx} ${cy + rOuter}`,
+          `A ${rOuter} ${rOuter} 0 1 0 ${cx} ${cy - rOuter}`,
+          `M ${cx} ${cy - rInner}`,
+          `A ${rInner} ${rInner} 0 1 1 ${cx} ${cy + rInner}`,
+          `A ${rInner} ${rInner} 0 1 1 ${cx} ${cy - rInner}`,
+          "Z"
+        ].join(" ");
+      }
+      const toRad = deg => ((deg - 90) * Math.PI) / 180;
+      const a0 = toRad(startAngleDeg);
+      const a1 = toRad(endAngleDeg);
+      const largeArc = span > 180 ? 1 : 0;
+
+      const x0Outer = cx + rOuter * Math.cos(a0);
+      const y0Outer = cy + rOuter * Math.sin(a0);
+      const x1Outer = cx + rOuter * Math.cos(a1);
+      const y1Outer = cy + rOuter * Math.sin(a1);
+
+      const x1Inner = cx + rInner * Math.cos(a1);
+      const y1Inner = cy + rInner * Math.sin(a1);
+      const x0Inner = cx + rInner * Math.cos(a0);
+      const y0Inner = cy + rInner * Math.sin(a0);
+
+      return [
+        `M ${x0Outer.toFixed(3)} ${y0Outer.toFixed(3)}`,
+        `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x1Outer.toFixed(3)} ${y1Outer.toFixed(3)}`,
+        `L ${x1Inner.toFixed(3)} ${y1Inner.toFixed(3)}`,
+        `A ${rInner} ${rInner} 0 ${largeArc} 0 ${x0Inner.toFixed(3)} ${y0Inner.toFixed(3)}`,
+        "Z"
+      ].join(" ");
+    }
+
+    function renderDonutSlices(svg, items, total) {
+      const cx = 105, cy = 105, rOuter = 92, rInner = 64;
+      let currentAngle = 0;
+
+      items.forEach(item => {
+        if (item.value <= 0) return;
+        const frac = item.value / total;
+        const nextAngle = currentAngle + frac * 360;
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", createDonutSectorPath(cx, cy, rOuter, rInner, currentAngle, nextAngle));
+        path.setAttribute("fill", item.color);
+        path.setAttribute("stroke", "#ffffff");
+        path.setAttribute("stroke-width", "0.75");
+        path.setAttribute("stroke-linejoin", "round");
+        svg.appendChild(path);
+
+        currentAngle = nextAngle;
+      });
+    }
+
+    let usedChartMode = "combined"; // "combined" | "booked"
+
+    function renderUsedChart(orders, limit, getOrderBreakdownFn) {
+      const svg = document.getElementById("usedDonutChart");
+      const legend = document.getElementById("usedChartLegend");
+      const btnCombined = document.getElementById("chartModeCombinedBtn");
+      const btnBooked = document.getElementById("chartModeBookedBtn");
+      if (!svg || !legend) return;
+
+      if (btnCombined && !btnCombined.dataset.bound) {
+        btnCombined.dataset.bound = "1";
+        btnCombined.addEventListener("click", () => {
+          usedChartMode = "combined";
+          render();
+        });
+      }
+      if (btnBooked && !btnBooked.dataset.bound) {
+        btnBooked.dataset.bound = "1";
+        btnBooked.addEventListener("click", () => {
+          usedChartMode = "booked";
+          render();
+        });
+      }
+
+      if (btnCombined && btnBooked) {
+        btnCombined.className = usedChartMode === "combined" ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+        btnBooked.className = usedChartMode === "booked" ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+      }
+
+      svg.innerHTML = "";
+      legend.innerHTML = "";
+
+      const enriched = orders.map((o, idx) => {
+        const bd = getOrderBreakdownFn(o);
+        return {
+          label: o.bankName,
+          booked: bd.bookedOrAccrued,
+          forecast: bd.additionalForecast,
+          totalVal: usedChartMode === "booked" ? bd.bookedOrAccrued : bd.totalYearEnd,
+          color: PALETTE[idx % PALETTE.length]
+        };
+      }).filter(item => item.totalVal > 0);
+
+      const totalBookedSum = enriched.reduce((s, i) => s + i.booked, 0);
+      const totalForecastSum = enriched.reduce((s, i) => s + i.forecast, 0);
+      const totalUsedAll = enriched.reduce((s, i) => s + i.totalVal, 0);
+
+      if (totalUsedAll <= 0) {
+        legend.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:0.86rem;">Noch keine ${usedChartMode === "booked" ? "gebuchten/aufgelaufenen" : "angefallenen oder prognostizierten"} Zinsen vorhanden</div>`;
+        return;
+      }
+
+      const items = enriched.map(e => ({
+        label: e.label,
+        value: e.totalVal,
+        booked: e.booked,
+        forecast: e.forecast,
+        color: e.color,
+        isBank: true
+      }));
+
+      const freeAllowance = Math.max(0, (Number(limit) || 0) - totalUsedAll);
+      const overhang = Math.max(0, totalUsedAll - (Number(limit) || 0));
+
+      if (freeAllowance > 0) {
+        items.push({
+          label: "Noch frei bis Pauschbetrag",
+          value: freeAllowance,
+          color: "#e2e8f0",
+          isBank: false
+        });
+      }
+      if (overhang > 0) {
+        items.push({
+          label: "Überhang über Pauschbetrag",
+          value: overhang,
+          color: "#ef4444",
+          isBank: false
+        });
+      }
+
+      const total = items.reduce((s, i) => s + i.value, 0);
+      renderDonutSlices(svg, items, total);
+
+      // Zusammenfassungs-Kopf in der Legende
+      const summaryBox = document.createElement("div");
+      summaryBox.style.cssText = "background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:0.8rem;";
+      summaryBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--muted);">Gebucht / Aufgelaufen:</span>
+          <strong>${formatEUR(totalBookedSum)}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:2px;">
+          <span style="color:var(--muted);">Zusätzliche Prognose (bis 31.12.):</span>
+          <strong style="color:var(--primary);">+${formatEUR(totalForecastSum)}</strong>
+        </div>
+      `;
+      legend.appendChild(summaryBox);
+
+      items.forEach(item => {
+        if (item.value <= 0) return;
+        const frac = item.value / total;
+        const row = document.createElement("div");
+        row.className = "legend-item";
+        row.style.flexDirection = "column";
+        row.style.alignItems = "stretch";
+        row.style.gap = "2px";
+
+        const subDetail = (item.isBank && usedChartMode === "combined" && item.forecast > 0)
+          ? `<div style="font-size:0.75rem;color:var(--muted);padding-left:19px;">Gebucht/Aufgel.: ${formatEUR(item.booked)} · Prognose: +${formatEUR(item.forecast)}</div>`
+          : "";
+
+        row.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div class="legend-left">
+              <span class="dot" style="background:${item.color};"></span>
+              <span class="legend-label">${escapeHTML(item.label)}</span>
+            </div>
+            <strong style="white-space:nowrap;">${formatEUR(item.value)} (${(frac * 100).toFixed(0)}%)</strong>
+          </div>
+          ${subDetail}
+        `;
+        legend.appendChild(row);
+      });
+    }
+
+    function renderChart(orders, remaining) {
+      const svg = document.getElementById("donutChart");
+      const legend = document.getElementById("chartLegend");
+      svg.innerHTML = "";
+      legend.innerHTML = "";
+
+      const items = orders.map((o, idx) => ({
+        label: o.bankName,
+        value: Number(o.amount),
+        color: PALETTE[idx % PALETTE.length]
+      }));
+
+      if (remaining > 0) {
+        items.push({
+          label: "Noch frei",
+          value: remaining,
+          color: "#e2e8f0"
+        });
+      }
+
+      const total = items.reduce((s, i) => s + i.value, 0);
+      if (total <= 0) {
+        legend.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:0.86rem;">Keine Daten vorhanden</div>`;
+        return;
+      }
+
+      const cx = 105, cy = 105, r = 78, strokeWidth = 28;
+      const circumference = 2 * Math.PI * r;
+      let offset = 0;
+
+      renderDonutSlices(svg, items, total);
+
+      items.forEach(item => {
+        if (item.value <= 0) return;
+        const frac = item.value / total;
+        const row = document.createElement("div");
+        row.className = "legend-item";
+        row.innerHTML = `
+          <div class="legend-left">
+            <span class="dot" style="background:${item.color};"></span>
+            <span class="legend-label">${escapeHTML(item.label)}</span>
+          </div>
+          <strong style="white-space:nowrap;">${formatEUR(item.value)} (${(frac * 100).toFixed(0)}%)</strong>
+        `;
+        legend.appendChild(row);
+      });
+    }
+
+    
+    const TAX_TREATMENT_LABELS = {
+      standard: "Steuereinfach (DE)",
+      foreign_check: "Anlage KAP prüfen",
+      loss_offset: "Verlusttopf / Besonderheit"
+    };
+
+    function buildTaxReportData(year, limit, orders, getBreakdownFn) {
+      let bookedSum = 0;
+      let forecastSum = 0;
+      let totalSum = 0;
+      let fsaSum = 0;
+      const foreignOrders = [];
+      const lossOrders = [];
+      const unusedFsaOrders = [];
+
+      const rows = orders.map(o => {
+        const bd = getBreakdownFn(o);
+        const fsa = Math.max(0, Number(o.amount || 0));
+        bookedSum += bd.bookedOrAccrued;
+        forecastSum += bd.additionalForecast;
+        totalSum += bd.totalYearEnd;
+        fsaSum += fsa;
+
+        const treatment = o.taxTreatment || "standard";
+        if (treatment === "foreign_check") foreignOrders.push(o);
+        if (treatment === "loss_offset") lossOrders.push(o);
+        if (fsa > 0 && bd.totalYearEnd < fsa * 0.25) {
+          unusedFsaOrders.push({ order: o, fsa, used: bd.totalYearEnd });
+        }
+
+        const hasCert = o.taxCertAmount !== undefined && o.taxCertAmount !== null && o.taxCertAmount !== "";
+        const certVal = hasCert ? Number(o.taxCertAmount) || 0 : null;
+        const certDiff = hasCert ? (certVal - bd.totalYearEnd) : null;
+
+        return {
+          bankName: o.bankName || "",
+          accountType: o.accountType || "",
+          treatmentLabel: TAX_TREATMENT_LABELS[treatment] || TAX_TREATMENT_LABELS.standard,
+          fsa,
+          bookedOrAccrued: bd.bookedOrAccrued,
+          additionalForecast: bd.additionalForecast,
+          totalYearEnd: bd.totalYearEnd,
+          hasCert,
+          certVal,
+          certDiff
+        };
+      });
+
+      const overhangTotal = Math.max(0, totalSum - limit);
+      const overhangBooked = Math.max(0, bookedSum - limit);
+      const estTaxTotal = overhangTotal * 0.26375;
+      const estTaxBooked = overhangBooked * 0.26375;
+      const remainingAllowanceVsForecast = Math.max(0, limit - totalSum);
+
+      const summaryLines = [
+        `STEUER-ÜBERSICHT ${year} (Sparer-Pauschbetrag: ${formatEUR(limit)})`,
+        `------------------------------------------------------------`,
+        `Erteilte Freistellungsaufträge gesamt: ${formatEUR(fsaSum)}`,
+        `Gebucht / Aufgelaufen:               ${formatEUR(bookedSum)}`,
+        `Zusätzliche Prognose (bis 31.12.):   +${formatEUR(forecastSum)}`,
+        `Erwartete Gesamtkapitalerträge:      ${formatEUR(totalSum)}`,
+        `Freier Pauschbetrag (vs. Prognose):  ${formatEUR(remainingAllowanceVsForecast)}`,
+        `Überhang über Pauschbetrag:          ${formatEUR(overhangTotal)} (davon gebucht/aufgel.: ${formatEUR(overhangBooked)})`,
+        `Geschätzte Steuer (26,375 % Überh.): ${formatEUR(estTaxTotal)} (auf gebucht/aufgel.: ${formatEUR(estTaxBooked)})`,
+        ``,
+        `EINZELAUFSTELLUNG JE INSTITUT:`,
+        ...rows.map(r => {
+          const certPart = r.hasCert ? ` | Beleg: ${formatEUR(r.certVal)} (Diff: ${r.certDiff >= 0 ? "+" : ""}${formatEUR(r.certDiff)})` : "";
+          return `• ${r.bankName}${r.accountType ? " [" + r.accountType + "]" : ""} (${r.treatmentLabel}): FSA ${formatEUR(r.fsa)} | Gebucht/Aufgel. ${formatEUR(r.bookedOrAccrued)} | Prognose +${formatEUR(r.additionalForecast)} | Gesamt ${formatEUR(r.totalYearEnd)}${certPart}`;
+        })
+      ];
+
+      return {
+        rows,
+        fsaSum,
+        bookedSum,
+        forecastSum,
+        totalSum,
+        overhangTotal,
+        overhangBooked,
+        estTaxTotal,
+        estTaxBooked,
+        remainingAllowanceVsForecast,
+        foreignOrders,
+        lossOrders,
+        unusedFsaOrders,
+        reportText: summaryLines.join("\n")
+      };
+    }
+
+    function renderTaxAssistant(year, limit, orders, getBreakdownFn) {
+      const yearTitleEl = document.getElementById("taxYearTitle");
+      const gridEl = document.getElementById("taxSummaryGrid");
+      const listEl = document.getElementById("taxChecklist");
+      const preEl = document.getElementById("taxReportText");
+      if (!gridEl || !listEl || !preEl) return;
+
+      if (yearTitleEl) yearTitleEl.textContent = year;
+
+      const data = buildTaxReportData(year, limit, orders, getBreakdownFn);
+
+      gridEl.innerHTML = `
+        <div class="tax-box">
+          <div class="tax-box-label">Pauschbetrag-Überhang (Prognose)</div>
+          <div class="tax-box-val" style="color:${data.overhangTotal > 0 ? "var(--danger)" : "var(--success)"};">${formatEUR(data.overhangTotal)}</div>
+          <div class="tax-box-sub">Gebucht/Aufgelaufen-Überhang: ${formatEUR(data.overhangBooked)}</div>
+        </div>
+        <div class="tax-box">
+          <div class="tax-box-label">Geschätzte Steuer (26,375 %)</div>
+          <div class="tax-box-val">${formatEUR(data.estTaxTotal)}</div>
+          <div class="tax-box-sub">Auf gebucht/aufgelaufen: ${formatEUR(data.estTaxBooked)}</div>
+        </div>
+        <div class="tax-box">
+          <div class="tax-box-label">Noch frei bis Pauschbetrag</div>
+          <div class="tax-box-val">${formatEUR(data.remainingAllowanceVsForecast)}</div>
+          <div class="tax-box-sub">Erteilte FSA gesamt: ${formatEUR(data.fsaSum)}</div>
+        </div>
+        <div class="tax-box">
+          <div class="tax-box-label">KAP-Prüfpunkte</div>
+          <div class="tax-box-val">${data.foreignOrders.length + data.lossOrders.length + data.unusedFsaOrders.length}</div>
+          <div class="tax-box-sub">Ausland/KAP: ${data.foreignOrders.length} · Verlust/Sonder: ${data.lossOrders.length}</div>
+        </div>
+      `;
+
+      const notes = [];
+      if (data.overhangTotal > 0) {
+        notes.push({
+          cls: "danger-soft",
+          icon: "⚠️",
+          text: `<strong>Pauschbetrag überschritten (${formatEUR(data.overhangTotal)}):</strong> Bei steuereinfachen Konten fällt auf den Überhang Abgeltungsteuer inkl. Soli (ca. 26,375 %, ggf. zzgl. Kirchensteuer) an. Prüfe Jahressteuerbescheinigungen und ob du einen Antrag auf Günstigerprüfung (Anlage KAP) stellen möchtest.`
+        });
+      } else {
+        notes.push({
+          cls: "ok",
+          icon: "✅",
+          text: `<strong>Innerhalb des Sparer-Pauschbetrags:</strong> Nach aktuellem Stand (gebucht/aufgelaufen + Prognose) bleibt noch ein Puffer von <strong>${formatEUR(data.remainingAllowanceVsForecast)}</strong> bis zum Pauschbetrag von ${formatEUR(limit)}.`
+        });
+      }
+
+      if (data.foreignOrders.length > 0) {
+        const names = data.foreignOrders.map(o => escapeHTML(o.bankName)).join(", ");
+        notes.push({
+          cls: "warn",
+          icon: "🌍",
+          text: `<strong>Ausland / Anlage KAP prüfen (${names}):</strong> Erträge ohne vollständigen deutschen Steuerabzug oder ausländische Quellensteuern müssen bei der Steuererklärung (Anlage KAP / KAP-INV) besonders sorgfältig abgeglichen werden.`
+        });
+      }
+
+      if (data.lossOrders.length > 0) {
+        const names = data.lossOrders.map(o => escapeHTML(o.bankName)).join(", ");
+        notes.push({
+          cls: "warn",
+          icon: "📉",
+          text: `<strong>Verlusttopf / Besonderheit (${names}):</strong> Verlustverrechnungen oder bankübergreifende Verlustbescheinigungen können die tatsächliche Steuerlast verändern.`
+        });
+      }
+
+      if (data.unusedFsaOrders.length > 0) {
+        const itemsTxt = data.unusedFsaOrders.map(x => `${escapeHTML(x.order.bankName)} (${formatEUR(x.used)} von ${formatEUR(x.fsa)})`).join(", ");
+        notes.push({
+          cls: "warn",
+          icon: "💡",
+          text: `<strong>Gering genutzte Freistellungsaufträge:</strong> Bei ${itemsTxt} wird der erteilte Betrag bisher kaum ausgeschöpft – vor Jahresende ggf. umschichten.`
+        });
+      }
+
+      notes.push({
+        cls: "",
+        icon: "ℹ️",
+        text: `<strong>Abgleich mit Steuerbescheinigung:</strong> Für die Steuererklärung zählen die tatsächlich im Steuerjahr zugeflossenen Kapitalerträge und erteilten Freistellungsaufträge laut Jahressteuerbescheinigung der Banken.`
+      });
+
+      listEl.innerHTML = notes.map(n => `
+        <div class="tax-note-item ${n.cls}">
+          <span>${n.icon}</span>
+          <div>${n.text}</div>
+        </div>
+      `).join("");
+
+      preEl.textContent = data.reportText;
+
+      const copyBtn = document.getElementById("copyTaxSummaryBtn");
+      if (copyBtn && !copyBtn.dataset.bound) {
+        copyBtn.dataset.bound = "1";
+        copyBtn.addEventListener("click", async () => {
+          const currentData = buildTaxReportData(state.selectedYear, getLimit(), getOrdersForYear(state.selectedYear), getOrderBreakdown);
+          try {
+            await navigator.clipboard.writeText(currentData.reportText);
+            const orig = copyBtn.textContent;
+            copyBtn.textContent = "✅ Kopiert";
+            setTimeout(() => { copyBtn.textContent = orig; }, 1600);
+          } catch {
+            alert("Kopieren in die Zwischenablage nicht möglich – du kannst den Text unten markieren und kopieren.");
+          }
+        });
+      }
+
+      const csvBtn = document.getElementById("downloadTaxCsvBtn");
+      if (csvBtn && !csvBtn.dataset.bound) {
+        csvBtn.dataset.bound = "1";
+        csvBtn.addEventListener("click", () => {
+          const currentData = buildTaxReportData(state.selectedYear, getLimit(), getOrdersForYear(state.selectedYear), getOrderBreakdown);
+          const header = ["Jahr", "Bank", "Kontoart", "Steuerstatus", "Freistellungsauftrag_EUR", "Gebucht_Aufgelaufen_EUR", "Prognose_Zusatz_EUR", "Gesamt_Jahresende_EUR"];
+          const lines = [
+            header.join(";"),
+            ...currentData.rows.map(r => [
+              state.selectedYear,
+              `"${String(r.bankName).replace(/"/g, '""')}"`,
+              `"${String(r.accountType).replace(/"/g, '""')}"`,
+              `"${String(r.treatmentLabel).replace(/"/g, '""')}"`,
+              r.fsa.toFixed(2).replace(".", ","),
+              r.bookedOrAccrued.toFixed(2).replace(".", ","),
+              r.additionalForecast.toFixed(2).replace(".", ","),
+              r.totalYearEnd.toFixed(2).replace(".", ",")
+            ].join(";"))
+          ];
+          const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `steuererklaerung-kapitalertraege-${state.selectedYear}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+      }
+    }
+
+    
+    function updateTaxCertDiffPreview() {
+      const certInput = document.getElementById("taxCertAmount");
+      const hintEl = document.getElementById("taxCertDiffHint");
+      if (!certInput || !hintEl) return;
+      if (certInput.value === "") {
+        hintEl.textContent = "Noch kein Belegwert hinterlegt.";
+        return;
+      }
+      const certVal = parseFloat(certInput.value) || 0;
+      const manualUsed = parseFloat(document.getElementById("usedAmount").value) || 0;
+      const calcRes = useInterestCalcCheckbox.checked ? updateModalCalcPreview() : null;
+      const estTotal = calcRes ? Math.max(manualUsed, calcRes.totalYearEndInterest) : manualUsed;
+      const diff = certVal - estTotal;
+      const sign = diff > 0 ? "+" : "";
+      hintEl.innerHTML = `Beleg: <strong>${formatEUR(certVal)}</strong> vs. Ansatz: <strong>${formatEUR(estTotal)}</strong> → Differenz: <strong>${sign}${formatEUR(diff)}</strong>`;
+    }
+
+    ["usedAmount", "taxCertAmount", "balance", "interestRate", "accruedInterest", "calcAsOfDate", "payoutFrequency", "compoundInterest", "savingsGoal", "goalMode", "hoppingMonths", "postHopRate"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && !el.dataset.certBound) {
+        el.dataset.certBound = "1";
+        el.addEventListener("input", updateTaxCertDiffPreview);
+        el.addEventListener("change", updateTaxCertDiffPreview);
+      }
+    });
+
+    const rolloverBtn = document.getElementById("rolloverYearBtn");
+    if (rolloverBtn && !rolloverBtn.dataset.bound) {
+      rolloverBtn.dataset.bound = "1";
+      rolloverBtn.addEventListener("click", () => {
+        const sourceYear = state.selectedYear;
+        const targetYear = sourceYear + 1;
+        const sourceOrders = getOrdersForYear(sourceYear);
+        if (sourceOrders.length === 0) {
+          alert(`Für ${sourceYear} liegen keine Einträge zum Übernehmen vor.`);
+          return;
+        }
+        const ok = confirm(`Alle ${sourceOrders.length} Einträge aus ${sourceYear} ins Steuerjahr ${targetYear} übernehmen?\n\n• Aufgelaufene Zinsen werden auf 0,00 € gesetzt\n• Ausgeschöpft wird auf 0,00 € gesetzt\n• Stichtag wird auf 01.01.${targetYear} gesetzt`);
+        if (!ok) return;
+
+        let created = 0;
+        let updated = 0;
+        sourceOrders.forEach(srcOrder => {
+          const existingIdx = state.orders.findIndex(o =>
+            o.year === targetYear &&
+            (o.originId === srcOrder.id || (o.bankName || "").toLowerCase() === (srcOrder.bankName || "").toLowerCase())
+          );
+          const nextObj = {
+            ...srcOrder,
+            id: existingIdx !== -1 ? state.orders[existingIdx].id : crypto.randomUUID(),
+            originId: srcOrder.originId || srcOrder.id,
+            year: targetYear,
+            usedAmount: 0,
+            accruedInterest: 0,
+            taxCertAmount: null,
+            calcAsOfDate: `${targetYear}-01-01`
+          };
+          if (existingIdx !== -1) {
+            state.orders[existingIdx] = nextObj;
+            updated++;
+          } else {
+            state.orders.push(nextObj);
+            created++;
+          }
+        });
+
+        saveState();
+        state.selectedYear = targetYear;
+        initYearSelect();
+        render();
+        alert(`Jahresübernahme nach ${targetYear} abgeschlossen: ${created} neu angelegt, ${updated} aktualisiert.`);
+      });
+    }
+
+    function escapeHTML(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Modal & Live-Zinsrechner
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const orderForm = document.getElementById("orderForm");
+    const useInterestCalcCheckbox = document.getElementById("useInterestCalc");
+    const calcFields = document.getElementById("calcFields");
+
+    function populateHopTargetSelect(currentOrderId = "") {
+      const sel = document.getElementById("hopTargetOrderId");
+      if (!sel) return;
+      const prevVal = sel.value;
+      sel.innerHTML = `<option value="">Kein separates Folgekonto (nur Anschlusszins)</option>`;
+      getOrdersForYear(state.selectedYear).forEach(o => {
+        if (o.id === currentOrderId) return;
+        const opt = document.createElement("option");
+        opt.value = o.id;
+        opt.textContent = `${o.bankName}${o.accountType ? " (" + o.accountType + ")" : ""}`;
+        sel.appendChild(opt);
+      });
+      if (prevVal && Array.from(sel.options).some(opt => opt.value === prevVal)) {
+        sel.value = prevVal;
+      }
+    }
+
+    document.getElementById("createHopTargetBtn")?.addEventListener("click", () => {
+      const srcBank = document.getElementById("bankName").value.trim() || "Startkonto";
+      const hopMonths = parseFloat(document.getElementById("hoppingMonths").value) || 3;
+      const bal = parseFloat(document.getElementById("balance").value) || 0;
+      const newTargetId = crypto.randomUUID();
+      const targetOrder = {
+        id: newTargetId,
+        year: state.selectedYear,
+        bankName: `Folgekonto nach ${srcBank}`,
+        amount: 0,
+        usedAmount: 0,
+        validityType: "unlimited",
+        accountType: "Tagesgeld (Hopping-Ziel)",
+        notes: `Übernahme nach ${hopMonths} Monaten von ${srcBank}`,
+        useInterestCalc: true,
+        balance: bal,
+        interestRate: parseFloat(document.getElementById("postHopRate").value) || 2.5,
+        accruedInterest: 0,
+        accountStartDate: document.getElementById("accountStartDate")?.value || "",
+        calcAsOfDate: document.getElementById("calcAsOfDate").value || getTodayISO(),
+        payoutFrequency: document.getElementById("payoutFrequency").value || "monthly",
+        compoundInterest: document.getElementById("compoundInterest").value || "yes",
+        savingsGoal: parseFloat(document.getElementById("savingsGoal").value) || 12000,
+        goalMode: document.getElementById("goalMode").value || "none",
+        hoppingMonths: 0,
+        postHopRate: 0,
+        hopTargetOrderId: ""
+      };
+      state.orders.push(targetOrder);
+      saveState();
+      populateHopTargetSelect(document.getElementById("orderId").value);
+      document.getElementById("hopTargetOrderId").value = newTargetId;
+      updateModalCalcPreview();
+      alert(`Folgekonto „${targetOrder.bankName}“ wurde angelegt und ausgewählt.`);
+    });
+
+    function updateModalCalcPreview() {
+      const payoutFrequency = document.getElementById("payoutFrequency").value;
+      const compoundInterest = document.getElementById("compoundInterest").value;
+      const savingsGoal = document.getElementById("savingsGoal").value;
+      const goalMode = document.getElementById("goalMode").value;
+      const hoppingMonths = document.getElementById("hoppingMonths").value;
+      const postHopRate = document.getElementById("postHopRate").value;
+      const accountStartDateVal = document.getElementById("accountStartDate")?.value || "";
+      const res = calculateYearEndInterest({
+        balance: document.getElementById("balance").value,
+        interestRate: document.getElementById("interestRate").value,
+        accruedInterest: document.getElementById("accruedInterest").value,
+        accountStartDateStr: accountStartDateVal,
+        asOfDateStr: document.getElementById("calcAsOfDate").value,
+        targetYear: state.selectedYear,
+        payoutFrequency,
+        compoundInterest,
+        savingsGoal,
+        goalMode,
+        hoppingMonths,
+        postHopRate
+      });
+
+      document.getElementById("resAccrued").textContent = formatEUR(res.accrued);
+      document.getElementById("resDaysLeft").textContent = res.daysLeft;
+      document.getElementById("resRemainingInterest").textContent = formatEUR(res.remainingInterest);
+      document.getElementById("resTotalYearInterest").textContent = formatEUR(res.totalYearEndInterest);
+
+      const freqLabel = FREQ_LABELS[payoutFrequency] || "Jährlich";
+      const compText = res.useCompound && res.periodsPerYear > 1
+        ? "mit unterjährigem Zinseszins"
+        : "ohne unterjährigen Zinseszins";
+      const goalText = (goalMode !== "none" && Number(savingsGoal) > 0)
+        ? ` · Sparziel ${formatEUR(Number(savingsGoal))} (${goalMode === "immediate" ? "ab Stichtag" : "ab halber Restzeit"})`
+        : "";
+      document.getElementById("resFreqHint").textContent =
+        `Rhythmus: ${freqLabel} (${res.periodsPerYear}×/Jahr, ${compText}) · Basis: ${res.daysInYear} Tage${goalText}`;
+
+      const startHintEl = document.getElementById("accountStartHint");
+      if (startHintEl) {
+        startHintEl.textContent = accountStartDateVal
+          ? `Konto-Start gesetzt: ${new Date(accountStartDateVal + "T00:00:00").toLocaleDateString("de-DE")}`
+          : "Optional – ohne Angabe wird ab Berechnungsstichtag gerechnet.";
+      }
+
+      const hopTargetId = document.getElementById("hopTargetOrderId")?.value || "";
+      const hopTargetOrder = hopTargetId ? state.orders.find(o => o.id === hopTargetId) : null;
+      const hopHintEl = document.getElementById("resHoppingHint");
+      const timelineBox = document.getElementById("hoppingTimelineBox");
+      const barSeg1 = document.getElementById("hopBarSeg1");
+      const barSeg2 = document.getElementById("hopBarSeg2");
+      const phasesGrid = document.getElementById("hopPhasesGrid");
+
+      if (hopHintEl) {
+        if (res.hasHopping) {
+          const targetSuffix = hopTargetOrder ? ` → Zielkonto: <strong>${escapeHTML(hopTargetOrder.bankName)}</strong>` : "";
+          hopHintEl.innerHTML = `🔄 <strong>Hopping aktiv:</strong> ${res.hopDays} Tage hier (bis ca. <strong>${res.hopExitDateStr}</strong>, Zins: <strong>${formatEUR(res.hopInterest)}</strong>) + ${res.postDays} Tage Folgephase @ ${formatPct(Number(postHopRate) || 0)} (Zins: <strong>${formatEUR(res.postInterest)}</strong>)${targetSuffix}.`;
+          if (timelineBox && barSeg1 && barSeg2 && phasesGrid) {
+            const totalD = Math.max(1, res.daysLeft);
+            const pct1 = Math.min(100, Math.max(0, (res.hopDays / totalD) * 100));
+            const pct2 = Math.max(0, 100 - pct1);
+            barSeg1.style.width = `${pct1.toFixed(1)}%`;
+            barSeg2.style.width = `${pct2.toFixed(1)}%`;
+            phasesGrid.innerHTML = `
+              <div class="hopping-phase-card">
+                <div style="font-weight:700;color:#0369a1;">1. Startphase (${res.hopDays} T. · bis ${res.hopExitDateStr})</div>
+                <div>Zinssatz: <strong>${formatPct(Number(document.getElementById("interestRate").value) || 0)}</strong></div>
+                <div>Zinsbeitrag: <strong>${formatEUR(res.hopInterest)}</strong></div>
+              </div>
+              <div class="hopping-phase-card">
+                <div style="font-weight:700;color:#0f172a;">2. Folgephase (${res.postDays} T. · bis 31.12.)</div>
+                <div>Anschlusszins: <strong>${formatPct(Number(postHopRate) || 0)}</strong>${hopTargetOrder ? `<br/><span style="color:var(--muted);">Ziel: ${escapeHTML(hopTargetOrder.bankName)}</span>` : ""}</div>
+                <div>Zinsbeitrag: <strong>${formatEUR(res.postInterest)}</strong></div>
+              </div>
+            `;
+            timelineBox.style.display = "block";
+          }
+        } else {
+          hopHintEl.innerHTML = `Bei z. B. <strong>3 Monaten</strong> wird die Restlaufzeit bis 31.12. in <strong>Hopping-Phase</strong> (aktueller Zinssatz) und <strong>Folgephase</strong> (Anschlusszins / nächstes Konto) aufgeteilt.`;
+          if (timelineBox) timelineBox.style.display = "none";
+        }
+      }
+      return res;
+    }
+
+    useInterestCalcCheckbox.addEventListener("change", () => {
+      calcFields.classList.toggle("active", useInterestCalcCheckbox.checked);
+      if (useInterestCalcCheckbox.checked) updateModalCalcPreview();
+    });
+
+    ["balance", "interestRate", "accruedInterest", "accountStartDate", "calcAsOfDate", "payoutFrequency", "compoundInterest", "savingsGoal", "goalMode", "hoppingMonths", "postHopRate"].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener("input", updateModalCalcPreview);
+      el.addEventListener("change", updateModalCalcPreview);
+    });
+
+    document.getElementById("applyToAmountBtn").addEventListener("click", () => {
+      const res = updateModalCalcPreview();
+      document.getElementById("amount").value = Math.ceil(res.totalYearEndInterest).toFixed(2);
+    });
+
+    document.getElementById("applyToUsedBtn").addEventListener("click", () => {
+      const res = updateModalCalcPreview();
+      document.getElementById("usedAmount").value = res.totalYearEndInterest.toFixed(2);
+    });
+
+    function openModal(order = null, isInherited = false) {
+      document.getElementById("modalTitle").textContent = order ? "Freistellungsauftrag bearbeiten" : "Neuer Freistellungsauftrag";
+      document.getElementById("orderId").value = order && !isInherited ? order.id : "";
+      document.getElementById("bankName").value = order ? order.bankName : "";
+      document.getElementById("amount").value = order ? order.amount : "";
+      document.getElementById("usedAmount").value = order ? (order.usedAmount || 0) : 0;
+      document.getElementById("taxCertAmount").value = (order && order.taxCertAmount !== undefined && order.taxCertAmount !== null && order.taxCertAmount !== "") ? order.taxCertAmount : "";
+      updateTaxCertDiffPreview();
+      document.getElementById("validityType").value = order ? order.validityType : "unlimited";
+      document.getElementById("taxTreatment").value = order ? (order.taxTreatment || "standard") : "standard";
+      document.getElementById("accountType").value = order ? (order.accountType || "") : "";
+      document.getElementById("notes").value = order ? (order.notes || "") : "";
+
+      const hasCalc = Boolean(order && order.useInterestCalc);
+      useInterestCalcCheckbox.checked = hasCalc;
+      calcFields.classList.toggle("active", hasCalc);
+      document.getElementById("balance").value = order && order.balance ? order.balance : "";
+      document.getElementById("interestRate").value = order && order.interestRate ? order.interestRate : "";
+      document.getElementById("accruedInterest").value = order && order.accruedInterest ? order.accruedInterest : 0;
+      document.getElementById("accountStartDate").value = (order && order.accountStartDate) ? order.accountStartDate : "";
+      document.getElementById("calcAsOfDate").value = (order && order.calcAsOfDate) ? order.calcAsOfDate : getTodayISO();
+      document.getElementById("payoutFrequency").value = (order && order.payoutFrequency) ? order.payoutFrequency : "yearly";
+      document.getElementById("compoundInterest").value = (order && order.compoundInterest) ? order.compoundInterest : "yes";
+      document.getElementById("savingsGoal").value = (order && order.savingsGoal) ? order.savingsGoal : 12000;
+      document.getElementById("goalMode").value = (order && order.goalMode) ? order.goalMode : "none";
+      populateHopTargetSelect(order && !isInherited ? order.id : "");
+      document.getElementById("hoppingMonths").value = (order && order.hoppingMonths !== undefined) ? order.hoppingMonths : 0;
+      document.getElementById("postHopRate").value = (order && order.postHopRate !== undefined) ? order.postHopRate : 0;
+      document.getElementById("hopTargetOrderId").value = (order && order.hopTargetOrderId) ? order.hopTargetOrderId : "";
+
+      updateModalCalcPreview();
+
+      const limit = getLimit();
+      const currentOrders = getOrdersForYear(state.selectedYear);
+      const allocatedOther = currentOrders
+        .filter(o => !order || o.id !== order.id)
+        .reduce((s, o) => s + Number(o.amount), 0);
+      const availableForThis = Math.max(0, limit - allocatedOther);
+
+      document.getElementById("modalRemainingHint").textContent = formatEUR(availableForThis);
+      document.getElementById("fillRemainingBtn").onclick = () => {
+        document.getElementById("amount").value = availableForThis.toFixed(2);
+      };
+
+      modalBackdrop.classList.add("open");
+    }
+
+    function closeModal() {
+      modalBackdrop.classList.remove("open");
+    }
+
+    window.editOrder = function(id, isInherited) {
+      const order = state.orders.find(o => o.id === id);
+      if (order) openModal(order, isInherited);
+    };
+
+    window.deleteOrder = function(id) {
+      if (confirm("Diesen Freistellungsauftrag wirklich löschen?")) {
+        state.orders = state.orders.filter(o => o.id !== id);
+        saveState();
+        render();
+      }
+    };
+
+    orderForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const id = document.getElementById("orderId").value;
+      const payload = {
+        id: id || crypto.randomUUID(),
+        year: state.selectedYear,
+        bankName: document.getElementById("bankName").value.trim(),
+        amount: parseFloat(document.getElementById("amount").value) || 0,
+        usedAmount: parseFloat(document.getElementById("usedAmount").value) || 0,
+        taxCertAmount: document.getElementById("taxCertAmount").value === "" ? null : (parseFloat(document.getElementById("taxCertAmount").value) || 0),
+        validityType: document.getElementById("validityType").value,
+        taxTreatment: document.getElementById("taxTreatment")?.value || "standard",
+        accountType: document.getElementById("accountType").value.trim(),
+        notes: document.getElementById("notes").value.trim(),
+        useInterestCalc: useInterestCalcCheckbox.checked,
+        balance: parseFloat(document.getElementById("balance").value) || 0,
+        interestRate: parseFloat(document.getElementById("interestRate").value) || 0,
+        accruedInterest: parseFloat(document.getElementById("accruedInterest").value) || 0,
+        calcAsOfDate: document.getElementById("calcAsOfDate").value || getTodayISO(),
+        payoutFrequency: document.getElementById("payoutFrequency").value || "yearly",
+        compoundInterest: document.getElementById("compoundInterest").value || "yes",
+        savingsGoal: parseFloat(document.getElementById("savingsGoal").value) || 0,
+        goalMode: document.getElementById("goalMode").value || "none",
+        hoppingMonths: parseFloat(document.getElementById("hoppingMonths").value) || 0,
+        postHopRate: parseFloat(document.getElementById("postHopRate").value) || 0,
+        hopTargetOrderId: document.getElementById("hopTargetOrderId")?.value || "" 
+      };
+
+      if (id) {
+        const idx = state.orders.findIndex(o => o.id === id);
+        if (idx !== -1) state.orders[idx] = payload;
+      } else {
+        state.orders.push(payload);
+      }
+
+      saveState();
+      closeModal();
+      render();
+    });
+
+    document.getElementById("addBtn").addEventListener("click", () => openModal());
+    document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+
+    document.getElementById("yearSelect").addEventListener("change", (e) => {
+      state.selectedYear = Number(e.target.value);
+      saveState();
+      render();
+    });
+
+    const filingSelect = document.getElementById("filingSelect");
+    const customLimitInput = document.getElementById("customLimitInput");
+
+    filingSelect.addEventListener("change", (e) => {
+      state.filingMode = e.target.value;
+      customLimitInput.style.display = state.filingMode === "custom" ? "inline-block" : "none";
+      saveState();
+      render();
+    });
+
+    customLimitInput.addEventListener("input", (e) => {
+      state.customLimit = parseFloat(e.target.value) || 0;
+      saveState();
+      render();
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `freistellungsauftraege-backup-${state.selectedYear}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("importInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const imported = JSON.parse(ev.target.result);
+          if (Array.isArray(imported.orders)) {
+            state = { ...state, ...imported };
+            saveState();
+            initYearSelect();
+            filingSelect.value = state.filingMode;
+            customLimitInput.value = state.customLimit;
+            customLimitInput.style.display = state.filingMode === "custom" ? "inline-block" : "none";
+            render();
+            alert("Backup erfolgreich importiert!");
+          } else {
+            alert("Ungültiges Dateiformat.");
+          }
+        } catch {
+          alert("Fehler beim Lesen der JSON-Datei.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    loadState();
+    initYearSelect();
+    filingSelect.value = state.filingMode;
+    customLimitInput.value = state.customLimit;
+    customLimitInput.style.display = state.filingMode === "custom" ? "inline-block" : "none";
+    render();
+  </script>
+</body>
+</html>

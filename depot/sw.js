@@ -1,6 +1,6 @@
 // Service Worker der Depot-Analyse. Lädt nur die eigenen App-Dateien, nie Depotdaten.
-const CACHE = 'depot-1.1.0';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'depot-1.1.1';
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', '../apps-nav.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });

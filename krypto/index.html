@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Krypto-Zentrale v8.3</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+    <style>
+        :root {
+            --bg: #0d1117; --card: #161b22; --text: #f0f6fc;
+            --dim: #8b949e; --accent: #e3b341; --green: #39d353;
+            --red: #f85149; --border: #30363d; --blue: #58a6ff;
+            --glass: rgba(255, 255, 255, 0.03);
+        }
+        body { font-family: '-apple-system', sans-serif; background-color: var(--bg); color: var(--text); padding: 10px; margin: 0; }
+        .container { max-width: 500px; margin: 0 auto; padding-bottom: 120px; }
+        h2 { font-size: 0.8rem; margin: 20px 0 8px 0; color: var(--blue); border-left: 3px solid var(--blue); padding-left: 8px; text-transform: uppercase; }
+        .card { background: var(--card); border-radius: 16px; padding: 12px; border: 1px solid var(--border); margin-bottom: 12px; position: relative; overflow: hidden; }
+        .total-val { font-size: 1.8rem; font-weight: 800; color: var(--accent); text-align: center; }
+        .refresh-bar { position: absolute; bottom: 0; left: 0; height: 2px; background: var(--blue); width: 0%; transition: width 0.5s linear; }
+        .settings-table { width: 100%; font-size: 0.75rem; border-collapse: collapse; }
+        .mini-input { background: var(--glass); border: 1px solid var(--border); color: var(--text); border-radius: 5px; padding: 3px; width: 55px; font-weight: bold; text-align: center; outline: none; }
+        .asset-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 20px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+        .input-box { background: var(--glass); padding: 6px; border-radius: 8px; border: 1px solid var(--border); }
+        .editable { background: none; border: none; color: var(--text); font-weight: bold; font-size: 0.9rem; width: 100%; outline: none; min-height: 1.2rem; }
+        .label { font-size: 0.55rem; color: var(--dim); text-transform: uppercase; display: block; }
+        .calc-box { background: rgba(88, 166, 255, 0.05); border: 1px solid rgba(88, 166, 255, 0.1); padding: 8px; border-radius: 8px; margin-top: 8px; font-size: 0.75rem; min-height: 40px; }
+        .target-info { color: var(--accent); font-weight: bold; margin-top: 4px; border-top: 1px solid rgba(227, 179, 65, 0.2); padding-top: 4px; }
+        .tv-chart { height: 380px; margin-top: 10px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); width: 95%; max-width: 480px; z-index: 100; }
+        .btn-save { background: var(--accent); color: #000; border: none; padding: 14px; border-radius: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        .btn-backup { background: var(--card); color: var(--blue); border: 1px solid var(--blue); padding: 6px 10px; border-radius: 10px; font-size: 0.65rem; font-weight: bold; cursor: pointer; }
+        .badge { padding: 2px 5px; border-radius: 4px; font-size: 0.65rem; font-weight: bold; }
+        .plus { background: rgba(57, 211, 83, 0.15); color: var(--green); }
+        .minus { background: rgba(248, 81, 73, 0.15); color: var(--red); }
+        .news-tabs { display: flex; gap: 5px; margin-bottom: 10px; }
+        .news-tab-btn { flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--dim); padding: 8px; border-radius: 8px; font-size: 0.7rem; font-weight: bold; cursor: pointer; }
+        .news-tab-btn.active { background: var(--blue); color: #000; border-color: var(--blue); }
+        .news-container { background: var(--card); border: 1px solid var(--border); border-radius: 14px; height: 600px; overflow: hidden; }
+        .news-frame { width: 100%; height: 100%; display: none; }
+        .news-frame.active { display: block; }
+    </style>
+</head>
+<body>
+<script src="../apps-nav.js"></script>
+
+<div class="container">
+    <div style="display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 10px;">
+        <button class="btn-backup" onclick="exportKryptoData()">📤 Backup</button>
+        <button class="btn-backup" onclick="document.getElementById('fileIn').click()">📥 Import</button>
+        <input type="file" id="fileIn" style="display:none" onchange="importKryptoData(event)">
+    </div>
+
+    <h2>Portfolio Status</h2>
+    <div class="card">
+        <div id="totalPortfolioValue" class="total-val">0,00 €</div>
+        <div id="totalChange" style="text-align:center; font-weight:bold; font-size: 0.8rem;">...</div>
+        <div style="height: 120px;"><canvas id="distChart"></canvas></div>
+        <div id="refreshProgress" class="refresh-bar"></div>
+    </div>
+
+    <h2>DCA Strategy</h2>
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <span style="color:var(--dim); font-size: 0.8rem;">Monats-Budget:</span>
+            <input type="number" id="budgetInput" value="390" oninput="syncAll()" style="background:var(--glass); border:1px solid var(--accent); color:var(--accent); font-weight:bold; width:70px; padding:4px; border-radius:6px; text-align:center;">
+        </div>
+        <table class="settings-table"><tbody id="settings-body"></tbody></table>
+        <div id="percentWarn" style="text-align:right; font-size:0.7rem; font-weight:bold; margin-top:8px;">Summe: 0%</div>
+    </div>
+
+    <div id="asset-container"></div>
+
+    <h2>Krypto News (Echtzeit)</h2>
+    <div class="news-tabs">
+        <button class="news-tab-btn active" onclick="switchNews('all')">Markt Heute</button>
+        <button class="news-tab-btn" onclick="switchNews('btc')">Bitcoin Fokus</button>
+    </div>
+    
+    <div class="news-container">
+        <div id="news-all" class="news-frame active">
+            <div class="tradingview-widget-container" style="height: 100%;">
+                <div class="tradingview-widget-container__widget"></div>
+                <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-timeline.js" async>
+                {
+                    "feedMode": "all_symbols",
+                    "isTransparent": true,
+                    "displayMode": "regular",
+                    "width": "100%",
+                    "height": "100%",
+                    "colorTheme": "dark",
+                    "locale": "de"
+                }
+                </script>
+            </div>
+        </div>
+        
+        <div id="news-btc" class="news-frame">
+            <div class="tradingview-widget-container" style="height: 100%;">
+                <div class="tradingview-widget-container__widget"></div>
+                <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-timeline.js" async>
+                {
+                    "feedMode": "manual",
+                    "symbols": [ ["BITSTAMP:BTCUSD|1D"] ],
+                    "isTransparent": true,
+                    "displayMode": "regular",
+                    "width": "100%",
+                    "height": "100%",
+                    "colorTheme": "dark",
+                    "locale": "de"
+                }
+                </script>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="action-grid">
+    <button id="saveBtn" class="btn-save" onclick="saveData()">💾 Speichern</button>
+    <button class="btn-save" style="background:var(--blue)" onclick="fetchPrices()">🔄 Refresh</button>
+</div>
+
+<script>
+    let coinConfigs = [
+        {id: 'bitcoin', sym: 'BTC', w: 0.26, target: 60000, color: '#f7931a', q: 0, b: 0},
+        {id: 'ethereum', sym: 'ETH', w: 0.18, target: 2200, color: '#627eea', q: 0, b: 0},
+        {id: 'solana', sym: 'SOL', w: 0.18, target: 150, color: '#14f195', q: 0, b: 0},
+        {id: 'ripple', sym: 'XRP', w: 0.18, target: 1.10, color: '#23292f', q: 0, b: 0},
+        {id: 'cardano', sym: 'ADA', w: 0.20, target: 0.45, color: '#0033ad', q: 0, b: 0}
+    ];
+    
+    let myChart, timeLeft = 30;
+
+    function switchNews(type) {
+        const btnAll = document.querySelector('.news-tab-btn:nth-child(1)');
+        const btnBtc = document.querySelector('.news-tab-btn:nth-child(2)');
+        const frameAll = document.getElementById('news-all');
+        const frameBtc = document.getElementById('news-btc');
+
+        if(type === 'all') {
+            frameAll.classList.add('active');
+            frameBtc.classList.remove('active');
+            btnAll.classList.add('active');
+            btnBtc.classList.remove('active');
+        } else {
+            frameAll.classList.remove('active');
+            frameBtc.classList.add('active');
+            btnAll.classList.remove('active');
+            btnBtc.classList.add('active');
+        }
+    }
+
+    function initUI() {
+        const setBody = document.getElementById('settings-body');
+        const assetCont = document.getElementById('asset-container');
+        setBody.innerHTML = ''; assetCont.innerHTML = '';
+        coinConfigs.forEach(c => {
+            setBody.innerHTML += `<tr><td style="font-weight:bold; color:var(--blue); padding:5px 0;">${c.sym}</td><td style="text-align:right;"><input type="number" class="mini-input" id="w-${c.id}" value="${(c.w * 100)}" oninput="syncAll()"> %</td><td style="text-align:right;"><input type="number" class="mini-input" id="t-${c.id}" value="${c.target}" oninput="syncAll()" style="width:65px"> €</td></tr>`;
+            assetCont.innerHTML += `<h2>${c.sym} Realtime</h2><div class="asset-card"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;"><span><span id="pl-${c.id}" class="badge">0%</span> <span id="ath-${c.id}" class="badge" style="background:rgba(255,255,255,0.08); color:var(--dim); font-size:0.6rem; border:1px solid var(--border);">ATH: --%</span></span><span style="font-size:0.7rem; color:var(--dim)">PRICE: <b id="p-${c.id}" style="color:var(--text)">---</b></span></div><div class="grid-2"><div class="input-box"><span class="label">Menge</span><div contenteditable="true" class="editable" id="q-${c.id}" oninput="updateUI()">${c.q}</div></div><div class="input-box"><span class="label">Buy-In</span><div contenteditable="true" class="editable" id="b-${c.id}" oninput="updateUI()">${c.b}</div></div></div><div class="calc-box" id="calc-${c.id}">...</div><div class="tv-chart" id="tv-${c.id}"></div></div>`;
+        });
+    }
+
+    function syncAll() {
+        let total = 0;
+        coinConfigs.forEach(c => {
+            const val = parseFloat(document.getElementById(`w-${c.id}`).value) || 0;
+            c.w = val / 100; total += val;
+            c.target = parseFloat(document.getElementById(`t-${c.id}`).value) || 0;
+        });
+        const w = document.getElementById('percentWarn');
+        w.innerText = `Summe: ${total}% (Ziel: 100%)`;
+        w.style.color = (total === 100 ? "var(--green)" : "var(--red)");
+        document.getElementById('saveBtn').disabled = (total !== 100);
+        updateUI();
+    }
+
+    async function fetchPrices() {
+        try {
+            const ids = coinConfigs.map(c => c.id).join(',');
+            const res = await fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&ids=${ids}`);
+            const data = await res.json();
+            data.forEach(coin => { 
+                const el = document.getElementById(`p-${coin.id}`); 
+                if(el) { el.innerText = coin.current_price.toLocaleString('de-DE') + " €"; el.dataset.raw = coin.current_price; }
+                const athEl = document.getElementById(`ath-${coin.id}`);
+                if(athEl) { athEl.innerText = `ATH: ${coin.ath_change_percentage.toFixed(1)}%`; }
+            });
+            updateUI();
+            if(!window.chartsLoaded) { renderTradingView(); window.chartsLoaded = true; }
+        } catch (e) { console.error("Price Fetch Error"); }
+    }
+
+    function renderTradingView() {
+        coinConfigs.forEach(c => {
+            new TradingView.widget({ "autosize": true, "symbol": `BINANCE:${c.sym}EUR`, "interval": "15", "timezone": "Europe/Berlin", "theme": "dark", "style": "1", "locale": "de", "toolbar_bg": "#161b22", "container_id": `tv-${c.id}` });
+        });
+    }
+
+    function updateUI() {
+        const budget = parseFloat(document.getElementById('budgetInput').value) || 0;
+        let totalVal = 0, totalInv = 0, chartData = [], chartLabels = [], chartColors = [];
+        coinConfigs.forEach(c => {
+            const q = parseFloat(document.getElementById(`q-${c.id}`).innerText.replace(',', '.')) || 0;
+            const b = parseFloat(document.getElementById(`b-${c.id}`).innerText.replace(',', '.')) || 0;
+            const p = parseFloat(document.getElementById(`p-${c.id}`).dataset.raw) || 0;
+            const val = q * p; totalVal += val; totalInv += (q * b);
+            if(val > 0) { chartData.push(val); chartLabels.push(c.sym); chartColors.push(c.color); }
+            const dcaInvest = budget * c.w;
+            const dcaNewBI = (q + (dcaInvest/p)) > 0 ? ((q * b + dcaInvest) / (q + (dcaInvest/p))) : 0;
+            let targetHtml = "";
+            if (c.target > 0 && c.target < b && p < c.target) {
+                const req = (q * (b - c.target)) / (c.target / p - 1);
+                targetHtml = `<div class="target-info">Ziel ${c.target}€: <b>+${req.toFixed(2)}€</b> investieren</div>`;
+            }
+            document.getElementById(`calc-${c.id}`).innerHTML = `<div>DCA +${dcaInvest.toFixed(0)}€: <b style="color:var(--green)">${dcaNewBI.toFixed(3)}€ Ø</b></div>${targetHtml}`;
+            const plEl = document.getElementById(`pl-${c.id}`);
+            if (p > 0 && b > 0) {
+                const pl = ((p - b) / b * 100).toFixed(1);
+                plEl.innerText = (pl >= 0 ? '+' : '') + pl + "%";
+                plEl.className = "badge " + (pl >= 0 ? "plus" : "minus");
+            }
+        });
+        document.getElementById('totalPortfolioValue').innerText = totalVal.toLocaleString('de-DE', {style:'currency', currency:'EUR'});
+        const diff = totalInv > 0 ? ((totalVal / totalInv - 1) * 100).toFixed(1) : 0;
+        const tc = document.getElementById('totalChange');
+        tc.innerText = (diff >= 0 ? '+' : '') + diff + "%";
+        tc.style.color = diff >= 0 ? "var(--green)" : "var(--red)";
+        drawChart(chartLabels, chartData, chartColors);
+    }
+
+    function drawChart(labels, data, colors) {
+        const ctx = document.getElementById('distChart').getContext('2d');
+        if(myChart) myChart.destroy();
+        myChart = new Chart(ctx, { type: 'doughnut', data: { labels: labels, datasets: [{ data: data, backgroundColor: colors, borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '80%', plugins: { legend: { display: false } } } });
+    }
+
+    function saveData() {
+        coinConfigs.forEach(c => {
+            localStorage.setItem(`q-${c.id}`, document.getElementById(`q-${c.id}`).innerText);
+            localStorage.setItem(`b-${c.id}`, document.getElementById(`b-${c.id}`).innerText);
+            localStorage.setItem(`conf-${c.id}`, JSON.stringify({w: c.w, target: c.target}));
+        });
+        localStorage.setItem('cryptoBudget', document.getElementById('budgetInput').value);
+        alert("💾 Daten lokal gesichert!");
+    }
+
+    function exportKryptoData() {
+        const data = { budget: document.getElementById('budgetInput').value, assets: coinConfigs.map(c => ({ id: c.id, q: document.getElementById(`q-${c.id}`).innerText, b: document.getElementById(`b-${c.id}`).innerText, w: c.w, t: c.target })) };
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `portfolio_v8_3.json`; a.click();
+    }
+
+    function importKryptoData(event) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const data = JSON.parse(e.target.result);
+            document.getElementById('budgetInput').value = data.budget;
+            data.assets.forEach(a => {
+                document.getElementById(`q-${a.id}`).innerText = a.q;
+                document.getElementById(`b-${a.id}`).innerText = a.b;
+                document.getElementById(`w-${a.id}`).value = a.w * 100;
+                document.getElementById(`t-${a.id}`).value = a.t;
+            });
+            syncAll(); saveData();
+        };
+        reader.readAsText(event.target.files[0]);
+    }
+
+    window.onload = () => {
+        coinConfigs.forEach(c => {
+            const s = localStorage.getItem(`conf-${c.id}`);
+            if(s) { const o = JSON.parse(s); c.w = o.w; c.target = o.target; }
+        });
+        initUI();
+        if(localStorage.getItem('cryptoBudget')) document.getElementById('budgetInput').value = localStorage.getItem('cryptoBudget');
+        coinConfigs.forEach(c => {
+            const sq = localStorage.getItem(`q-${c.id}`); if(sq) document.getElementById(`q-${c.id}`).innerText = sq;
+            const sb = localStorage.getItem(`b-${c.id}`); if(sb) document.getElementById(`b-${c.id}`).innerText = sb;
+        });
+        syncAll(); fetchPrices();
+        setInterval(() => { timeLeft--; document.getElementById('refreshProgress').style.width = ((30 - timeLeft) / 30) * 100 + '%'; if (timeLeft <= 0) { fetchPrices(); timeLeft = 30; } }, 1000);
+    };
+</script>
+</body>
+</html>

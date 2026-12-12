@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finanz-Planer v6.3</title>
+    <style>
+        :root {
+            --bg: #000000; --card: #1c1c1e; --text: #ffffff;
+            --dim: #8e8e93; --accent: #0a84ff; --green: #30d158;
+            --red: #ff453a; --border: #2c2c2e; --input-bg: rgba(255, 255, 255, 0.08);
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+        .app-container { max-width: 450px; margin: 0 auto; min-height: 100vh; padding-bottom: 80px; }
+        
+        /* Header */
+        .header { background: linear-gradient(180deg, #003a8c 0%, #000000 100%); padding: 45px 20px 35px; text-align: center; border-radius: 0 0 35px 35px; }
+        .total-amount { font-size: 2.6rem; font-weight: 800; letter-spacing: -1px; }
+        .backup-tray { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+        .btn-mini { background: rgba(255,255,255,0.12); border: none; color: white; padding: 6px 14px; border-radius: 10px; font-size: 0.75rem; font-weight: 600; cursor: pointer; backdrop-filter: blur(5px); }
+
+        .section-title { font-size: 0.8rem; color: var(--dim); text-transform: uppercase; margin: 30px 20px 12px; font-weight: 600; letter-spacing: 0.5px; }
+        
+        /* Pocket Card */
+        .pocket-card { background: var(--card); margin: 0 16px 16px; border-radius: 20px; overflow: hidden; border: 0.5px solid var(--border); }
+        .item { display: flex; flex-direction: column; padding: 18px; border-bottom: 0.5px solid var(--border); position: relative; }
+        .item:last-child { border-bottom: none; }
+        
+        .pocket-main { display: flex; align-items: center; width: 100%; }
+        .icon-box { width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; margin-right: 15px; }
+        .details { flex: 1; }
+        .name { font-size: 1.05rem; font-weight: 600; }
+        .input-group { text-align: right; margin-right: 8px; }
+        .editable-val { background: transparent; border: none; color: white; font-weight: 700; font-size: 1.1rem; text-align: right; width: 100px; outline: none; }
+        .monthly-add { background: rgba(48, 209, 88, 0.15); border: none; color: var(--green); font-size: 0.8rem; padding: 4px 8px; border-radius: 8px; width: 60px; text-align: center; margin-top: 6px; font-weight: 700; }
+        
+        /* Extra-Buchung Controls */
+        .extra-row { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.05); }
+        .extra-label { font-size: 0.75rem; color: var(--dim); font-weight: 500; }
+        .extra-input-group { display: flex; gap: 6px; align-items: center; }
+        .extra-input { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: white; padding: 6px 10px; border-radius: 8px; font-size: 0.85rem; width: 65px; text-align: right; outline: none; }
+        .extra-input:focus { border-color: var(--accent); }
+        .btn-adjust { border: none; color: white; width: 28px; height: 28px; border-radius: 8px; font-weight: bold; font-size: 0.9rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: opacity 0.2s; }
+        .btn-plus { background: var(--green); color: black; }
+        .btn-minus { background: var(--red); }
+        .btn-adjust:hover { opacity: 0.8; }
+
+        /* Modern Add Form */
+        .add-form { background: var(--card); margin: 0 16px; padding: 20px; border-radius: 20px; border: 0.5px solid var(--border); }
+        .form-group { margin-bottom: 15px; }
+        .form-row { display: flex; gap: 10px; }
+        .form-input { background: var(--input-bg); border: 1px solid transparent; color: white; padding: 12px 16px; border-radius: 12px; font-size: 1rem; width: 100%; box-sizing: border-box; transition: all 0.2s; outline: none; }
+        .form-input:focus { border-color: var(--accent); background: rgba(255,255,255,0.12); }
+        .btn-add { background: var(--accent); color: white; border: none; padding: 14px; border-radius: 12px; font-weight: 700; width: 100%; cursor: pointer; font-size: 1rem; margin-top: 5px; }
+
+        .btn-del-pocket { color: var(--red); background: none; border: none; font-size: 1.1rem; cursor: pointer; opacity: 0.4; transition: opacity 0.2s; }
+        .btn-del-pocket:hover { opacity: 1; }
+
+        /* Zinsen */
+        .interest-stats { display: flex; padding: 18px; gap: 10px; border-bottom: 0.5px solid var(--border); }
+        .stat { flex: 1; text-align: center; }
+        .stat-label { font-size: 0.7rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 4px; }
+        .stat-val { font-size: 1.05rem; font-weight: 700; }
+        .interest-block { padding: 16px 18px; border-bottom: 0.5px solid var(--border); }
+        .interest-block .form-input { padding: 10px 14px; font-size: 0.95rem; }
+        .block-title { font-size: 0.85rem; font-weight: 600; margin-bottom: 10px; }
+        .hint { font-size: 0.75rem; color: var(--dim); margin-top: 8px; line-height: 1.4; }
+        .btn-small { border: none; padding: 10px 14px; border-radius: 12px; font-weight: 700; cursor: pointer; font-size: 0.9rem; white-space: nowrap; }
+        .btn-green { background: var(--green); color: black; }
+        .btn-red { background: var(--red); color: white; }
+        .btn-blue { background: var(--accent); color: white; }
+        .log-item { display: flex; align-items: center; padding: 12px 18px; border-bottom: 0.5px solid var(--border); font-size: 0.85rem; }
+        .log-item:last-child { border-bottom: none; }
+        .log-sub { color: var(--dim); font-size: 0.75rem; margin-top: 2px; }
+        select.form-input { appearance: none; -webkit-appearance: none; }
+        select.form-input option { background: #1c1c1e; }
+
+        .action-btn { background: var(--accent); color: white; border: none; padding: 20px; border-radius: 20px; margin: 25px 16px; font-weight: 700; font-size: 1.1rem; cursor: pointer; width: calc(100% - 32px); box-shadow: 0 10px 20px rgba(10, 132, 255, 0.2); }
+    </style>
+</head>
+<body>
+<script src="../apps-nav.js"></script>
+
+<div class="app-container">
+    <div class="header">
+        <div style="color: rgba(255,255,255,0.6); font-size: 0.9rem; margin-bottom: 6px; font-weight: 500;">Gesamtsaldo Pockets</div>
+        <div id="mainBalance" class="total-amount">0,00 €</div>
+        <div id="headerInterest" style="color: rgba(255,255,255,0.7); font-size: 0.85rem; margin-top: 6px;"></div>
+        
+        <div class="backup-tray">
+            <button class="btn-mini" onclick="exportData()">📤 Backup</button>
+            <button class="btn-mini" onclick="document.getElementById('importFile').click()">📥 Import</button>
+            <input type="file" id="importFile" style="display:none" onchange="importData(event)">
+        </div>
+    </div>
+
+    <div class="section-title">Aktive Pockets</div>
+    <div class="pocket-card" id="pocketsList"></div>
+
+    <div class="section-title">Pocket hinzufügen</div>
+    <div class="add-form">
+        <div class="form-group">
+            <input type="text" id="newName" class="form-input" placeholder="Name des Pockets (z.B. Urlaub)">
+        </div>
+        <div class="form-row">
+            <input type="text" id="newIcon" class="form-input" placeholder="Icon (🏖️)" style="flex: 0.4; text-align: center;">
+            <input type="number" id="newMonthly" class="form-input" placeholder="Monatl. €" style="flex: 1;">
+        </div>
+        <button class="btn-add" onclick="addNewPocket()">Hinzufügen</button>
+    </div>
+
+    <div class="section-title">Zinsen</div>
+    <div class="pocket-card">
+        <div class="interest-stats">
+            <div class="stat"><div class="stat-label">Ertrag gesamt</div><div class="stat-val" id="intEarned" style="color: var(--green);">0,00 €</div></div>
+            <div class="stat"><div class="stat-label">Entnommen</div><div class="stat-val" id="intWithdrawn" style="color: var(--red);">0,00 €</div></div>
+            <div class="stat"><div class="stat-label">Verfügbar</div><div class="stat-val" id="intAvailable">0,00 €</div></div>
+        </div>
+
+        <div class="interest-block">
+            <div class="block-title">📈 Neuer Zinsstand (kumuliert laut Bank)</div>
+            <div class="form-row">
+                <input type="number" step="0.01" id="intNewTotal" class="form-input" placeholder="z.B. 52.40" oninput="previewNewTotal()">
+                <button class="btn-small btn-blue" onclick="applyNewTotal()">Übernehmen</button>
+            </div>
+            <div class="hint" id="intPreview">Differenz zum bisher erfassten Ertrag wird als neuer Ertrag gebucht. Entnahmen werden automatisch abgezogen.</div>
+        </div>
+
+        <div class="interest-block">
+            <div class="block-title">➕ Zinsertrag direkt buchen</div>
+            <div class="form-row">
+                <input type="number" step="0.01" id="intEarnAmount" class="form-input" placeholder="Betrag €">
+                <button class="btn-small btn-green" onclick="bookEarning()">Buchen</button>
+            </div>
+        </div>
+
+        <div class="interest-block">
+            <div class="block-title">➖ Entnahme buchen</div>
+            <div class="form-group" style="margin-bottom: 10px;">
+                <input type="text" id="intWdNote" class="form-input" placeholder="Notiz (optional)">
+            </div>
+            <div class="form-group" style="margin-bottom: 10px;">
+                <select id="intWdTarget" class="form-input"></select>
+            </div>
+            <div class="form-row">
+                <input type="number" step="0.01" id="intWdAmount" class="form-input" placeholder="Betrag €">
+                <button class="btn-small btn-red" onclick="bookWithdrawal()">Entnehmen</button>
+            </div>
+        </div>
+
+        <div id="interestLog"></div>
+    </div>
+
+    <button class="action-btn" onclick="executeMonth()">💰 Monat abschließen & addieren</button>
+
+    <div class="section-title">Historie</div>
+    <div class="pocket-card" id="historyList"></div>
+</div>
+
+<script>
+    const defaultData = {
+        pockets: [
+        ],
+        history: [],
+        interest: []
+    };
+
+    let state = JSON.parse(localStorage.getItem('finanzDataV6')) || defaultData;
+    migrate();
+
+    function migrate() {
+        if (!Array.isArray(state.interest)) state.interest = [];
+        if (!Array.isArray(state.history)) state.history = [];
+        if (!Array.isArray(state.pockets)) state.pockets = [];
+    }
+
+    const eur = v => v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'});
+    const round2 = v => Math.round(v * 100) / 100;
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+    function interestTotals() {
+        let earned = 0, withdrawn = 0;
+        state.interest.forEach(e => { if (e.type === 'ertrag') earned += e.amount; else withdrawn += e.amount; });
+        return { earned: round2(earned), withdrawn: round2(withdrawn), available: round2(earned - withdrawn) };
+    }
+
+    function renderInterest() {
+        const t = interestTotals();
+        document.getElementById('intEarned').innerText = eur(t.earned);
+        document.getElementById('intWithdrawn').innerText = eur(t.withdrawn);
+        const av = document.getElementById('intAvailable');
+        av.innerText = eur(t.available);
+        av.style.color = t.available < 0 ? 'var(--red)' : 'var(--text)';
+        document.getElementById('headerInterest').innerText = `+ Zinsen verfügbar: ${eur(t.available)}`;
+
+        const sel = document.getElementById('intWdTarget');
+        const prev = sel.value;
+        sel.innerHTML = `<option value="">Ziel: keins (nur abbuchen)</option>` +
+            state.pockets.map(p => `<option value="${p.id}">Ziel: ${esc(p.icon)} ${esc(p.name)}</option>`).join('');
+        if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+
+        const log = document.getElementById('interestLog');
+        log.innerHTML = state.interest.length === 0 ?
+            `<div style="padding: 20px; text-align: center; color: var(--dim); font-size: 0.85rem;">Noch keine Zinsbuchungen.</div>` :
+            state.interest.map((e, i) => {
+                const isE = e.type === 'ertrag';
+                const target = e.pocketId ? state.pockets.find(p => p.id === e.pocketId) : null;
+                const sub = [e.date, e.note ? esc(e.note) : '', target ? `→ ${esc(target.name)}` : ''].filter(Boolean).join(' · ');
+                return `
+                <div class="log-item">
+                    <div class="details">
+                        <div style="font-weight: 600;">${isE ? 'Zinsertrag' : 'Entnahme'}</div>
+                        <div class="log-sub">${sub}</div>
+                    </div>
+                    <div style="color: ${isE ? 'var(--green)' : 'var(--red)'}; font-weight: 700;">${isE ? '+' : '−'} ${eur(e.amount)}</div>
+                    <button class="btn-del-pocket" onclick="deleteInterestItem(${i})" style="font-size: 0.9rem; margin-left: 10px;">✕</button>
+                </div>`;
+            }).reverse().join('');
+    }
+
+    function today() { return new Date().toLocaleDateString('de-DE'); }
+
+    function bookEarning() {
+        const el = document.getElementById('intEarnAmount');
+        const v = round2(parseFloat(el.value) || 0);
+        if (v <= 0) return;
+        state.interest.push({ id: Date.now(), type: 'ertrag', amount: v, date: today(), note: '' });
+        el.value = '';
+        render();
+    }
+
+    function bookWithdrawal() {
+        const el = document.getElementById('intWdAmount');
+        const v = round2(parseFloat(el.value) || 0);
+        if (v <= 0) return;
+        const t = interestTotals();
+        if (v > t.available && !confirm(`Entnahme (${eur(v)}) ist größer als verfügbar (${eur(t.available)}). Trotzdem buchen?`)) return;
+        const targetId = document.getElementById('intWdTarget').value;
+        const pocket = targetId ? state.pockets.find(p => String(p.id) === targetId) : null;
+        if (pocket) pocket.balance = round2(pocket.balance + v);
+        state.interest.push({ id: Date.now(), type: 'entnahme', amount: v, date: today(),
+            note: document.getElementById('intWdNote').value.trim(), pocketId: pocket ? pocket.id : null });
+        el.value = '';
+        document.getElementById('intWdNote').value = '';
+        render();
+    }
+
+    function previewNewTotal() {
+        const v = parseFloat(document.getElementById('intNewTotal').value);
+        const hint = document.getElementById('intPreview');
+        if (isNaN(v)) { hint.innerText = 'Differenz zum bisher erfassten Ertrag wird als neuer Ertrag gebucht. Entnahmen werden automatisch abgezogen.'; return; }
+        const t = interestTotals();
+        const diff = round2(v - t.earned);
+        hint.innerHTML = `Bisher erfasst: ${eur(t.earned)} → neuer Ertrag: <b style="color:${diff >= 0 ? 'var(--green)' : 'var(--red)'}">${diff >= 0 ? '+' : ''}${eur(diff)}</b><br>` +
+            `Abzüglich Entnahmen (${eur(t.withdrawn)}) verfügbar danach: <b>${eur(round2(v - t.withdrawn))}</b>`;
+    }
+
+    function applyNewTotal() {
+        const el = document.getElementById('intNewTotal');
+        const v = parseFloat(el.value);
+        if (isNaN(v)) return;
+        const t = interestTotals();
+        const diff = round2(v - t.earned);
+        if (diff === 0) { alert('Kein neuer Ertrag – Stand ist bereits erfasst.'); return; }
+        if (diff < 0 && !confirm(`Neuer Stand liegt ${eur(-diff)} unter dem bisher erfassten Ertrag. Als Korrektur buchen?`)) return;
+        state.interest.push({ id: Date.now(), type: 'ertrag', amount: diff, date: today(), note: `Stand ${eur(v)}` });
+        el.value = '';
+        previewNewTotal();
+        render();
+    }
+
+    function deleteInterestItem(i) {
+        const e = state.interest[i];
+        if (!confirm('Zinsbuchung löschen?')) return;
+        if (e.type === 'entnahme' && e.pocketId) {
+            const p = state.pockets.find(p => p.id === e.pocketId);
+            if (p && confirm(`Betrag auch wieder vom Pocket „${p.name}“ abziehen?`)) p.balance = round2(p.balance - e.amount);
+        }
+        state.interest.splice(i, 1);
+        render();
+    }
+
+    function render() {
+        const pList = document.getElementById('pocketsList');
+        const hList = document.getElementById('historyList');
+        let totalBalance = 0;
+
+        pList.innerHTML = state.pockets.map((p, index) => {
+            totalBalance += p.balance;
+            return `
+                <div class="item">
+                    <div class="pocket-main">
+                        <div class="icon-box">${p.icon}</div>
+                        <div class="details">
+                            <div class="name">${p.name}</div>
+                        </div>
+                        <div class="input-group">
+                            <input type="number" step="0.01" class="editable-val" value="${p.balance.toFixed(2)}" onchange="updateBalance(${index}, this.value)">
+                            <div><input type="number" class="monthly-add" value="${p.monthly}" onchange="updateMonthly(${index}, this.value)"></div>
+                        </div>
+                        <button class="btn-del-pocket" onclick="removePocket(${index})">✕</button>
+                    </div>
+                    <div class="extra-row">
+                        <span class="extra-label">Abrechnung/Erhöhung:</span>
+                        <div class="extra-input-group">
+                            <input type="number" step="0.01" id="extraVal-${index}" class="extra-input" placeholder="0.00">
+                            <button class="btn-adjust btn-plus" onclick="adjustBalance(${index}, true)">+</button>
+                            <button class="btn-adjust btn-minus" onclick="adjustBalance(${index}, false)">-</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        hList.innerHTML = state.history.length === 0 ? 
+            `<div style="padding: 25px; text-align: center; color: var(--dim); font-size: 0.85rem;">Noch keine Monate abgeschlossen.</div>` :
+            state.history.map((h, index) => `
+                <div class="item" style="padding: 14px 20px; flex-direction: row; align-items: center;">
+                    <div class="details">
+                        <div class="name" style="font-size: 0.9rem;">${h.date}</div>
+                    </div>
+                    <div style="color: var(--green); font-weight: 700; font-size: 1rem;">+ ${h.amount.toFixed(2)} €</div>
+                    <button class="btn-del-pocket" onclick="deleteHistoryItem(${index})" style="font-size: 0.9rem; margin-left: 10px;">✕</button>
+                </div>
+            `).reverse().join('');
+
+        document.getElementById('mainBalance').innerText = totalBalance.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'});
+        renderInterest();
+        localStorage.setItem('finanzDataV6', JSON.stringify(state));
+    }
+
+    function addNewPocket() {
+        const name = document.getElementById('newName').value;
+        const icon = document.getElementById('newIcon').value || '💰';
+        const monthly = parseFloat(document.getElementById('newMonthly').value) || 0;
+        if (name) {
+            state.pockets.push({ id: Date.now(), name, icon, balance: 0, monthly });
+            ['newName', 'newIcon', 'newMonthly'].forEach(id => document.getElementById(id).value = '');
+            render();
+        }
+    }
+
+    function adjustBalance(index, isAddition) {
+        const inputEl = document.getElementById(`extraVal-${index}`);
+        const extraVal = parseFloat(inputEl.value) || 0;
+        
+        if (extraVal > 0) {
+            if (isAddition) {
+                state.pockets[index].balance += extraVal;
+            } else {
+                state.pockets[index].balance -= extraVal;
+            }
+            inputEl.value = '';
+            render();
+        }
+    }
+
+    function removePocket(index) { if(confirm(`Pocket löschen?`)) { state.pockets.splice(index, 1); render(); } }
+    function updateBalance(i, v) { state.pockets[i].balance = parseFloat(v) || 0; render(); }
+    function updateMonthly(i, v) { state.pockets[i].monthly = parseFloat(v) || 0; render(); }
+    function deleteHistoryItem(i) { state.history.splice(i, 1); render(); }
+
+    function executeMonth() {
+        let total = 0;
+        state.pockets.forEach(p => { p.balance += p.monthly; total += p.monthly; });
+        state.history.push({ date: new Date().toLocaleString('de-DE', { month: 'long', year: 'numeric' }), amount: total });
+        render();
+    }
+
+    function exportData() {
+        const blob = new Blob([JSON.stringify(state)], {type: 'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `finanz_backup.json`;
+        a.click();
+    }
+
+    function importData(e) {
+        const reader = new FileReader();
+        reader.onload = (ev) => { state = JSON.parse(ev.target.result); migrate(); render(); };
+        reader.readAsText(e.target.files[0]);
+    }
+
+    window.onload = render;
+</script>
+</body>
+</html>

@@ -157,10 +157,11 @@ details{margin-top:18px}summary{cursor:pointer;color:var(--acc);min-height:44px;
 </style>
 </head>
 <body>
-<div id="gate"><a class="mini gateLink" href="depot/" aria-label="Zur Depot-Analyse">→ Depot</a><div class="box" id="gbox"></div></div>
+<script src="apps-nav.js"></script>
+<div id="gate"><div class="box" id="gbox"></div></div>
 <main id="app" hidden>
 <section class="band">
-  <div class="top"><h1 id="title">Mein Gehaltsverlauf</h1><span style="display:flex;gap:6px"><a class="mini" href="depot/" aria-label="Zur Depot-Analyse">→ Depot</a><button type="button" class="mini" id="lockBtn" aria-label="App sperren">Sperren</button></span></div>
+  <div class="top"><h1 id="title">Mein Gehaltsverlauf</h1><span style="display:flex;gap:6px"><button type="button" class="mini" id="lockBtn" aria-label="App sperren">Sperren</button></span></div>
   <p class="sub" id="lead"></p>
   <div class="kpis" id="kpis"></div>
   <div class="legend"><span><i></i><span id="lgV">Monatswert</span></span><span><i class="avg"></i>Ø der letzten 12 Monate (gleitend)</span></div>
@@ -242,7 +243,7 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.16.2';
+const VERSION='1.17.0';
 const CHANGELOG=[
   ['1.16.0','27.11.2026','Steuertarif, Beitragsbemessungsgrenzen, Pauschbeträge und Umlagen kommen ebenfalls aus werte.json und werden zum Jahreswechsel automatisch aktualisiert.'],
   ['1.15.0','27.11.2026','Tarif- und Rechenwerte (ERA-Tabelle, Tariferhöhungen, T-ZUG B, Rentenwert, Inflation, Krankenkassen, Verdienststatistik) kommen aus der Datei werte.json und werden monatlich automatisch aktualisiert. Hinweis bei neuen Werten.'],
