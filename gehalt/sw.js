@@ -1,5 +1,5 @@
 // Version hier UND in index.html (VERSION) erhöhen, damit Geräte das Update bekommen.
-const VERSION = '1.21.0';
+const VERSION = '1.21.1';
 const CACHE = 'gehaltapp-' + VERSION; // Präfix neu seit Umzug nach /gehalt/
 const ASSETS = [
   './',
@@ -20,7 +20,8 @@ const ASSETS = [
 
 self.addEventListener('install', e => {
   // cache:'reload' umgeht den Browser-Cache, damit wirklich die neue Version gespeichert wird
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))));
+  // Neue Version sofort aktivieren (die Seite lädt sich dann einmal selbst neu)
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
