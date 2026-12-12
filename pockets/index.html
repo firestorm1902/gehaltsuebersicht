@@ -77,6 +77,13 @@
 
         .action-btn { background: var(--accent); color: white; border: none; padding: 20px; border-radius: 20px; margin: 25px 16px; font-weight: 700; font-size: 1.1rem; cursor: pointer; width: calc(100% - 32px); box-shadow: 0 10px 20px rgba(10, 132, 255, 0.2); }
     </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#003a8c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pockets">
 </head>
 <body>
 <script src="../apps-nav.js"></script>
@@ -413,5 +420,6 @@ liveSearch(document.getElementById("pocketSearch"),
   () => [document.getElementById("pocketsList"), document.getElementById("interestLog"), document.getElementById("historyList")],
   ":scope > .item, :scope > .log-item", document.getElementById("pocketSearchInfo"));
 </script>
+<script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(()=>{});</script>
 </body>
 </html>

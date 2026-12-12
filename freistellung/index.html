@@ -905,6 +905,13 @@
       }
     }
   </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Freistellung">
 </head>
 <body>
 <script src="../apps-nav.js"></script>
@@ -2797,5 +2804,6 @@
     customLimitInput.style.display = state.filingMode === "custom" ? "inline-block" : "none";
     render();
   </script>
+<script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(()=>{});</script>
 </body>
 </html>
