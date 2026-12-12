@@ -1,4 +1,4 @@
-# ISINs, für die der GitHub-Job „Kurse holen“ aktuelle Kurse von onvista lädt.
+# ISINs, für die der GitHub-Job „Kurse holen“ aktuelle Kurse von Eulerpool lädt.
 # Eine ISIN pro Zeile; Text nach # wird ignoriert. Krypto kommt separat von CoinGecko.
 IE00B4L5Y983  # Core MSCI World
 IE00B4L5YC18  # MSCI EM

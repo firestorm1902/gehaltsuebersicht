@@ -22,8 +22,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Kurse von onvista laden
+      - name: Kurse von Eulerpool laden
         run: node .github/scripts/kurse.mjs
+        env:
+          EULERPOOL_API_KEY: ${{ secrets.EULERPOOL_API_KEY }}
+          KURSE_DEBUG: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
       - name: kurse.json speichern
         run: |
           git config user.name "kurse-bot"
