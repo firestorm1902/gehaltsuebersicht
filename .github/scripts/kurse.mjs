@@ -45,14 +45,34 @@ for (let i = 0; i < isins.length; i += 50) {
     normalize(await call('POST', '/market/quotes/bulk', { isins: chunk })).forEach(q => { roh[q.isin.toUpperCase()] = q; });
   } catch (e) { console.warn('Bulk-Abfrage fehlgeschlagen:', e.message); }
 }
-// 2) Einzeln für alles, was fehlt: letzter Wert aus dem Kursverlauf der letzten 10 Tage
+// Zeitstempel kommen in s, ms oder µs → immer ms
+const toMs = t => { t = Number(t); if (!t) return 0; if (t > 1e14) return Math.round(t / 1000); if (t < 1e11) return t * 1000; return t; };
+
+// 2) Für Fehlende: Börsenplätze mit Währung (bevorzugt EUR-Handelsplätze), Mittelkurs aus Geld/Brief
+const EUR_MIC = ['XETR', 'XGAT', 'XFRA', 'XSTU', 'XMUN', 'XDUS', 'XHAM', 'XBER', 'TGAT', 'LSSI', 'XAMS', 'XPAR', 'XMIL'];
+const micRank = m => { const i = EUR_MIC.indexOf(m); return i < 0 ? 99 : i; };
+for (const isin of isins.filter(x => !roh[x])) {
+  try {
+    const ex = await call('GET', `/market/quotes/exchanges/${isin}`);
+    const raw = ex && ex.exchanges;
+    const flat = Array.isArray(raw) ? raw : raw && raw.exchange ? [raw] : raw && typeof raw === 'object' ? Object.entries(raw).map(([k, v]) => ({ exchange: k, ...v })) : [];
+    const eur = flat.filter(e => (e.currency || '').toUpperCase() === 'EUR' && (e.bid > 0 || e.ask > 0 || e.price > 0)).sort((a, b) => micRank(a.exchange) - micRank(b.exchange));
+    if (eur.length) {
+      const e = eur[0], mid = e.price > 0 ? e.price : (e.bid > 0 && e.ask > 0 ? (e.bid + e.ask) / 2 : (e.bid || e.ask));
+      roh[isin] = { isin, price: mid, currency: 'EUR', timestamp: e.timestamp, boerse: e.exchange };
+    }
+  } catch (e) { if (DEBUG) console.log(`Börsenplätze ${isin}: ${e.message}`); }
+  await sleep(300);
+}
+
+// 3) Einzeln für alles, was noch fehlt: letzter Wert aus dem Kursverlauf (Währung oft unbekannt → App prüft Plausibilität)
 for (const isin of isins.filter(x => !roh[x])) {
   try {
     const now = Date.now(), from = now - 10 * 864e5;
     const hist = await call('GET', `/equity/quotes/${isin}?startdate=${from}&enddate=${now}`);
     const arr = Array.isArray(hist) ? hist.filter(p => Number(p.price) > 0) : [];
     if (!arr.length) throw new Error('kein Kurs: ' + short(hist));
-    const last = arr.sort((a, b) => a.timestamp - b.timestamp)[arr.length - 1];
+    const last = arr.sort((a, b) => toMs(a.timestamp) - toMs(b.timestamp))[arr.length - 1];
     let currency = '';
     try { const prof = await call('GET', `/equity/profile/${isin}`); currency = prof && prof.currency || ''; } catch {}
     roh[isin] = { isin, price: last.price, timestamp: last.timestamp, currency };
@@ -60,7 +80,7 @@ for (const isin of isins.filter(x => !roh[x])) {
   await sleep(300);
 }
 
-// 3) Fremdwährung → EUR (EZB-Referenzkurse)
+// 4) Fremdwährung → EUR (EZB-Referenzkurse)
 const ccys = [...new Set(Object.values(roh).map(q => (q.currency || '').toUpperCase()).filter(c => c && c !== 'EUR' && c !== 'GBX'))];
 let fx = {};
 if (ccys.length) {
@@ -74,20 +94,21 @@ for (const isin of isins) {
   const q = roh[isin];
   if (!q) { if (old.kurse && old.kurse[isin]) kurse[isin] = { ...old.kurse[isin], veraltet: true }; continue; }
   let ccy = (q.currency || '').toUpperCase(), preis = Number(q.price);
+  const unbekannt = !ccy;
   if (ccy === 'GBX') { preis /= 100; ccy = 'GBP'; }
   let umgerechnet = false;
   if (ccy && ccy !== 'EUR') {
     if (fx[ccy]) { preis = preis / fx[ccy]; umgerechnet = true; }
     else { fehler[isin] = `Währung ${ccy} ohne Wechselkurs`; continue; }
   }
-  const ts = Number(q.timestamp);
+  const ts = toMs(q.timestamp);
   kurse[isin] = {
-    name: q.name || '', preis: Math.round(preis * 10000) / 10000, waehrung: 'EUR',
+    name: q.name || '', preis: Math.round(preis * 10000) / 10000, waehrung: unbekannt ? '' : 'EUR',
     original: umgerechnet ? { preis: Number(q.price), waehrung: q.currency } : undefined,
-    boerse: 'Eulerpool' + (umgerechnet ? ` (aus ${q.currency}, EZB-Kurs)` : ''),
-    zeit: ts ? new Date(ts < 1e12 ? ts * 1000 : ts).toISOString() : null
+    boerse: 'Eulerpool' + (q.boerse ? ' ' + q.boerse : '') + (umgerechnet ? ` (aus ${q.currency}, EZB-Kurs)` : '') + (unbekannt ? ' (Währung unbekannt)' : ''),
+    zeit: ts ? new Date(ts).toISOString() : null
   };
-  console.log(`${isin}: ${kurse[isin].preis} EUR${umgerechnet ? ` (aus ${q.price} ${q.currency})` : ''}`);
+  console.log(`${isin}: ${kurse[isin].preis} ${unbekannt ? '??? (Währung unbekannt)' : 'EUR'}${umgerechnet ? ` (aus ${q.price} ${q.currency})` : ''}${q.boerse ? ' ' + q.boerse : ''}`);
 }
 for (const [k, v] of Object.entries(fehler)) console.warn(`${k}: FEHLER ${v}`);
 

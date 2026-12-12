@@ -138,7 +138,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.6.1";
+const VERSION = "1.6.2";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -570,14 +570,22 @@ async function fetchLivePrices(showResult){
     const res = await fetch("../kurse.json", {cache:"no-store"});
     if(!res.ok) throw new Error("kurse.json fehlt (" + res.status + ")");
     const kj = await res.json(), k = kj.kurse || {};
-    const fehlt = [];
+    const fehlt = [], unplaus = [];
     H.filter(h => !/CRYPTO/i.test(h.assetClass || "")).forEach(h => {
       const e = k[(h.symbol || "").toUpperCase()];
-      if(e && e.preis > 0 && (!e.waehrung || e.waehrung === "EUR")){
+      // Plausibilität: Ist der eigene letzte Kauf höchstens 60 Tage alt, darf der Kurs nicht mehr als 15 % abweichen.
+      // Ohne bekannte Währung wird nur ein so geprüfter Kurs übernommen.
+      const days = h.lastDate ? (Date.now() - Date.parse(h.lastDate)) / 864e5 : 9999;
+      const checkable = h.lastPrice > 0 && days <= 60;
+      const usable = e && e.preis > 0 && (e.waehrung === "EUR" || (!e.waehrung && checkable));
+      const ratio = usable && checkable ? e.preis / h.lastPrice : 1;
+      if(usable && (ratio < 0.85 || ratio > 1.15)){ unplaus.push(h.name); return; }
+      if(usable){
         STATE.live[h.key] = {price:e.preis, ts: e.zeit ? Date.parse(e.zeit) || Date.parse(kj.stand) : Date.parse(kj.stand), src:(e.boerse || "Eulerpool"), stale: !!e.veraltet}; nFonds++;
       } else fehlt.push(h.name);
     });
     if(fehlt.length) msgs.push("Ohne Kurs in kurse.json: " + fehlt.join(", ") + ". ISIN in kurse-isins.txt im Repo ergänzen.");
+    if(unplaus.length) msgs.push("Nicht übernommen, weil der gelieferte Kurs mehr als 15 % von deinem letzten Kaufkurs abweicht (vermutlich andere Währung oder Börse): " + unplaus.join(", ") + ".");
   }catch(e){ msgs.push("ETF-/Aktienkurse: " + e.message); }
   // 2) Krypto: CoinGecko
   try{
