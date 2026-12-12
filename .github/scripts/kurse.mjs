@@ -29,7 +29,7 @@ if (process.env.KURSE_PROBE) {
   const ids = process.env.KURSE_PROBE.split(',').map(x => x.trim()).filter(Boolean);
   try { console.log('BULK', short(await call('POST', '/market/quotes/bulk', { isins: ids }))); } catch (e) { console.log('BULK FEHLER', e.message); }
   for (const id of ids) {
-    for (const path of [`/market/quotes/exchanges/${encodeURIComponent(id)}`, `/etf/profile/${encodeURIComponent(id)}`, `/equity/search?q=${encodeURIComponent(id)}`]) {
+    for (const path of [`/equity/quotes/${encodeURIComponent(id)}?startdate=${Date.now() - 7 * 864e5}&enddate=${Date.now()}`]) {
       try { console.log('PROBE', path, short(await call('GET', path))); } catch (e) { console.log('PROBE', path, 'FEHLER', e.message.slice(0, 120)); }
       await sleep(250);
     }
