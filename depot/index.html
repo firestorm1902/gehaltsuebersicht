@@ -138,7 +138,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.6.3";
+const VERSION = "1.7.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -185,7 +185,7 @@ async function stored(){
   return null;
 }
 /* ================= Zustand ================= */
-let STATE = { rows:[], prices:{}, live:{}, imported:null };
+let STATE = { rows:[], prices:{}, live:{}, shots:{}, imported:null };
 let replaceNext = false;
 
 /* ================= CSV-Parser ================= */
@@ -314,7 +314,9 @@ function analyse(rows, year){
   const holdings = Object.values(pos).map(p => {
     const qty = p.lots.reduce((s,l)=>s+l.qty,0), cost = p.lots.reduce((s,l)=>s+l.cost,0);
     const manual = STATE.prices[p.key];
-    const live = (STATE.live || {})[p.key];
+    // Automatischer Kurs und Screenshot-Kurs: der neuere gewinnt
+    const auto = (STATE.live || {})[p.key], shot = (STATE.shots || {})[p.key];
+    const live = auto && shot ? (shot.ts >= auto.ts ? shot : auto) : (auto || shot);
     const price = manual > 0 ? manual : live ? live.price : p.lastPrice;
     return {...p, qty, cost, price, manual: manual > 0, live: !(manual > 0) && live ? live : null, value: qty * price};
   }).filter(h => h.qty > 1e-6).sort((a,b) => b.value - a.value);
@@ -503,11 +505,12 @@ function vDepot(v){
   const H = A.holdings;
   const byClass = {}; H.forEach(h => { const k = h.assetClass || "Unbekannt"; byClass[k] = (byClass[k]||0) + h.value; });
   v.innerHTML = `<div class="tiles">${tile("Positionen", H.length)}${tile("Wert (geschätzt)", fmtE(A.value))}${tile("Einstand", fmtE(A.costOpen))}${tile("Nicht realisiert", fmtE(A.value-A.costOpen), cls(A.value-A.costOpen))}</div>
-  <div class="card"><div class="row"><h2 style="margin:0">Positionen</h2><span class="spacer"></span><button class="ghost" id="liveBtn">Kurse aktualisieren</button></div>
-  <p class="note">Kurse: ETFs und Aktien von Eulerpool (stündlich werktags über GitHub geholt), Krypto live von CoinGecko; Quelle und Uhrzeit stehen unter dem Kurs. Ohne Kurs: letzter Kurs aus deinen Buchungen (Datum) oder dein eigener Eintrag („manuell“). Ein eigener Eintrag hat Vorrang; Feld leeren, um wieder Live-/Buchungskurs zu nutzen.</p>
+  <div class="card"><div class="row"><h2 style="margin:0">Positionen</h2><span class="spacer"></span><button class="ghost" id="shotBtn">📷 Screenshot</button><button class="ghost" id="liveBtn">Kurse aktualisieren</button></div>
+  <input type="file" id="shotIn" accept="image/*" multiple class="hidden"><p class="muted hidden" id="shotStatus"></p>
+  <p class="note">Kurse: ETFs und Aktien von Eulerpool (stündlich werktags über GitHub geholt), Krypto live von CoinGecko, oder per „📷 Screenshot“ direkt aus Trade Republic; Quelle und Uhrzeit stehen unter dem Kurs. Ohne Kurs: letzter Kurs aus deinen Buchungen (Datum) oder dein eigener Eintrag („manuell“). Ein eigener Eintrag hat Vorrang; Feld leeren, um wieder Live-/Buchungskurs zu nutzen.</p>
   <div class="tablewrap"><table><tr><th>Wertpapier</th><th class="n">Stück</th><th class="n">Einstand</th><th class="n">Ø Kaufkurs</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th></tr>
   ${H.map(h=>{const pnl = h.value - h.cost; return `<tr><td>${esc(h.name)}<br><span class="muted">${esc(h.symbol)}</span></td><td class="n">${fmtN(h.qty)}</td><td class="n">${fmtE(h.cost)}</td><td class="n">${fmtE(h.cost/h.qty)}</td>
-    <td class="n"><input class="price" type="number" step="any" data-k="${esc(h.key)}" value="${h.price?+h.price.toFixed(4):""}"><br><span class="muted">${h.manual?"manuell":h.live?(h.live.stale?"alt ":"")+(h.live.src||"live").split(" · ")[0]+" "+new Date(h.live.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):esc(h.lastDate)}</span></td>
+    <td class="n"><input class="price" type="number" step="any" data-k="${esc(h.key)}" value="${h.price?+h.price.toFixed(4):""}"><br><span class="muted">${h.manual?"manuell":h.live?(h.live.stale?"alt ":"")+(h.live.src||"live").replace(" (Screenshot)", " 📷").split(" · ")[0]+" "+new Date(h.live.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):esc(h.lastDate)}</span></td>
     <td class="n">${fmtE(h.value)}</td><td class="n ${cls(pnl)}">${fmtE(pnl)}<br><span class="muted">${h.cost?(pnl/h.cost*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" %":""}</span></td></tr>`}).join("")}</table></div></div>
   <div class="card"><h2>Aufteilung nach Position</h2><div id="h1"></div></div>
   <div class="card"><h2>Aufteilung nach Anlageklasse</h2><div id="h2"></div></div>
@@ -515,6 +518,8 @@ function vDepot(v){
   ${A.realized.slice().reverse().map(r=>`<tr><td>${r.date}</td><td>${esc(r.name)}${r.incomplete?' <span class="pill">Kauf fehlt in Datei</span>':""}</td><td class="n">${fmtN(r.qty)}</td><td class="n">${fmtE(r.proceeds)}</td><td class="n">${fmtE(r.cost)}</td><td class="n ${cls(r.pnl)}">${fmtE(r.pnl)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Keine Verkäufe im Zeitraum.</td></tr>'}</table></div>
   <p class="note">Vereinfachte Berechnung vor Gebühren und Steuern. Für die Steuererklärung gilt die Jahressteuerbescheinigung von Trade Republic.</p></div>`;
   $("#liveBtn").addEventListener("click", () => fetchLivePrices(true));
+  $("#shotBtn").addEventListener("click", () => $("#shotIn").click());
+  $("#shotIn").addEventListener("change", importShots);
   hbars($("#h1"), H.map(h => ({label:h.name, v:h.value})));
   hbars($("#h2"), Object.entries(byClass).sort((a,b)=>b[1]-a[1]).map(([k,x]) => ({label:k, v:x})));
   v.querySelectorAll("input.price").forEach(inp => inp.addEventListener("change", async () => {
@@ -615,6 +620,82 @@ async function fetchLivePrices(showResult){
   if(showResult) alert(`${nFonds} ETF-/Aktienkurse und ${nCrypto} Krypto-Kurse aktualisiert.` + (msgs.length ? "\n\n" + msgs.join("\n") : ""));
   else if(msgs.length) console.warn(msgs.join("\n"));
   fetching = false; if(btn){ btn.disabled = false; btn.textContent = "Kurse aktualisieren"; }
+}
+
+/* ================= Kurse aus Trade-Republic-Screenshots ================= */
+// Liest aus einem Screenshot der TR-Positionsansicht Name, Gesamtwert und Stückzahl und berechnet daraus den Kurs.
+// Texterkennung (Tesseract.js) läuft lokal im Browser, das Bild verlässt das Gerät nicht.
+let ocrWorker = null;
+function setShotStatus(t){ const el = $("#shotStatus"); if(!el) return; el.classList.toggle("hidden", !t); el.textContent = t || ""; }
+function loadScript(src){ return new Promise((ok, err) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => err(new Error("Konnte " + src + " nicht laden")); document.head.appendChild(sc); }); }
+async function getOcr(){
+  if(ocrWorker) return ocrWorker;
+  if(!window.Tesseract) await loadScript("../ocr/tesseract.min.js");
+  const base = new URL("../ocr/", location.href).href;
+  ocrWorker = await Tesseract.createWorker("deu", 1, { workerPath: base + "worker.min.js", corePath: base, langPath: base.replace(/\/$/, ""), gzip: true, workerBlobURL: false,
+    logger: m => { if(m.status === "recognizing text") setShotStatus("Lese Text … " + Math.round(m.progress * 100) + " %"); } });
+  return ocrWorker;
+}
+async function prepareShot(file){
+  const bmp = await createImageBitmap(file);
+  const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+  const ctx = c.getContext("2d", {willReadFrequently:true}); ctx.drawImage(bmp, 0, 0);
+  const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
+  let sum = 0; for(let i = 0; i < d.length; i += 16) sum += (d[i] + d[i+1] + d[i+2]) / 3;
+  const dark = sum / (d.length / 16) < 128;
+  for(let i = 0; i < d.length; i += 4){ let v = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]; if(dark) v = 255 - v; v = v > 215 ? 255 : v * 0.6; d[i] = d[i+1] = d[i+2] = v; }
+  ctx.putImageData(img, 0, 0); return c;
+}
+const ocrNum = x => { if(x == null) return null; x = String(x).replace(/[^\d.,]/g, ""); if(x.includes(",")) x = x.replace(/\./g, "").replace(",", "."); else if((x.match(/\./g) || []).length > 1) x = x.replace(/\./g, ""); const n = parseFloat(x); return isFinite(n) ? n : null; };
+function parseShot(text){
+  const lines = text.split(/\n/).map(l => l.trim()).filter(Boolean);
+  const grab = re => { const m = text.match(re); return m ? ocrNum(m[1]) : null; };
+  const iPos = lines.findIndex(l => /^position\b/i.test(l));
+  return {
+    name: iPos >= 0 && lines[iPos + 1] ? lines[iPos + 1] : "",
+    wert: grab(/Gesamtwert\s*[:>»›]?\s*([\d][\d.,]*)/i),
+    qty: grab(/(?:Assets?|Anteile|Stück|Stk\.?)\s*[:>»›]?\s*([\d][\d.,]*)/i),
+    kurs: grab(/(?:Aktueller\s+Kurs|Kurs)\s*[:>»›]?\s*([\d][\d.,]*)\s*€/i),
+    einstand: grab(/Einstands(?:kurs|preis)\s*[:>»›]?\s*([\d][\d.,]*)/i)
+  };
+}
+// Passende Position finden: Stückzahl (sehr zuverlässig) und Namensähnlichkeit
+function matchHolding(r, H){
+  const words = x => String(x).toLowerCase().replace(/[^a-z0-9äöüß&]+/g, " ").split(" ").filter(w => w.length > 1);
+  const nw = words(r.name);
+  let best = null, bestScore = 0;
+  for(const h of H){
+    let sc = 0;
+    if(r.qty && h.qty){ const dq = Math.abs(r.qty / h.qty - 1); if(dq < 0.0005) sc += 3; else if(dq < 0.01) sc += 1.5; }
+    const hw = words(h.name + " " + (h.symbol || "")); const common = nw.filter(w => hw.includes(w)).length;
+    if(nw.length) sc += 2 * common / Math.max(nw.length, 1);
+    if(sc > bestScore){ bestScore = sc; best = h; }
+  }
+  return bestScore >= 1.5 ? best : null;
+}
+async function importShots(ev){
+  const files = [...ev.target.files]; ev.target.value = "";
+  if(!files.length) return;
+  const H = analyse(STATE.rows, "alle").holdings, ok = [], bad = [];
+  try{
+    setShotStatus("Texterkennung wird geladen …");
+    const w = await getOcr();
+    for(const [i, f] of files.entries()){
+      setShotStatus(`Bild ${i + 1} von ${files.length} …`);
+      const { data } = await w.recognize(await prepareShot(f));
+      const r = parseShot(data.text);
+      const price = r.wert && r.qty ? r.wert / r.qty : r.kurs;
+      const h = matchHolding(r, H);
+      if(!price || !h){ bad.push(`${f.name}: ${!h ? "keine passende Position gefunden" + (r.name ? " („" + r.name + "“)" : "") : "Gesamtwert oder Stückzahl nicht erkannt"}`); continue; }
+      const qInfo = r.qty && Math.abs(r.qty / h.qty - 1) > 0.0005 ? `\nHinweis: Stückzahl im Screenshot ${fmtN(r.qty, 6)}, in deiner CSV ${fmtN(h.qty, 6)}.` : "";
+      if(confirm(`Kurs für „${h.name}“ übernehmen?\n\n${fmtE(price, price < 10 ? 4 : 2)}${r.wert && r.qty ? `  (= ${fmtE(r.wert)} ÷ ${fmtN(r.qty, 6)} Stück)` : ""}\nbisher: ${fmtE(h.price, h.price < 10 ? 4 : 2)}${qInfo}`)){
+        STATE.shots = STATE.shots || {}; STATE.shots[h.key] = { price, ts: Date.now(), src: "Trade Republic (Screenshot)" }; ok.push(h.name);
+      }
+    }
+  }catch(e){ bad.push("Fehler: " + e.message); }
+  setShotStatus("");
+  if(ok.length){ await saveState(); render(); }
+  if(bad.length) alert("Nicht übernommen:\n" + bad.join("\n") + "\n\nTipp: Screenshot der Positionsansicht in Trade Republic mit „Gesamtwert“ und Stückzahl, nicht zugeschnitten.");
 }
 
 /* ================= Tabellen fürs Handy beschriften ================= */
