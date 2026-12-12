@@ -138,7 +138,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.6.2";
+const VERSION = "1.6.3";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -570,22 +570,31 @@ async function fetchLivePrices(showResult){
     const res = await fetch("../kurse.json", {cache:"no-store"});
     if(!res.ok) throw new Error("kurse.json fehlt (" + res.status + ")");
     const kj = await res.json(), k = kj.kurse || {};
-    const fehlt = [], unplaus = [];
+    const fehlt = [], unplaus = [], unsicher = [];
     H.filter(h => !/CRYPTO/i.test(h.assetClass || "")).forEach(h => {
       const e = k[(h.symbol || "").toUpperCase()];
-      // Plausibilität: Ist der eigene letzte Kauf höchstens 60 Tage alt, darf der Kurs nicht mehr als 15 % abweichen.
-      // Ohne bekannte Währung wird nur ein so geprüfter Kurs übernommen.
+      delete STATE.live[h.key]; // alten Wert verwerfen, damit kein unpassender Kurs stehen bleibt
+      // Plausibilität gegen deinen eigenen letzten Kaufkurs (nur wenn der höchstens 60 Tage alt ist):
+      // Aktien (Währung bekannt) dürfen höchstens 25 % abweichen; bei ETFs mit unsicherer Währung wird der
+      // Kandidat (EUR/USD/GBP/GBX) genommen, der am nächsten liegt – und nur, wenn er höchstens 10 % abweicht.
       const days = h.lastDate ? (Date.now() - Date.parse(h.lastDate)) / 864e5 : 9999;
-      const checkable = h.lastPrice > 0 && days <= 60;
-      const usable = e && e.preis > 0 && (e.waehrung === "EUR" || (!e.waehrung && checkable));
-      const ratio = usable && checkable ? e.preis / h.lastPrice : 1;
-      if(usable && (ratio < 0.85 || ratio > 1.15)){ unplaus.push(h.name); return; }
-      if(usable){
-        STATE.live[h.key] = {price:e.preis, ts: e.zeit ? Date.parse(e.zeit) || Date.parse(kj.stand) : Date.parse(kj.stand), src:(e.boerse || "Eulerpool"), stale: !!e.veraltet}; nFonds++;
+      const ref = h.lastPrice > 0 && days <= 60 ? h.lastPrice : 0;
+      let preis = 0;
+      if(e && e.kandidaten){
+        if(!ref){ unsicher.push(h.name); return; }
+        const best = Object.values(e.kandidaten).filter(v => v > 0).sort((a, b) => Math.abs(a / ref - 1) - Math.abs(b / ref - 1))[0];
+        if(best && Math.abs(best / ref - 1) <= 0.10) preis = best; else { unplaus.push(h.name); return; }
+      } else if(e && e.preis > 0 && e.waehrung === "EUR"){
+        if(ref && Math.abs(e.preis / ref - 1) > 0.25){ unplaus.push(h.name); return; }
+        preis = e.preis;
+      }
+      if(preis > 0){
+        STATE.live[h.key] = {price:preis, ts: e.zeit ? Date.parse(e.zeit) || Date.parse(kj.stand) : Date.parse(kj.stand), src:(e.boerse || "Eulerpool"), stale: !!e.veraltet}; nFonds++;
       } else fehlt.push(h.name);
     });
     if(fehlt.length) msgs.push("Ohne Kurs in kurse.json: " + fehlt.join(", ") + ". ISIN in kurse-isins.txt im Repo ergänzen.");
-    if(unplaus.length) msgs.push("Nicht übernommen, weil der gelieferte Kurs mehr als 15 % von deinem letzten Kaufkurs abweicht (vermutlich andere Währung oder Börse): " + unplaus.join(", ") + ".");
+    if(unplaus.length) msgs.push("Nicht übernommen, weil der gelieferte Kurs nicht zu deinem letzten Kaufkurs passt (vermutlich andere Währung oder Börse): " + unplaus.join(", ") + ".");
+    if(unsicher.length) msgs.push("Nicht übernommen, weil die Währung unsicher ist und kein Kauf aus den letzten 60 Tagen zum Abgleich da ist: " + unsicher.join(", ") + ".");
   }catch(e){ msgs.push("ETF-/Aktienkurse: " + e.message); }
   // 2) Krypto: CoinGecko
   try{

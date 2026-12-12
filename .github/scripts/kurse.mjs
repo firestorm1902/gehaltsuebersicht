@@ -42,7 +42,7 @@ const roh = {}; const fehler = {};
 for (let i = 0; i < isins.length; i += 50) {
   const chunk = isins.slice(i, i + 50);
   try {
-    normalize(await call('POST', '/market/quotes/bulk', { isins: chunk })).forEach(q => { roh[q.isin.toUpperCase()] = q; });
+    normalize(await call('POST', '/market/quotes/bulk', { isins: chunk })).forEach(q => { roh[q.isin.toUpperCase()] = { ...q, quelle: 'bulk' }; });
   } catch (e) { console.warn('Bulk-Abfrage fehlgeschlagen:', e.message); }
 }
 // Zeitstempel kommen in s, ms oder µs → immer ms
@@ -59,7 +59,7 @@ for (const isin of isins.filter(x => !roh[x])) {
     const eur = flat.filter(e => (e.currency || '').toUpperCase() === 'EUR' && (e.bid > 0 || e.ask > 0 || e.price > 0)).sort((a, b) => micRank(a.exchange) - micRank(b.exchange));
     if (eur.length) {
       const e = eur[0], mid = e.price > 0 ? e.price : (e.bid > 0 && e.ask > 0 ? (e.bid + e.ask) / 2 : (e.bid || e.ask));
-      roh[isin] = { isin, price: mid, currency: 'EUR', timestamp: e.timestamp, boerse: e.exchange };
+      roh[isin] = { isin, price: mid, currency: 'EUR', timestamp: e.timestamp, boerse: e.exchange, quelle: 'boerse' };
     }
   } catch (e) { if (DEBUG) console.log(`Börsenplätze ${isin}: ${e.message}`); }
   await sleep(300);
@@ -77,40 +77,39 @@ for (const isin of isins.filter(x => !roh[x])) {
     for (const path of [`/etf/profile/${isin}`, `/equity/profile/${isin}`]) {
       try { const prof = await call('GET', path); currency = (prof && (prof.currency || prof.tradingCurrency || prof.baseCurrency || prof.fundCurrency)) || ''; if (currency) break; } catch {}
     }
-    roh[isin] = { isin, price: last.price, timestamp: last.timestamp, currency };
+    roh[isin] = { isin, price: last.price, timestamp: last.timestamp, currency, quelle: 'verlauf' };
   } catch (e) { fehler[isin] = e.message; }
   await sleep(300);
 }
 
 // 4) Fremdwährung → EUR (EZB-Referenzkurse)
-const ccys = [...new Set(Object.values(roh).map(q => (q.currency || '').toUpperCase()).filter(c => c && c !== 'EUR' && c !== 'GBX'))];
+// Bei Kursen aus dem Verlauf (meist ETFs an der Londoner Börse) ist die angegebene Währung nicht verlässlich.
+// Deshalb stehen dort Kandidaten für EUR/USD/GBP/GBX in der Datei; die App wählt den, der zu deinem letzten Kaufkurs passt.
 let fx = {};
-if (ccys.length) {
-  try {
-    const r = await fetch(`https://api.frankfurter.dev/v1/latest?base=EUR&symbols=${ccys.join(',')}`, { signal: AbortSignal.timeout(15000) });
-    fx = (await r.json()).rates || {};
-  } catch (e) { console.warn('Wechselkurse nicht geladen:', e.message); }
-}
+try {
+  const r = await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD,GBP,CHF', { signal: AbortSignal.timeout(15000) });
+  fx = (await r.json()).rates || {};
+} catch (e) { console.warn('Wechselkurse nicht geladen:', e.message); }
+const r4 = v => Math.round(v * 10000) / 10000;
 const kurse = {};
 for (const isin of isins) {
   const q = roh[isin];
   if (!q) { if (old.kurse && old.kurse[isin]) kurse[isin] = { ...old.kurse[isin], veraltet: true }; continue; }
-  let ccy = (q.currency || '').toUpperCase(), preis = Number(q.price);
-  const unbekannt = !ccy;
-  if (ccy === 'GBX') { preis /= 100; ccy = 'GBP'; }
-  let umgerechnet = false;
-  if (ccy && ccy !== 'EUR') {
-    if (fx[ccy]) { preis = preis / fx[ccy]; umgerechnet = true; }
-    else { fehler[isin] = `Währung ${ccy} ohne Wechselkurs`; continue; }
+  const roh_p = Number(q.price), ccy = (q.currency || '').toUpperCase(), ts = toMs(q.timestamp);
+  const toEur = (p, c) => c === 'EUR' ? p : c === 'GBX' ? (fx.GBP ? p / 100 / fx.GBP : null) : fx[c] ? p / fx[c] : null;
+  const eintrag = { name: q.name || '', quelle: q.quelle, roh: { preis: roh_p, waehrung: ccy || null }, zeit: ts ? new Date(ts).toISOString() : null };
+  if (q.quelle === 'verlauf') {
+    eintrag.kandidaten = {};
+    for (const c of ['EUR', 'USD', 'GBP', 'GBX']) { const v = toEur(roh_p, c); if (v) eintrag.kandidaten[c] = r4(v); }
+    eintrag.boerse = 'Eulerpool (Währung geprüft gegen deinen Kaufkurs)';
+  } else {
+    const v = toEur(roh_p, ccy || 'EUR');
+    if (v == null) { fehler[isin] = `Währung ${ccy} ohne Wechselkurs`; continue; }
+    eintrag.preis = r4(v); eintrag.waehrung = 'EUR';
+    eintrag.boerse = 'Eulerpool' + (q.boerse ? ' ' + q.boerse : '') + (ccy && ccy !== 'EUR' ? ` (aus ${ccy}, EZB-Kurs)` : '');
   }
-  const ts = toMs(q.timestamp);
-  kurse[isin] = {
-    name: q.name || '', preis: Math.round(preis * 10000) / 10000, waehrung: unbekannt ? '' : 'EUR',
-    original: umgerechnet ? { preis: Number(q.price), waehrung: q.currency } : undefined,
-    boerse: 'Eulerpool' + (q.boerse ? ' ' + q.boerse : '') + (umgerechnet ? ` (aus ${q.currency}, EZB-Kurs)` : '') + (unbekannt ? ' (Währung unbekannt)' : ''),
-    zeit: ts ? new Date(ts).toISOString() : null
-  };
-  console.log(`${isin}: ${kurse[isin].preis} ${unbekannt ? '??? (Währung unbekannt)' : 'EUR'}${umgerechnet ? ` (aus ${q.price} ${q.currency})` : ''}${q.boerse ? ' ' + q.boerse : ''}`);
+  kurse[isin] = eintrag;
+  console.log(`${isin}: ${eintrag.preis ?? JSON.stringify(eintrag.kandidaten)} (${q.quelle}, roh ${roh_p} ${ccy || '?'})`);
 }
 for (const [k, v] of Object.entries(fehler)) console.warn(`${k}: FEHLER ${v}`);
 
