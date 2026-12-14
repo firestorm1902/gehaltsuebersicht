@@ -1,6 +1,6 @@
 {
  "quelle": "Eulerpool (Free-Plan, ggf. verzögert); Umrechnung EZB-Referenzkurs",
- "stand": "2026-12-14T20:43:33.750Z",
+ "stand": "2026-12-14T22:35:24.102Z",
  "kurse": {
   "IE00B4L5Y983": {
    "name": "",
@@ -150,11 +150,11 @@
    "name": "Apple Inc",
    "quelle": "bulk",
    "roh": {
-    "preis": 332.175,
+    "preis": 338.6499938964844,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-14T20:05:05.000Z",
-   "preis": 308.8851,
+   "zeit": "2026-12-11T14:30:00.000Z",
+   "preis": 314.9061,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -162,10 +162,10 @@
    "name": "Block Inc",
    "quelle": "bulk",
    "roh": {
-    "preis": 74.63,
+    "preis": 74.62999725341797,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-11T21:03:00.000Z",
+   "zeit": "2026-12-11T14:30:00.000Z",
    "preis": 69.3974,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
@@ -186,11 +186,11 @@
    "name": "Microsoft Corp",
    "quelle": "bulk",
    "roh": {
-    "preis": 428.905,
+    "preis": 439.9100036621094,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-14T20:15:51.000Z",
-   "preis": 398.833,
+   "zeit": "2026-12-11T14:30:00.000Z",
+   "preis": 409.0664,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -198,11 +198,11 @@
    "name": "NVIDIA Corp",
    "quelle": "bulk",
    "roh": {
-    "preis": 126.01,
+    "preis": 127.52999877929688,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-14T20:05:04.000Z",
-   "preis": 117.175,
+   "zeit": "2026-12-11T14:30:00.000Z",
+   "preis": 118.5884,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -210,11 +210,11 @@
    "name": "Palo Alto Networks Inc",
    "quelle": "bulk",
    "roh": {
-    "preis": 433.02,
+    "preis": 439.82000732421875,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-14T13:25:00.000Z",
-   "preis": 402.6595,
+   "zeit": "2026-12-11T14:30:00.000Z",
+   "preis": 408.9827,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -222,10 +222,10 @@
    "name": "Strategy Inc",
    "quelle": "bulk",
    "roh": {
-    "preis": 60.16,
+    "preis": 60.15999984741211,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-11T21:00:00.000Z",
+   "zeit": "2026-12-11T14:30:00.000Z",
    "preis": 55.942,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
@@ -234,11 +234,11 @@
    "name": "Visa Inc",
    "quelle": "bulk",
    "roh": {
-    "preis": 430.77,
+    "preis": 429.3999938964844,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-14T18:57:30.000Z",
-   "preis": 400.5672,
+   "zeit": "2026-12-11T14:30:00.000Z",
+   "preis": 399.2933,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   }
