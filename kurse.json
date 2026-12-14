@@ -1,6 +1,6 @@
 {
  "quelle": "Eulerpool (Free-Plan, ggf. verzögert); Umrechnung EZB-Referenzkurs",
- "stand": "2026-12-14T18:44:49.416Z",
+ "stand": "2026-12-14T20:43:33.750Z",
  "kurse": {
   "IE00B4L5Y983": {
    "name": "",
@@ -150,11 +150,11 @@
    "name": "Apple Inc",
    "quelle": "bulk",
    "roh": {
-    "preis": 333.555,
+    "preis": 332.175,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-14T18:30:12.000Z",
-   "preis": 310.1683,
+   "zeit": "2026-12-14T20:05:05.000Z",
+   "preis": 308.8851,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -186,11 +186,11 @@
    "name": "Microsoft Corp",
    "quelle": "bulk",
    "roh": {
-    "preis": 431.2,
+    "preis": 428.905,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-14T18:20:43.000Z",
-   "preis": 400.9671,
+   "zeit": "2026-12-14T20:15:51.000Z",
+   "preis": 398.833,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -198,11 +198,11 @@
    "name": "NVIDIA Corp",
    "quelle": "bulk",
    "roh": {
-    "preis": 125.44,
+    "preis": 126.01,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-14T17:40:19.000Z",
-   "preis": 116.645,
+   "zeit": "2026-12-14T20:05:04.000Z",
+   "preis": 117.175,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -234,11 +234,11 @@
    "name": "Visa Inc",
    "quelle": "bulk",
    "roh": {
-    "preis": 429.78,
+    "preis": 430.77,
     "waehrung": "USD"
    },
-   "zeit": "2026-12-14T18:22:31.000Z",
-   "preis": 399.6466,
+   "zeit": "2026-12-14T18:57:30.000Z",
+   "preis": 400.5672,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   }
