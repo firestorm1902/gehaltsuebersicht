@@ -1,8 +1,18 @@
 {
   "schema": 1,
-  "stand": "2026-11-27",
+  "stand": "2026-12-16",
   "hinweis": "Tarif- und Rechenwerte für die Gehaltsverlauf-App. Wird monatlich automatisch geprüft und aktualisiert. Nur Zahlen und kurze Texte, keine persönlichen Daten.",
   "meldungen": [
+    {
+      "datum": "2026-12-16",
+      "text": "Tarifabschluss Metall und Elektro: +2,0 % ab Mai 2027 und +2,3 % ab April 2028, Einmalzahlung bis 450 € im März 2027, Laufzeit bis 30.11.2028. Bis April 2027 gilt die bisherige ERA-Tabelle weiter.",
+      "quelle": "https://suedwestmetall.de/pressemitteilungen/tarifeinigung-in-baden-wurttembergischer-und-nordrhein-westfalischer-metall--und-elektroindustrie"
+    },
+    {
+      "datum": "2026-12-16",
+      "text": "Durchschnittsentgelt 2025 endgültig 49.147 €, vorläufig 2027: 53.452 € (SV-Rechengrößenverordnung 2027).",
+      "quelle": "https://www.bmas.de/DE/Service/Presse/Pressemitteilungen/2026/bundeskabinett-beschliesst-sozialversicherungsrechengroessen-2027.html"
+    },
     {
       "datum": "2026-10-01",
       "text": "Tarifrunde Metall und Elektro 2026 läuft – die ERA-Tabelle ab 1.4.2026 gilt bis 31.10.2026. Neue Werte kommen nach dem Abschluss.",
@@ -21,7 +31,7 @@
   ],
   "era_bw": {
     "gueltig_ab": "2026-04-01",
-    "gueltig_bis": "2026-10-31",
+    "gueltig_bis": "2027-04-30",
     "wochenstunden": 35,
     "grundentgelt": {
       "EG 10": 4499.5,
@@ -51,6 +61,14 @@
     {
       "ab": "2026-04",
       "prozent": 3.1
+    },
+    {
+      "ab": "2027-05",
+      "prozent": 2.0
+    },
+    {
+      "ab": "2028-04",
+      "prozent": 2.3
     }
   ],
   "tzug_b": {
@@ -64,8 +82,9 @@
   "durchschnittsentgelt": {
     "2023": 44732,
     "2024": 47085,
-    "2025": 50493,
-    "2026": 51944
+    "2025": 49147,
+    "2026": 51944,
+    "2027": 53452
   },
   "vpi": {
     "basis": "2020=100",
@@ -91,7 +110,13 @@
       "2026-02": 123.1,
       "2026-03": 124.5,
       "2026-04": 125.2,
-      "2026-05": 125.0
+      "2026-05": 125.0,
+      "2026-06": 124.6,
+      "2026-07": 125.6,
+      "2026-08": 125.8,
+      "2026-09": 126.6,
+      "2026-10": 126.5,
+      "2026-11": 125.9
     },
     "quelle": "https://www.statistikportal.de/de/deutschland-insgesamt/preise-verdienste-und-arbeitskosten"
   },
