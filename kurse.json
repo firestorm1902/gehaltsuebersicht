@@ -1,6 +1,6 @@
 {
  "quelle": "Eulerpool (Free-Plan, ggf. verzögert); Umrechnung EZB-Referenzkurs",
- "stand": "2026-12-17T20:56:59.776Z",
+ "stand": "2026-12-17T21:54:09.744Z",
  "kurse": {
   "IE00B4L5Y983": {
    "name": "",
@@ -49,8 +49,7 @@
     "GBP": 834.2,
     "GBX": 8.342
    },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "LU0908500753": {
    "name": "",
@@ -66,15 +65,14 @@
     "GBP": 371.267,
     "GBX": 3.7127
    },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "IE00B8GKDB10": {
    "name": "",
    "quelle": "verlauf",
    "roh": {
     "preis": 0.6730999755859375,
-    "waehrung": "GBP"
+    "waehrung": null
    },
    "zeit": "2026-12-16T08:00:00.000Z",
    "kandidaten": {
@@ -83,8 +81,7 @@
     "GBP": 0.8028,
     "GBX": 0.008
    },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
   "IE00BK5BQT80": {
    "name": "",
@@ -252,13 +249,10 @@
   }
  },
  "fehler": {
-  "IE00B4L5YC18": "429 /equity/quotes/IE00B4L5YC18?startdate=1796677015662&enddate=1797541015662: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,004 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "IE00B5BMR087": "429 /equity/quotes/IE00B5BMR087?startdate=1796677016177&enddate=1797541016177: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,004 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "LU0908500753": "429 /equity/quotes/LU0908500753?startdate=1796677016675&enddate=1797541016675: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,004 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "IE00B8GKDB10": "429 /equity/quotes/IE00B8GKDB10?startdate=1796677017173&enddate=1797541017173: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,004 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "IE00BK5BQT80": "429 /equity/quotes/IE00BK5BQT80?startdate=1796677017671&enddate=1797541017671: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,004 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "IE00BGV5VN51": "429 /equity/quotes/IE00BGV5VN51?startdate=1796677018168&enddate=1797541018168: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,004 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "IE00B4ND3602": "429 /equity/quotes/IE00B4ND3602?startdate=1796677018665&enddate=1797541018665: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,004 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "IE00B1FZS798": "429 /equity/quotes/IE00B1FZS798?startdate=1796677019163&enddate=1797541019163: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,004 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo"
+  "IE00B4L5YC18": "429 /equity/quotes/IE00B4L5YC18?startdate=1796680445663&enddate=1797544445663: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,001 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
+  "IE00BK5BQT80": "429 /equity/quotes/IE00BK5BQT80?startdate=1796680447944&enddate=1797544447944: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,018 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
+  "IE00BGV5VN51": "429 /equity/quotes/IE00BGV5VN51?startdate=1796680448376&enddate=1797544448376: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,018 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
+  "IE00B4ND3602": "429 /equity/quotes/IE00B4ND3602?startdate=1796680448808&enddate=1797544448808: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,018 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
+  "IE00B1FZS798": "429 /equity/quotes/IE00B1FZS798?startdate=1796680449237&enddate=1797544449237: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,018 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo"
  }
 }
