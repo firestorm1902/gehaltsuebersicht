@@ -1,6 +1,6 @@
 {
  "quelle": "Eulerpool (Free-Plan, ggf. verzögert); Umrechnung EZB-Referenzkurs",
- "stand": "2026-12-17T15:02:41.806Z",
+ "stand": "2026-12-17T15:57:12.156Z",
  "kurse": {
   "IE00B4L5Y983": {
    "name": "",
@@ -12,9 +12,9 @@
    "zeit": "2026-12-16T08:00:00.000Z",
    "kandidaten": {
     "EUR": 104,
-    "USD": 97.1599,
-    "GBP": 123.9793,
-    "GBX": 1.2398
+    "USD": 97.0964,
+    "GBP": 124.034,
+    "GBX": 1.2403
    },
    "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
@@ -28,9 +28,9 @@
    "zeit": "2026-12-16T08:00:00.000Z",
    "kandidaten": {
     "EUR": 53.93,
-    "USD": 50.383,
-    "GBP": 64.2904,
-    "GBX": 0.6429
+    "USD": 50.3501,
+    "GBP": 64.3188,
+    "GBX": 0.6432
    },
    "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
@@ -44,9 +44,9 @@
    "zeit": "2026-12-15T08:00:00.000Z",
    "kandidaten": {
     "EUR": 699.46,
-    "USD": 653.4567,
-    "GBP": 833.8321,
-    "GBX": 8.3383
+    "USD": 653.0296,
+    "GBP": 834.2,
+    "GBX": 8.342
    },
    "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
@@ -60,9 +60,9 @@
    "zeit": "2026-12-16T08:00:00.000Z",
    "kandidaten": {
     "EUR": 311.3,
-    "USD": 290.8258,
-    "GBP": 371.1033,
-    "GBX": 3.711
+    "USD": 290.6358,
+    "GBP": 371.267,
+    "GBX": 3.7127
    },
    "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
@@ -76,8 +76,8 @@
    "zeit": "2026-12-16T08:00:00.000Z",
    "kandidaten": {
     "EUR": 0.6731,
-    "USD": 0.6288,
-    "GBP": 0.8024,
+    "USD": 0.6284,
+    "GBP": 0.8028,
     "GBX": 0.008
    },
    "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
@@ -92,9 +92,9 @@
    "zeit": "2026-12-16T08:00:00.000Z",
    "kandidaten": {
     "EUR": 172.6,
-    "USD": 161.2481,
-    "GBP": 205.7579,
-    "GBX": 2.0576
+    "USD": 161.1428,
+    "GBP": 205.8487,
+    "GBX": 2.0585
    },
    "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
@@ -108,9 +108,9 @@
    "zeit": "2026-12-15T08:00:00.000Z",
    "kandidaten": {
     "EUR": 194.94,
-    "USD": 182.1188,
-    "GBP": 232.3896,
-    "GBX": 2.3239
+    "USD": 181.9998,
+    "GBP": 232.4921,
+    "GBX": 2.3249
    },
    "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
@@ -124,9 +124,9 @@
    "zeit": "2026-12-16T08:00:00.000Z",
    "kandidaten": {
     "EUR": 70.095,
-    "USD": 65.4849,
-    "GBP": 83.5608,
-    "GBX": 0.8356
+    "USD": 65.4421,
+    "GBP": 83.5977,
+    "GBX": 0.836
    },
    "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
   },
@@ -140,8 +140,8 @@
    "zeit": "2026-12-16T08:00:00.000Z",
    "kandidaten": {
     "EUR": 1.3059,
-    "USD": 1.22,
-    "GBP": 1.5568,
+    "USD": 1.2192,
+    "GBP": 1.5575,
     "GBX": 0.0156
    },
    "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
@@ -154,7 +154,7 @@
     "waehrung": "USD"
    },
    "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 306.1286,
+   "preis": 305.9285,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -166,7 +166,7 @@
     "waehrung": "USD"
    },
    "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 67.4514,
+   "preis": 67.4073,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -190,7 +190,7 @@
     "waehrung": "USD"
    },
    "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 394.5067,
+   "preis": 394.2489,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -202,7 +202,7 @@
     "waehrung": "USD"
    },
    "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 111.3789,
+   "preis": 111.3061,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -214,7 +214,7 @@
     "waehrung": "USD"
    },
    "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 410.725,
+   "preis": 410.4565,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -226,7 +226,7 @@
     "waehrung": "USD"
    },
    "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 53.0269,
+   "preis": 52.9923,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   },
@@ -238,7 +238,7 @@
     "waehrung": "USD"
    },
    "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 389.63,
+   "preis": 389.3754,
    "waehrung": "EUR",
    "boerse": "Eulerpool (aus USD, EZB-Kurs)"
   }
