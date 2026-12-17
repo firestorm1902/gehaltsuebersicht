@@ -140,7 +140,7 @@ input.price{width:110px;text-align:right}
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.8.2";
+const VERSION = "1.9.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -760,9 +760,7 @@ $("#backupBtn").addEventListener("click", async () => {
     salt = crypto.getRandomValues(new Uint8Array(16)); key = await deriveKey(pw, salt);
   }
   const blob = new Blob([await encryptState(key, salt)], {type:"application/octet-stream"});
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-  a.download = backupName("Depot"); document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  await saveFile(blob, backupName("Depot")); // Speicherort wählbar, sonst normaler Download
 });
 $("#restoreBtn").addEventListener("click", () => $("#restoreIn").click());
 $("#restoreBtn2").addEventListener("click", () => { if(confirm("Backup laden? Die aktuellen Daten in der App werden dabei ersetzt.")) $("#restoreIn").click(); });

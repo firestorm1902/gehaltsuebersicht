@@ -15,6 +15,36 @@
     ['krypto/', 'Krypto', 'krypto'], ['pockets/', 'Pockets', 'pockets']
   ];
   window.APPS_NAV = { apps: apps, icons: ICON, root: root };
+
+  // Datei speichern mit Wahl des Speicherorts:
+  // 1. PC (Chrome/Edge): „Speichern unter“-Dialog, merkt sich den zuletzt gewählten Ordner.
+  // 2. Handy: Teilen-Menü (z. B. „In Dateien speichern“, Google Drive).
+  // 3. Sonst: normaler Download in den Download-Ordner.
+  window.saveFile = async function (blob, name) {
+    var ext = (name.split('.').pop() || 'json').toLowerCase();
+    var mime = blob.type || (ext === 'csv' ? 'text/csv' : 'application/json');
+    try {
+      if (window.showSaveFilePicker) {
+        var types = [{ description: ext.toUpperCase() + '-Datei', accept: {} }];
+        types[0].accept[mime] = ['.' + ext];
+        var handle = await window.showSaveFilePicker({ suggestedName: name, id: 'backups', startIn: 'documents', types: types });
+        var w = await handle.createWritable(); await w.write(blob); await w.close();
+        return 'saved';
+      }
+      var file = new File([blob], name, { type: mime });
+      if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: name });
+        return 'shared';
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return 'cancelled'; // Nutzer hat abgebrochen
+      console.warn('Speichern mit Ortswahl nicht möglich, normaler Download:', e);
+    }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    return 'downloaded';
+  };
   var here = location.pathname.replace(/index\.html$/, '');
   var css = document.createElement('style');
   css.textContent =

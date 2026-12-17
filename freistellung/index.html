@@ -915,7 +915,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "14.1.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "14.2.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
@@ -1302,6 +1302,46 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         <div class="modal-actions">
           <button type="button" class="btn btn-outline" id="cancelModalBtn">Abbrechen</button>
           <button type="submit" class="btn btn-primary">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="moveBackdrop">
+    <div class="modal">
+      <h3 id="moveTitle">Ein- / Auszahlung</h3>
+      <form id="moveForm">
+        <input type="hidden" id="moveOrderId" />
+        <div class="form-group">
+          <label for="moveType">Art</label>
+          <select id="moveType">
+            <option value="transfer">Umbuchung auf ein anderes Konto</option>
+            <option value="out">Entnahme (Geld geht raus)</option>
+            <option value="in">Einzahlung (Geld kommt rein)</option>
+          </select>
+        </div>
+        <div class="form-group" id="moveTargetGroup">
+          <label for="moveTarget">Zielkonto</label>
+          <select id="moveTarget"></select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="moveAmount">Betrag (€)</label>
+            <input type="number" id="moveAmount" min="0.01" step="0.01" inputmode="decimal" placeholder="z. B. 300" required />
+          </div>
+          <div class="form-group">
+            <label for="moveDate">Datum</label>
+            <input type="date" id="moveDate" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="moveNote">Notiz (optional)</label>
+          <input type="text" id="moveNote" placeholder="z. B. Umschichtung wegen besserem Zins" />
+        </div>
+        <p id="moveHint" style="font-size:0.82rem;color:var(--muted);margin:0 0 12px;"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" id="cancelMoveBtn">Abbrechen</button>
+          <button type="submit" class="btn btn-primary">Buchen</button>
         </div>
       </form>
     </div>
@@ -1799,6 +1839,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
               <strong>${escapeHTML(order.bankName)}</strong>
               ${order.accountType ? `<div style="font-size:0.8rem;color:var(--muted);">${escapeHTML(order.accountType)}</div>` : ""}
               ${order.notes ? `<div style="font-size:0.78rem;color:var(--muted);font-style:italic;">${escapeHTML(order.notes)}</div>` : ""}
+              ${movementsHTML(order)}
             </td>
             <td><strong>${formatEUR(order.amount)}</strong></td>
             <td>${calcCellHTML}</td>
@@ -1825,6 +1866,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
               ${isInherited ? `<div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">Aus ${order.year}</div>` : ""}
             </td>
             <td style="text-align:right; white-space:nowrap;">
+              <button class="btn btn-outline btn-sm" onclick="openMoveModal('${order.id}')">⇄ Ein/Aus</button>
               <button class="btn btn-outline btn-sm" onclick="editOrder('${order.id}', ${isInherited})">Bearbeiten</button>
               <button class="btn btn-danger btn-sm" onclick="deleteOrder('${order.id}')">Löschen</button>
             </td>
@@ -1872,7 +1914,9 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             </div>
             ${calcMobileHTML}
             ${order.notes ? `<div style="font-size:0.8rem;color:var(--muted);font-style:italic;margin-bottom:10px;">${escapeHTML(order.notes)}</div>` : ""}
+            ${movementsHTML(order) ? `<div style="margin-bottom:10px;"><div class="omc-stat-label">Ein- & Auszahlungen</div>${movementsHTML(order)}</div>` : ""}
             <div class="omc-actions">
+              <button class="btn btn-outline btn-sm" onclick="openMoveModal('${order.id}')">⇄ Ein/Aus</button>
               <button class="btn btn-outline btn-sm" onclick="editOrder('${order.id}', ${isInherited})">Bearbeiten</button>
               <button class="btn btn-danger btn-sm" onclick="deleteOrder('${order.id}')">Löschen</button>
             </div>
@@ -2438,7 +2482,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             usedAmount: 0,
             accruedInterest: 0,
             taxCertAmount: null,
-            calcAsOfDate: `${targetYear}-01-01`
+            calcAsOfDate: `${targetYear}-01-01`,
+            movements: []
           };
           if (existingIdx !== -1) {
             state.orders[existingIdx] = nextObj;
@@ -2681,6 +2726,136 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       modalBackdrop.classList.remove("open");
     }
 
+    // ===== Ein-/Auszahlungen & Umbuchungen =====
+    // Eine Bewegung schreibt den Kontostand zum Buchungsdatum fort: Die Zinsen vom bisherigen Stichtag bis zum
+    // Buchungsdatum werden zu „Aufgelaufen“ addiert, danach gilt der neue Kontostand ab diesem Datum.
+    // Jede Bewegung merkt sich den vorherigen Stand, damit die jeweils letzte rückgängig gemacht werden kann.
+    const orderLabel = o => o.bankName + (o.accountType ? " · " + o.accountType : "");
+    function interestBetween(order, fromStr, toStr) {
+      if (!order.useInterestCalc || !fromStr || !toStr || toStr <= fromStr) return 0;
+      const year = Number(toStr.slice(0, 4));
+      const base = {
+        balance: order.balance, interestRate: order.interestRate, accruedInterest: 0,
+        accountStartDateStr: order.accountStartDate || "", targetYear: year,
+        payoutFrequency: order.payoutFrequency, compoundInterest: order.compoundInterest,
+        savingsGoal: order.savingsGoal, goalMode: order.goalMode,
+        hoppingMonths: order.hoppingMonths, postHopRate: order.postHopRate
+      };
+      const a = calculateYearEndInterest({ ...base, asOfDateStr: fromStr }).remainingInterest;
+      const b = calculateYearEndInterest({ ...base, asOfDateStr: toStr }).remainingInterest;
+      return Math.max(0, a - b);
+    }
+    function applyMovement(order, amount, dateStr, note, linkId) {
+      const prev = { balance: order.balance, accruedInterest: order.accruedInterest, calcAsOfDate: order.calcAsOfDate, hoppingMonths: order.hoppingMonths };
+      const asOf = order.calcAsOfDate || dateStr;
+      let accruedAdd = 0;
+      if (order.useInterestCalc && dateStr > asOf) {
+        accruedAdd = interestBetween(order, asOf, dateStr);
+        // Hopping-Phase läuft ab dem alten Stichtag; verstrichene Zeit abziehen
+        if (Number(order.hoppingMonths) > 0) {
+          const days = (new Date(dateStr) - new Date(asOf)) / 864e5;
+          order.hoppingMonths = Math.max(0, Math.round((Number(order.hoppingMonths) - days / 30.44) * 100) / 100);
+        }
+        order.accruedInterest = Math.round(((Number(order.accruedInterest) || 0) + accruedAdd) * 100) / 100;
+        order.calcAsOfDate = dateStr;
+      }
+      order.balance = Math.round(((Number(order.balance) || 0) + amount) * 100) / 100;
+      const mov = { id: "m" + Date.now() + Math.random().toString(36).slice(2, 6), date: dateStr, amount, note: note || "", link: linkId || "", accruedAdd: Math.round(accruedAdd * 100) / 100, prev };
+      (order.movements = order.movements || []).push(mov);
+      return mov;
+    }
+    function openMoveModal(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      document.getElementById("moveOrderId").value = orderId;
+      document.getElementById("moveTitle").textContent = "Ein-/Auszahlung · " + orderLabel(order);
+      const others = getOrdersForYear(state.selectedYear).filter(o => o.id !== orderId);
+      const tSel = document.getElementById("moveTarget");
+      tSel.innerHTML = others.map(o => `<option value="${o.id}">${escapeHTML(orderLabel(o))}</option>`).join("");
+      const typeSel = document.getElementById("moveType");
+      typeSel.value = others.length ? "transfer" : "out";
+      typeSel.querySelector('option[value="transfer"]').disabled = !others.length;
+      document.getElementById("moveAmount").value = "";
+      document.getElementById("moveDate").value = getTodayISO();
+      document.getElementById("moveNote").value = "";
+      updateMoveHint();
+      document.getElementById("moveBackdrop").classList.add("open");
+    }
+    function updateMoveHint() {
+      const order = state.orders.find(o => o.id === document.getElementById("moveOrderId").value);
+      const type = document.getElementById("moveType").value;
+      document.getElementById("moveTargetGroup").style.display = type === "transfer" ? "" : "none";
+      if (!order) return;
+      const amt = parseFloat(document.getElementById("moveAmount").value) || 0;
+      const sign = type === "in" ? 1 : -1;
+      const neu = (Number(order.balance) || 0) + sign * amt;
+      let txt = `Kontostand ${escapeHTML(orderLabel(order))}: ${formatEUR(order.balance)} → <strong>${formatEUR(neu)}</strong>`;
+      if (type === "transfer") {
+        const t = state.orders.find(o => o.id === document.getElementById("moveTarget").value);
+        if (t) txt += `<br/>Kontostand ${escapeHTML(orderLabel(t))}: ${formatEUR(t.balance)} → <strong>${formatEUR((Number(t.balance) || 0) + amt)}</strong>`;
+      }
+      if (!order.useInterestCalc) txt += `<br/>Hinweis: Für dieses Konto ist die Zinsberechnung aus, der Kontostand wird nur mitgeführt.`;
+      if (neu < 0) txt += `<br/><span style="color:var(--danger,#dc2626)">Achtung: Kontostand würde negativ.</span>`;
+      document.getElementById("moveHint").innerHTML = txt;
+    }
+    ["moveType", "moveTarget", "moveAmount"].forEach(id => document.getElementById(id).addEventListener("input", updateMoveHint));
+    document.getElementById("moveType").addEventListener("change", updateMoveHint);
+    document.getElementById("cancelMoveBtn").addEventListener("click", () => document.getElementById("moveBackdrop").classList.remove("open"));
+    document.getElementById("moveBackdrop").addEventListener("click", e => { if (e.target.id === "moveBackdrop") e.target.classList.remove("open"); });
+    document.getElementById("moveForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const order = state.orders.find(o => o.id === document.getElementById("moveOrderId").value);
+      const type = document.getElementById("moveType").value;
+      const amt = Math.round((parseFloat(document.getElementById("moveAmount").value) || 0) * 100) / 100;
+      const date = document.getElementById("moveDate").value || getTodayISO();
+      const note = document.getElementById("moveNote").value.trim();
+      if (!order || amt <= 0) return;
+      if (type === "transfer") {
+        const target = state.orders.find(o => o.id === document.getElementById("moveTarget").value);
+        if (!target) return;
+        const m1 = applyMovement(order, -amt, date, note || "Umbuchung → " + orderLabel(target), target.id);
+        const m2 = applyMovement(target, amt, date, note || "Umbuchung ← " + orderLabel(order), order.id);
+        m1.pair = m2.id; m2.pair = m1.id;
+      } else {
+        applyMovement(order, type === "in" ? amt : -amt, date, note || (type === "in" ? "Einzahlung" : "Entnahme"), "");
+      }
+      saveState();
+      document.getElementById("moveBackdrop").classList.remove("open");
+      render();
+    });
+    window.openMoveModal = openMoveModal;
+    window.undoMovement = function(orderId, movId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order || !order.movements || !order.movements.length) return;
+      const last = order.movements[order.movements.length - 1];
+      if (last.id !== movId) { alert("Nur die jeweils letzte Buchung eines Kontos kann rückgängig gemacht werden."); return; }
+      if (!last.prev) { alert("Diese Buchung kann nicht mehr rückgängig gemacht werden, weil der Kontostand danach von Hand geändert wurde. Korrigiere den Stand bei Bedarf über „Bearbeiten“."); return; }
+      let partner = null;
+      if (last.pair) {
+        partner = state.orders.find(o => o.id === last.link);
+        const pl = partner && partner.movements && partner.movements[partner.movements.length - 1];
+        if (!pl || pl.id !== last.pair || !pl.prev) { alert(`Diese Umbuchung kann nicht rückgängig gemacht werden, weil bei „${partner ? orderLabel(partner) : "dem anderen Konto"}“ danach noch gebucht wurde. Mache dort zuerst die neueren Buchungen rückgängig.`); return; }
+      }
+      if (!confirm(`Buchung vom ${new Date(last.date).toLocaleDateString("de-DE")} über ${formatEUR(last.amount)} rückgängig machen?` + (partner ? `\nDie Gegenbuchung bei „${orderLabel(partner)}“ wird ebenfalls entfernt.` : ""))) return;
+      const restore = (o) => { const m = o.movements.pop(); Object.assign(o, m.prev); };
+      restore(order); if (partner) restore(partner);
+      saveState(); render();
+    };
+    function movementsHTML(order) {
+      const list = (order.movements || []).filter(m => Number(String(m.date).slice(0, 4)) === state.selectedYear);
+      if (!list.length) return "";
+      const all = order.movements;
+      const shown = list.slice(-4).reverse();
+      return `<div style="margin-top:6px;font-size:0.76rem;line-height:1.5;">` + shown.map(m => {
+        const isLast = all[all.length - 1].id === m.id && m.prev;
+        const col = m.amount >= 0 ? "#047857" : "#b91c1c";
+        return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;">
+          <span>${new Date(m.date).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} <strong style="color:${col}">${m.amount >= 0 ? "+" : "−"}${formatEUR(Math.abs(m.amount))}</strong> <span style="color:var(--muted)">${escapeHTML(m.note || "")}</span></span>
+          ${isLast ? `<button type="button" class="btn btn-outline btn-sm" style="padding:1px 7px;font-size:0.72rem;" title="Rückgängig" onclick="undoMovement('${order.id}','${m.id}')">↶</button>` : ""}
+        </div>`;
+      }).join("") + (list.length > 4 ? `<div style="color:var(--muted)">… ${list.length - 4} ältere</div>` : "") + `</div>`;
+    }
+
     window.editOrder = function(id, isInherited) {
       const order = state.orders.find(o => o.id === id);
       if (order) openModal(order, isInherited);
@@ -2724,7 +2899,14 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
 
       if (id) {
         const idx = state.orders.findIndex(o => o.id === id);
-        if (idx !== -1) state.orders[idx] = payload;
+        if (idx !== -1) {
+          // Zusatzfelder (z. B. Ein-/Auszahlungen) behalten. Wurden Stand, Stichtag oder Aufgelaufen von Hand geändert,
+          // lassen sich frühere Buchungen nicht mehr sauber rückgängig machen.
+          const old = state.orders[idx];
+          const manual = ["balance", "accruedInterest", "calcAsOfDate"].some(k => String(old[k] ?? "") !== String(payload[k] ?? ""));
+          if (manual && old.movements) old.movements.forEach(m => { m.prev = null; });
+          state.orders[idx] = { ...old, ...payload };
+        }
       } else {
         state.orders.push(payload);
       }
@@ -2766,12 +2948,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     const backupName = (app, ext = "json") => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${app}_Backup_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}.${ext}`; };
     document.getElementById("exportBtn").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = backupName("Freistellung");
-      a.click();
-      URL.revokeObjectURL(url);
+      saveFile(blob, backupName("Freistellung")); // Speicherort wählbar, sonst normaler Download
     });
 
     document.getElementById("importInput").addEventListener("change", (e) => {

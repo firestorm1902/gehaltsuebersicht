@@ -52,7 +52,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "8.4.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "8.5.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="container">
@@ -267,7 +267,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     function exportKryptoData() {
         const data = { budget: document.getElementById('budgetInput').value, assets: coinConfigs.map(c => ({ id: c.id, q: document.getElementById(`q-${c.id}`).innerText, b: document.getElementById(`b-${c.id}`).innerText, w: c.w, t: c.target })) };
         const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = backupName("Krypto"); a.click();
+        saveFile(blob, backupName("Krypto")); // Speicherort wählbar, sonst normaler Download
     }
 
     function importKryptoData(event) {
