@@ -1,6 +1,6 @@
 {
  "quelle": "Eulerpool (Free-Plan, ggf. verzögert); Umrechnung EZB-Referenzkurs",
- "stand": "2026-12-17T11:55:53.714Z",
+ "stand": "2026-12-17T13:20:46.758Z",
  "kurse": {
   "IE00B4L5Y983": {
    "name": "",
@@ -174,11 +174,11 @@
    "name": "Lotus Bakeries NV",
    "quelle": "bulk",
    "roh": {
-    "preis": 14620,
+    "preis": 14680,
     "waehrung": "EUR"
    },
-   "zeit": "2026-12-15T08:00:00.000Z",
-   "preis": 14620,
+   "zeit": "2026-12-16T08:00:00.000Z",
+   "preis": 14680,
    "waehrung": "EUR",
    "boerse": "Eulerpool"
   },
