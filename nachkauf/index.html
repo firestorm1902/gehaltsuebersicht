@@ -61,6 +61,7 @@ h1{font:400 clamp(32px,9vw,46px)/1.05 var(--g-serif);letter-spacing:0;margin:0 0
 input[type=text],select{border-radius:8px;min-height:44px}
 .btn,.seg button.on{color:var(--g-on-acc)}
 /* Ecken in Ecken: innen = außen − (Innenabstand + Rahmen) = 8 − (3 + 1) */
+.seg.fx-glide button.on{background:transparent;transition:color .2s}
 .seg{--seg-r:var(--g-r-ctl);--seg-pad:3px;border-radius:var(--seg-r)}.seg button{border-radius:max(0px,calc(var(--seg-r) - var(--seg-pad) - 1px))}
 .chip{border-radius:99px;background:var(--g-bg)}
 .r{border-radius:10px}
@@ -79,7 +80,7 @@ input[type=text],select{border-radius:8px;min-height:44px}
 <body>
 <script src="../apps-nav.js"></script>
 <script src="../kurse-shared.js"></script>
-<script>const APP_VERSION = "1.4.0"; // bei jeder Änderung erhöhen</script>
+<script>const APP_VERSION = "1.5.0"; // bei jeder Änderung erhöhen</script>
 <div class="wrap">
   <h1>Nachkauf <span class="ver" id="appVersion"></span></h1>
   <p class="sub">Screenshot einer Trade-Republic-Position hochladen und sehen, wie sich der Einstandskurs durch einen Nachkauf ändert.</p>
@@ -183,7 +184,7 @@ input[type=text],select{border-radius:8px;min-height:44px}
 
   /* ---------- Gebühr ---------- */
   let fee = store.get("nachkauf_gebuehr", 1);
-  function renderFee(){ [...$("feeSeg").children].forEach(b => b.classList.toggle("on", +b.dataset.fee === fee)); }
+  function renderFee(){ [...$("feeSeg").querySelectorAll("button")].forEach(b => b.classList.toggle("on", +b.dataset.fee === fee)); APPFX.glide($("feeSeg"), "button.on"); } // Markierung gleitet
   $("feeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; fee = +b.dataset.fee; store.set("nachkauf_gebuehr", fee); renderFee(); calc(); });
 
   /* ---------- Eingaben ---------- */

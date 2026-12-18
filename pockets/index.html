@@ -111,7 +111,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "6.8.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "6.9.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">
@@ -190,7 +190,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         <div id="interestLog"></div>
     </div>
 
-    <button class="action-btn" onclick="executeMonth()"><svg class="ico ico-b"><use href="#lu-coins"/></svg> Monat abschließen & addieren</button>
+    <button class="action-btn" id="monthBtn" aria-describedby="monthHint"><svg class="ico ico-b"><use href="#lu-coins"/></svg> Monat abschließen & addieren</button>
+    <p id="monthHint" style="margin:-16px 16px 20px;text-align:center;font-size:12px;color:var(--g-mut,#999)">Gedrückt halten (oder Leertaste halten), damit nichts aus Versehen doppelt gebucht wird.</p>
 
     <div class="section-title">Historie</div>
     <div class="pocket-card" id="historyList"></div>
@@ -380,7 +381,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
                 </div>
             `).reverse().join('');
 
-        document.getElementById('mainBalance').innerText = totalBalance.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'});
+        // Number Odometer: Gesamtsaldo rollt Ziffer für Ziffer auf den neuen Wert
+        APPFX.odometer(document.getElementById('mainBalance'), totalBalance.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'}));
         renderInterest();
         localStorage.setItem('finanzDataV6', JSON.stringify(state));
     }
@@ -411,11 +413,23 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         }
     }
 
-    function removePocket(index) { if(confirm(`Pocket löschen?`)) { state.pockets.splice(index, 1); render(); } }
+    // Delete Collapse: Karte gleitet weg, die übrigen rücken nach (Schlüssel = Pocket-Name)
+    const pocketEls = () => [...document.querySelectorAll('#pocketsList > .item')].map(c => [c.querySelector('.name').textContent, c]);
+    function removePocket(index) {
+        if (!confirm(`Pocket löschen?`)) return;
+        const btn = document.querySelectorAll('#pocketsList > .item')[index];
+        APPFX.removeAndClose(btn, pocketEls, () => { state.pockets.splice(index, 1); render(); });
+    }
     function updateBalance(i, v) { state.pockets[i].balance = parseFloat(v) || 0; render(); }
     function updateMonthly(i, v) { state.pockets[i].monthly = parseFloat(v) || 0; render(); }
-    function deleteHistoryItem(i) { state.history.splice(i, 1); render(); }
+    function deleteHistoryItem(i) {
+        const rows = () => [...document.querySelectorAll('#historyList > .item')].map((r, j) => [r.textContent.trim() + '#' + j, r]);
+        const all = document.querySelectorAll('#historyList > .item'), el = all[all.length - 1 - i]; // Liste ist umgekehrt sortiert
+        APPFX.removeAndClose(el, rows, () => { state.history.splice(i, 1); render(); });
+    }
 
+    // Hold to Confirm statt Klick: verhindert versehentliches doppeltes Buchen
+    APPFX.hold(document.getElementById('monthBtn'), () => executeMonth(), 900);
     function executeMonth() {
         let total = 0;
         state.pockets.forEach(p => { p.balance += p.monthly; total += p.monthly; });

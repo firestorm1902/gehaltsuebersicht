@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>UI-Animationen – Galerie</title>
+<!--
+  Eigenständige Demo-Galerie mit 20 UI-Animationen. Keine Bibliotheken, keine externen Dateien.
+  Aufbau: jede Animation hat einen CSS-Block und einen JS-Block mit der Überschrift „EFFEKT n – Name“.
+  Zum Übernehmen: Basis-Variablen (:root) + den jeweiligen CSS- und JS-Block kopieren, HTML aus der Karte nehmen.
+  Animiert wird fast nur transform und opacity (läuft auf der GPU). Ausnahmen sind im Kommentar markiert.
+  prefers-reduced-motion: CSS kürzt alle Übergänge, JS fragt REDUCED ab und blendet dann nur kurz über.
+-->
+<style>
+/* ================= Basis: Farben (OKLCH), Flächen, Radien ================= */
+:root{
+  color-scheme:light;
+  --bg:oklch(98.2% 0.003 250);--card:oklch(100% 0 none);--raised:oklch(100% 0 none);--sunk:oklch(96% 0.004 250);
+  --ink:oklch(22% 0.012 260);--mut:oklch(50% 0.015 255);--rule:rgb(0 0 0 / 0.09);
+  --acc:oklch(52% 0.15 265);--acc-ink:oklch(100% 0 none);--soft:oklch(94% 0.03 265);
+  --pos:oklch(52% 0.12 155);--neg:oklch(52% 0.17 25);--warn:oklch(52% 0.11 75);
+  --edge:0 0 0 0 transparent;--shadow:0 1px 2px rgb(0 0 0 / 0.06),0 8px 24px rgb(0 0 0 / 0.06);
+  --lift:0 2px 4px rgb(0 0 0 / 0.08),0 18px 40px rgb(0 0 0 / 0.16);
+  --r:16px;--r-ctl:10px;--pad:20px;
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  color-scheme:dark;
+  --bg:oklch(17% 0.01 260);--card:oklch(21.5% 0.012 260);--raised:oklch(26% 0.014 260);--sunk:oklch(18.5% 0.01 260);
+  --ink:oklch(94% 0.005 260);--mut:oklch(72% 0.012 260);--rule:rgb(255 255 255 / 0.09);
+  --acc:oklch(72% 0.13 265);--acc-ink:oklch(17% 0.02 265);--soft:oklch(30% 0.05 265);
+  --pos:oklch(76% 0.12 155);--neg:oklch(74% 0.13 25);--warn:oklch(78% 0.11 75);
+  --edge:inset 0 1px 0 rgb(255 255 255 / 0.06);--shadow:var(--edge);--lift:inset 0 1px 0 rgb(255 255 255 / 0.08),0 18px 40px rgb(0 0 0 / 0.5);
+}}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:oklch(17% 0.01 260);--card:oklch(21.5% 0.012 260);--raised:oklch(26% 0.014 260);--sunk:oklch(18.5% 0.01 260);
+  --ink:oklch(94% 0.005 260);--mut:oklch(72% 0.012 260);--rule:rgb(255 255 255 / 0.09);
+  --acc:oklch(72% 0.13 265);--acc-ink:oklch(17% 0.02 265);--soft:oklch(30% 0.05 265);
+  --pos:oklch(76% 0.12 155);--neg:oklch(74% 0.13 25);--warn:oklch(78% 0.11 75);
+  --edge:inset 0 1px 0 rgb(255 255 255 / 0.06);--shadow:var(--edge);--lift:inset 0 1px 0 rgb(255 255 255 / 0.08),0 18px 40px rgb(0 0 0 / 0.5);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--font);min-height:100vh;min-height:100dvh}
+h1,h2{margin:0;font-weight:600;letter-spacing:-0.01em}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+
+/* Seite */
+.top{max-width:1200px;margin:0 auto;padding:40px 20px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.top p{margin:6px 0 0;color:var(--mut);max-width:60ch}
+.grid{max-width:1200px;margin:0 auto;padding:20px 20px 80px;display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.card header{padding:18px var(--pad) 0;display:flex;align-items:baseline;gap:10px}
+.card header .n{font:600 12px/1 var(--font);color:var(--mut);font-variant-numeric:tabular-nums}
+.card h2{font-size:16px}
+/* Demo-Fläche: innerer Radius = äußerer Radius − Abstand */
+.demo{margin:14px 12px 0;min-height:200px;border-radius:calc(var(--r) - 12px);background:var(--sunk);display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:20px;position:relative;overflow:hidden}
+.card p{margin:0;padding:14px var(--pad) 18px;color:var(--mut);font-size:14px}
+.btn{min-height:44px;padding:0 18px;border-radius:var(--r-ctl);border:1px solid var(--rule);background:var(--card);box-shadow:var(--edge);font-weight:500}
+.btn.primary{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+.btn:active{transform:scale(.97)}
+.ghost{background:transparent;border:0;color:var(--mut);font-size:13px;text-decoration:underline;min-height:36px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ================= EFFEKT 1 – Button to Progress ================= */
+/* Der Button behält seine Form. Das Label blendet aus, ein Balken wächst per scaleX, dann „Gesendet ✓“. */
+.btp{position:relative;width:200px;height:48px;border:0;border-radius:24px;background:var(--acc);color:var(--acc-ink);font-weight:600;overflow:hidden;isolation:isolate}
+.btp .lbl{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .2s,transform .3s var(--ease)}
+.btp .lbl.done{opacity:0;transform:translateY(8px)}
+.btp .track{position:absolute;inset:0;background:color-mix(in oklch,var(--acc) 55%,var(--card));opacity:0;transition:opacity .2s}
+.btp .bar{position:absolute;inset:0;background:var(--acc);transform:scaleX(0);transform-origin:left}
+.btp[data-state=load] .send{opacity:0;transform:translateY(-8px)}
+.btp[data-state=load] .track{opacity:1}
+.btp[data-state=done] .send{opacity:0;transform:translateY(-8px)}
+.btp[data-state=done] .done{opacity:1;transform:none}
+.btp[data-state=done]{background:var(--pos)}
+
+/* ================= EFFEKT 2 – Hold to Confirm ================= */
+/* Füllung per scaleX, gesteuert von JS (requestAnimationFrame), damit sie beim Loslassen zurücklaufen kann. */
+.htc{position:relative;width:220px;height:48px;border-radius:var(--r-ctl);border:1px solid color-mix(in oklch,var(--neg) 40%,transparent);background:var(--card);color:var(--neg);font-weight:600;overflow:hidden;isolation:isolate;touch-action:none;user-select:none;-webkit-user-select:none}
+.htc .fill{position:absolute;inset:0;background:var(--neg);transform:scaleX(0);transform-origin:left;z-index:-1}
+.htc .lbl{position:relative;mix-blend-mode:normal}
+.htc.filled{color:var(--acc-ink)}
+.htc-hint{font-size:12px;color:var(--mut);margin-top:8px;text-align:center}
+
+/* ================= EFFEKT 3 – Search Expand ================= */
+/* Nur transform/opacity: der Feldhintergrund skaliert in X von rechts auf, die Lupe gleitet nach links. */
+.se{--sw:280;position:relative;width:min(280px,100%);height:48px}
+.se .bgf{position:absolute;inset:0;border-radius:24px;background:var(--card);border:1px solid var(--rule);box-shadow:var(--edge);transform:scaleX(calc(48 / var(--sw)));transform-origin:right;transition:transform .35s var(--ease)}
+.se input{position:absolute;inset:0;width:100%;border:0;background:transparent;padding:0 44px 0 48px;border-radius:24px;opacity:0;pointer-events:none;transition:opacity .2s}
+.se input:focus-visible{outline-offset:2px}
+.se .tog{position:absolute;right:0;top:0;width:48px;height:48px;border-radius:24px;border:0;background:transparent;display:grid;place-items:center;transition:transform .35s var(--ease)}
+.se.open .bgf{transform:scaleX(1)}
+.se.open input{opacity:1;pointer-events:auto;transition-delay:.12s}
+.se.open .tog{transform:translateX(calc((48 - var(--sw)) * 1px))}
+.se .x{position:absolute;right:4px;top:4px;width:40px;height:40px;border:0;border-radius:20px;background:transparent;opacity:0;pointer-events:none;display:grid;place-items:center;transition:opacity .2s}
+.se.open .x{opacity:1;pointer-events:auto}
+
+/* ================= EFFEKT 4 – Magnetic Button ================= */
+/* JS setzt --mx/--my; der Button folgt um 35 %, das Label zusätzlich um 15 %. Nur mit Maus. */
+.mag-area{width:100%;height:160px;display:grid;place-items:center}
+.mag{--mx:0px;--my:0px;width:150px;height:56px;border-radius:28px;border:0;background:var(--ink);color:var(--bg);font-weight:600;transform:translate(calc(var(--mx) * .35),calc(var(--my) * .35));transition:transform .5s var(--spring)}
+.mag span{display:inline-block;transform:translate(calc(var(--mx) * .15),calc(var(--my) * .15));transition:transform .5s var(--spring)}
+.mag.moving,.mag.moving span{transition:transform .12s linear}
+
+/* ================= EFFEKT 5 – Toggle Squash ================= */
+/* Der Knopf wird unterwegs breiter (scaleX) und kommt rund an. Animation per WAAPI im JS. */
+.sw{width:64px;height:36px;border-radius:18px;border:0;padding:0;background:color-mix(in oklch,var(--mut) 35%,transparent);position:relative;transition:background-color .25s}
+.sw[aria-checked=true]{background:var(--acc)}
+.sw .knob{position:absolute;left:4px;top:4px;width:28px;height:28px;border-radius:14px;background:oklch(100% 0 none);box-shadow:0 1px 3px rgb(0 0 0 / 0.25)}
+.sw[aria-checked=true] .knob{transform:translateX(28px)}
+.sw-row{display:flex;align-items:center;gap:14px}
+
+/* ================= EFFEKT 6 – Origin-Aware Menu ================= */
+/* Das Menü wächst aus dem Auslöser: JS setzt transform-origin auf die Mitte des Buttons. */
+.om{position:relative}
+.om-menu{position:absolute;top:calc(100% + 8px);left:0;min-width:200px;padding:6px;margin:0;list-style:none;background:var(--raised);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--lift);opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .16s,transform .22s var(--ease);z-index:5}
+.om.open .om-menu{opacity:1;transform:none;pointer-events:auto}
+.om-menu button{width:100%;min-height:40px;display:flex;align-items:center;gap:10px;padding:0 10px;border:0;background:transparent;border-radius:8px;text-align:left}
+/* innerer Radius 8 = 14 − 6 Innenabstand */
+.om-menu button:hover,.om-menu button:focus-visible{background:var(--soft);outline-offset:-2px}
+.om-out{font-size:13px;color:var(--mut);margin-top:10px;min-height:20px;text-align:center}
+
+/* ================= EFFEKT 7 – Skeleton Handoff ================= */
+/* Platzhalter und echte Karte liegen im selben Grid-Feld übereinander: kein Springen. */
+.sk-slot{display:grid;width:100%;max-width:300px}
+.sk-slot>*{grid-area:1/1}
+.sk,.pc{border-radius:12px;padding:14px;background:var(--card);border:1px solid var(--rule)}
+.sk{display:grid;gap:10px;transition:opacity .3s}
+.sk i{display:block;height:12px;border-radius:6px;background:var(--sunk);position:relative;overflow:hidden}
+.sk i.img{height:90px;border-radius:8px}
+.sk i:nth-child(3){width:60%}
+.sk i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgb(255 255 255 / 0.5),transparent);transform:translateX(-100%);animation:shimmer 1.2s infinite}
+:root[data-theme=dark] .sk i::after{background:linear-gradient(90deg,transparent,rgb(255 255 255 / 0.08),transparent)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .sk i::after{background:linear-gradient(90deg,transparent,rgb(255 255 255 / 0.08),transparent)}}
+@keyframes shimmer{to{transform:translateX(100%)}}
+.pc{opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s var(--ease)}
+.pc .img{height:90px;border-radius:8px;background:linear-gradient(in oklch 135deg,oklch(75% 0.12 265),oklch(80% 0.11 180))}
+.pc b{display:block;margin-top:10px}
+.pc small{color:var(--mut)}
+.sk-slot.loaded .sk{opacity:0}
+.sk-slot.loaded .pc{opacity:1;transform:none}
+
+/* ================= EFFEKT 8 – Tab Pill Glide ================= */
+/* Die Markierung gleitet; vordere Kante zuerst (Stretch). Ausnahme zu transform/opacity: clip-path (günstig zu rendern). */
+.tabs{position:relative;display:inline-flex;padding:4px;border-radius:14px;background:var(--card);border:1px solid var(--rule);box-shadow:var(--edge)}
+.tabs .pill{position:absolute;inset:4px;border-radius:10px;background:var(--acc);pointer-events:none}
+.tabs [role=tab]{position:relative;z-index:1;min-height:40px;padding:0 14px;border:0;background:transparent;border-radius:10px;font-weight:500;color:var(--mut);transition:color .2s}
+.tabs [role=tab][aria-selected=true]{color:var(--acc-ink)}
+.tab-panel{margin-top:12px;font-size:13px;color:var(--mut);text-align:center;min-height:20px}
+
+/* ================= EFFEKT 9 – Velocity Tilt ================= */
+.vt-area{position:relative;width:100%;height:180px;touch-action:none}
+.vt{position:absolute;left:calc(50% - 60px);top:calc(50% - 40px);width:120px;height:80px;border-radius:14px;background:linear-gradient(in oklch 135deg,var(--acc),oklch(70% 0.14 200));color:var(--acc-ink);display:grid;place-items:center;font-weight:600;cursor:grab;touch-action:none;user-select:none;box-shadow:var(--shadow);transition:transform .5s var(--spring)}
+.vt.drag{cursor:grabbing;transition:none;box-shadow:var(--lift)}
+
+/* ================= EFFEKT 10 – Liquid Heart ================= */
+/* Welle (SVG) wird per transform hochgefahren; seitliche Bewegung per CSS-Animation. Das Herz ist eine clipPath. */
+.lh{width:72px;height:72px;border:0;background:transparent;padding:0;border-radius:50%}
+.lh svg{width:100%;height:100%;overflow:visible}
+.lh .outline{fill:none;stroke:var(--neg);stroke-width:2}
+.lh .wave{fill:var(--neg);transform:translateY(26px);transition:transform .9s var(--ease)}
+.lh .wave path{animation:wave 1.6s linear infinite}
+.lh[aria-pressed=true] .wave{transform:translateY(-2px)}
+@keyframes wave{to{transform:translateX(-24px)}}
+.lh-count{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px;margin-top:6px;text-align:center}
+.lh:active svg{transform:scale(.94)}
+
+/* ================= EFFEKT 11 – Dark Mode Wipe ================= */
+/* View Transitions API: neues Schema wächst als Kreis vom Schalter aus. Ohne API: Kreis-Overlay per transform. */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+.wipe-fallback{position:fixed;left:0;top:0;width:20px;height:20px;border-radius:50%;pointer-events:none;z-index:999;transform:translate(-50%,-50%) scale(0)}
+.dm{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 18px;border-radius:24px;border:1px solid var(--rule);background:var(--card);box-shadow:var(--edge)}
+
+/* ================= EFFEKT 12 – Number Odometer ================= */
+/* Jede Ziffer ist eine Spalte 0–9; translateY schiebt die richtige Ziffer ins Fenster. */
+.odo{display:inline-flex;font:600 40px/1 var(--font);font-variant-numeric:tabular-nums;letter-spacing:-0.02em}
+.odo .col{display:inline-block;height:1em;overflow:hidden}
+.odo .strip{display:flex;flex-direction:column;transition:transform .8s var(--ease)}
+.odo .strip span{height:1em}
+.odo .sep{display:inline-block}
+
+/* ================= EFFEKT 13 – Text Decode ================= */
+.td{font:600 26px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;text-align:center}
+.td .ch.scr{color:var(--acc)}
+
+/* ================= EFFEKT 14 – Drag Lift ================= */
+.dl{list-style:none;margin:0;padding:0;width:100%;max-width:300px;display:grid;gap:8px}
+.dl li{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 6px 0 14px;border-radius:12px;background:var(--card);border:1px solid var(--rule);box-shadow:var(--edge);transition:transform .25s var(--ease);position:relative}
+.dl li.lift{transition:none;z-index:2;box-shadow:var(--lift);transform:translateY(var(--dy,0)) scale(1.03)}
+.dl .h{margin-left:auto;width:40px;height:40px;border:0;background:transparent;border-radius:8px;display:grid;place-items:center;cursor:grab;touch-action:none;color:var(--mut)}
+.dl li.lift .h{cursor:grabbing}
+
+/* ================= EFFEKT 15 – Avatar Fan-Out ================= */
+.af{display:flex;border:0;background:transparent;padding:8px;border-radius:30px}
+.af span{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:14px;color:oklch(98% 0 none);border:3px solid var(--sunk);transition:transform .35s var(--spring);transform:translateX(calc(var(--i) * -18px))}
+.af span:nth-child(1){background:oklch(58% 0.14 265)}.af span:nth-child(2){background:oklch(58% 0.13 160)}
+.af span:nth-child(3){background:oklch(58% 0.14 40)}.af span:nth-child(4){background:oklch(58% 0.14 320)}
+.af[aria-expanded=true] span,.af:hover span{transform:translateX(calc(var(--i) * 6px))}
+@media (hover:none){.af:hover:not([aria-expanded=true]) span{transform:translateX(calc(var(--i) * -18px))}}
+.af-names{font-size:13px;color:var(--mut);margin-top:8px;text-align:center;opacity:0;transition:opacity .25s}
+.af[aria-expanded=true]+.af-names{opacity:1}
+
+/* ================= EFFEKT 16 – Toast Stack ================= */
+/* Gestapelt: ältere Meldungen schrumpfen nach hinten. Aufgeklappt: untereinander (nur translateY). */
+.ts{position:absolute;left:16px;right:16px;bottom:16px;height:0}
+.ts .t{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 6px 0 14px;border-radius:12px;background:var(--raised);border:1px solid var(--rule);box-shadow:var(--lift);font-size:14px;transition:transform .35s var(--ease),opacity .3s;transform-origin:bottom center}
+.ts .t .x{margin-left:auto;width:36px;height:36px;border:0;border-radius:8px;background:transparent;display:grid;place-items:center;color:var(--mut)}
+.ts .t .dot{width:8px;height:8px;border-radius:4px;background:var(--pos);flex:none}
+.ts-ctl{position:absolute;top:14px;left:0;right:0}
+
+/* ================= EFFEKT 17 – Swipe Actions ================= */
+.swl{list-style:none;margin:0;padding:0;width:100%;max-width:320px;display:grid;gap:8px}
+.swl li{position:relative;border-radius:12px;overflow:hidden;background:var(--sunk)}
+.swl .acts{position:absolute;inset:0;display:flex;justify-content:flex-end;visibility:hidden}
+.swl li.reveal .acts{visibility:visible} /* nur beim Wischen/offen sichtbar, sonst blitzen die Farben an den runden Ecken */
+.swl .acts button{width:72px;border:0;color:oklch(98% 0 none);font-size:12px;display:grid;place-items:center;gap:2px;padding:6px 0}
+.swl .arch{background:var(--warn)}.swl .del{background:var(--neg)}
+.swl .acts button:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+.swl .front{position:relative;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 14px;background:var(--card);border:1px solid var(--rule);border-radius:12px;touch-action:pan-y;user-select:none;transition:transform .3s var(--ease)}
+.swl .front.drag{transition:none}
+.swl .front small{color:var(--mut);display:block;font-size:12px}
+
+/* ================= EFFEKT 18 – Checkmark Draw ================= */
+/* Kreis und Haken werden über stroke-dashoffset „gezeichnet“ (bewusste Ausnahme zu transform/opacity). */
+.cd form{display:flex;gap:8px;width:100%;max-width:300px;transition:opacity .25s,transform .25s}
+.cd input{flex:1;min-width:0;min-height:44px;padding:0 12px;border-radius:var(--r-ctl);border:1px solid var(--rule);background:var(--card)}
+.cd{display:grid;place-items:center;width:100%}
+.cd>*{grid-area:1/1}
+.cd .ok{width:84px;height:84px;opacity:0;pointer-events:none}
+.cd .ok circle,.cd .ok path{fill:none;stroke:var(--pos);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.cd .ok circle{stroke-dasharray:226;stroke-dashoffset:226}
+.cd .ok path{stroke-dasharray:50;stroke-dashoffset:50}
+.cd.sent form{opacity:0;transform:scale(.96);pointer-events:none}
+.cd.sent .ok{opacity:1}
+.cd.sent .ok circle{stroke-dashoffset:0;transition:stroke-dashoffset .6s var(--ease)}
+.cd.sent .ok path{stroke-dashoffset:0;transition:stroke-dashoffset .35s var(--ease) .5s}
+
+/* ================= EFFEKT 19 – Carousel Depth ================= */
+/* Natives Scroll-Snap; JS skaliert jede Karte nach Abstand zur Mitte. Ränder blenden weich aus, wo noch Inhalt kommt. */
+.cs{width:100%}
+.cs .trk{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px calc(50% - 70px);scrollbar-width:none;outline-offset:-2px}
+.cs .trk::-webkit-scrollbar{display:none}
+.cs .trk[data-fade=r]{mask-image:linear-gradient(to right,#000 90%,transparent)}
+.cs .trk[data-fade=l]{mask-image:linear-gradient(to right,transparent,#000 10%)}
+.cs .trk[data-fade=lr]{mask-image:linear-gradient(to right,transparent,#000 10%,#000 90%,transparent)}
+.cs .it{flex:0 0 140px;height:150px;border-radius:14px;scroll-snap-align:center;display:grid;place-items:end start;padding:12px;color:oklch(98% 0 none);font-weight:600;will-change:transform}
+.cs .nav{display:flex;justify-content:center;gap:8px;margin-top:8px}
+.cs .nav button{width:40px;height:40px;border-radius:20px;border:1px solid var(--rule);background:var(--card);display:grid;place-items:center}
+
+/* ================= EFFEKT 20 – Delete Collapse ================= */
+/* Zeile blendet seitlich aus, danach rutschen die folgenden Zeilen per FLIP (translateY) nach oben. */
+.dc{list-style:none;margin:0;padding:0;width:100%;max-width:300px}
+.dc li{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 4px 0 14px;margin-bottom:8px;border-radius:12px;background:var(--card);border:1px solid var(--rule)}
+.dc li.out{opacity:0;transform:translateX(24px);transition:opacity .2s,transform .2s var(--ease)}
+.dc li button{margin-left:auto;width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:var(--mut);display:grid;place-items:center}
+.dc li button:hover{color:var(--neg)}
+
+/* ================= Reduzierte Bewegung ================= */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.12s!important;transition-delay:0s!important}
+  .sk i::after{display:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Icons im Lucide-Stil (Strichstärke 1,75) -->
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+</svg>
+
+<header class="top">
+  <div>
+    <h1>UI-Animationen</h1>
+    <p>20 kleine Bewegungen zum Ausprobieren, mit Maus, Touch und Tastatur. Jede Karte zeigt den Effekt live; der Quelltext ist pro Effekt kommentiert.</p>
+  </div>
+</header>
+
+<main class="grid">
+
+<!-- EFFEKT 1 -->
+<section class="card" aria-labelledby="t1"><header><span class="n">01</span><h2 id="t1">Button to Progress</h2></header>
+  <div class="demo">
+    <button class="btp" id="btp" data-state="idle">
+      <span class="track" aria-hidden="true"><span class="bar"></span></span>
+      <span class="lbl send">Senden</span><span class="lbl done" aria-hidden="true">Gesendet ✓</span>
+    </button>
+    <span class="sr" role="status" id="btp-s"></span>
+  </div>
+  <p>Der Senden-Button wird zum Ladebalken und zeigt danach „Gesendet ✓“. Ein zweiter Klick setzt ihn zurück.</p></section>
+
+<!-- EFFEKT 2 -->
+<section class="card" aria-labelledby="t2"><header><span class="n">02</span><h2 id="t2">Hold to Confirm</h2></header>
+  <div class="demo"><div>
+    <button class="htc" id="htc" aria-describedby="htc-h"><span class="fill" aria-hidden="true"></span><span class="lbl">Halten zum Löschen</span></button>
+    <div class="htc-hint" id="htc-h">Maus, Finger oder Leertaste 1 Sekunde halten.</div>
+    <span class="sr" role="status" id="htc-s"></span></div></div>
+  <p>Die Füllung wächst beim Halten; beim frühen Loslassen läuft sie zurück. Schützt vor versehentlichem Löschen ohne Dialog.</p></section>
+
+<!-- EFFEKT 3 -->
+<section class="card" aria-labelledby="t3"><header><span class="n">03</span><h2 id="t3">Search Expand</h2></header>
+  <div class="demo"><div class="se" id="se">
+    <span class="bgf" aria-hidden="true"></span>
+    <input type="search" id="se-in" placeholder="Suchen …" aria-label="Suche" tabindex="-1">
+    <button class="tog" id="se-tog" aria-label="Suche öffnen" aria-expanded="false" aria-controls="se-in"><svg class="i"><use href="#i-search"/></svg></button>
+    <button class="x" id="se-x" aria-label="Suche schließen" tabindex="-1"><svg class="i"><use href="#i-x"/></svg></button>
+  </div></div>
+  <p>Die Lupe gleitet zur Seite, das Feld klappt auf und bekommt den Fokus. Escape schließt es wieder.</p></section>
+
+<!-- EFFEKT 4 -->
+<section class="card" aria-labelledby="t4"><header><span class="n">04</span><h2 id="t4">Magnetic Button</h2></header>
+  <div class="demo"><div class="mag-area" id="mag-area"><button class="mag" id="mag"><span>Hallo</span></button></div></div>
+  <p>Mit der Maus in die Nähe fahren: Button und Beschriftung ziehen leicht zum Zeiger. Auf Touch-Geräten bleibt er ruhig.</p></section>
+
+<!-- EFFEKT 5 -->
+<section class="card" aria-labelledby="t5"><header><span class="n">05</span><h2 id="t5">Toggle Squash</h2></header>
+  <div class="demo"><div class="sw-row">
+    <button class="sw" id="sw" role="switch" aria-checked="false" aria-labelledby="sw-l"><span class="knob" aria-hidden="true"></span></button>
+    <span id="sw-l">Benachrichtigungen</span></div></div>
+  <p>Der Knopf streckt sich unterwegs in die Breite und kommt wieder rund an – wie ein Tropfen.</p></section>
+
+<!-- EFFEKT 6 -->
+<section class="card" aria-labelledby="t6"><header><span class="n">06</span><h2 id="t6">Origin-Aware Menu</h2></header>
+  <div class="demo" style="place-items:start center;padding-top:28px"><div>
+    <div class="om" id="om">
+      <button class="btn" id="om-b" aria-haspopup="menu" aria-expanded="false" aria-controls="om-m">Optionen</button>
+      <ul class="om-menu" id="om-m" role="menu" aria-labelledby="om-b">
+        <li role="none"><button role="menuitem" tabindex="-1"><svg class="i"><use href="#i-pen"/></svg>Bearbeiten</button></li>
+        <li role="none"><button role="menuitem" tabindex="-1"><svg class="i"><use href="#i-copy"/></svg>Duplizieren</button></li>
+        <li role="none"><button role="menuitem" tabindex="-1"><svg class="i"><use href="#i-share"/></svg>Teilen</button></li>
+        <li role="none"><button role="menuitem" tabindex="-1"><svg class="i"><use href="#i-trash"/></svg>Löschen</button></li>
+      </ul>
+    </div>
+    <div class="om-out" id="om-o" role="status"></div></div></div>
+  <p>Das Menü wächst aus seinem Button heraus. Pfeiltasten wählen, Escape schließt und gibt den Fokus zurück.</p></section>
+
+<!-- EFFEKT 7 -->
+<section class="card" aria-labelledby="t7"><header><span class="n">07</span><h2 id="t7">Skeleton Handoff</h2></header>
+  <div class="demo"><div style="width:100%;display:grid;justify-items:center;gap:12px">
+    <div class="sk-slot" id="sk" aria-busy="true" aria-live="polite">
+      <div class="sk" aria-hidden="true"><i class="img"></i><i></i><i></i></div>
+      <div class="pc"><div class="img"></div><b>Projekt Nordlicht</b><small>12 Aufgaben · 3 offen</small></div>
+    </div>
+    <button class="ghost" id="sk-r">Neu laden</button></div></div>
+  <p>Der schimmernde Platzhalter hat genau die Form der Karte; die geladene Karte erscheint an derselben Stelle.</p></section>
+
+<!-- EFFEKT 8 -->
+<section class="card" aria-labelledby="t8"><header><span class="n">08</span><h2 id="t8">Tab Pill Glide</h2></header>
+  <div class="demo"><div style="text-align:center">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Zeitraum">
+      <span class="pill" aria-hidden="true"></span>
+      <button role="tab" aria-selected="true" aria-controls="tp" id="tb0">Tag</button>
+      <button role="tab" aria-selected="false" aria-controls="tp" id="tb1" tabindex="-1">Woche</button>
+      <button role="tab" aria-selected="false" aria-controls="tp" id="tb2" tabindex="-1">Monat</button>
+      <button role="tab" aria-selected="false" aria-controls="tp" id="tb3" tabindex="-1">Jahr</button>
+    </div>
+    <div class="tab-panel" id="tp" role="tabpanel" aria-labelledby="tb0">Ansicht: Tag</div></div></div>
+  <p>Die Markierung gleitet zum neuen Tab; die vordere Kante ist schneller als die hintere, dadurch streckt sie sich kurz.</p></section>
+
+<!-- EFFEKT 9 -->
+<section class="card" aria-labelledby="t9"><header><span class="n">09</span><h2 id="t9">Velocity Tilt</h2></header>
+  <div class="demo" style="padding:0"><div class="vt-area" id="vt-a">
+    <div class="vt" id="vt" tabindex="0" role="button" aria-roledescription="verschiebbar" aria-label="Karte, mit Pfeiltasten verschieben">Zieh mich</div></div></div>
+  <p>Beim Ziehen neigt sich die Karte je nach Tempo und richtet sich beim Loslassen federnd auf. Pfeiltasten gehen auch.</p></section>
+
+<!-- EFFEKT 10 -->
+<section class="card" aria-labelledby="t10"><header><span class="n">10</span><h2 id="t10">Liquid Heart</h2></header>
+  <div class="demo"><div>
+    <button class="lh" id="lh" aria-pressed="false" aria-label="Gefällt mir">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <defs><clipPath id="heart"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.8 4.5 6.6 4.5c2.2 0 3.6 1.2 5.4 3.2 1.8-2 3.2-3.2 5.4-3.2 3.8 0 5.7 4.1 4.2 7.4C19.5 16.4 12 21 12 21Z"/></clipPath></defs>
+        <g clip-path="url(#heart)"><g class="wave"><path d="M-24 4 q6 -3 12 0 t12 0 t12 0 t12 0 t12 0 V30 H-24Z"/></g></g>
+        <path class="outline" d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.8 4.5 6.6 4.5c2.2 0 3.6 1.2 5.4 3.2 1.8-2 3.2-3.2 5.4-3.2 3.8 0 5.7 4.1 4.2 7.4C19.5 16.4 12 21 12 21Z"/>
+      </svg>
+    </button>
+    <div class="lh-count" id="lh-c" aria-live="polite">128 Likes</div></div></div>
+  <p>Beim Liken steigt eine Welle von unten im Herz auf; beim Zurücknehmen läuft sie wieder ab.</p></section>
+
+<!-- EFFEKT 11 -->
+<section class="card" aria-labelledby="t11"><header><span class="n">11</span><h2 id="t11">Dark Mode Wipe</h2></header>
+  <div class="demo"><button class="dm" id="dm" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg><span>Dunkel</span></button></div>
+  <p>Das neue Farbschema breitet sich kreisförmig vom Schalter über die ganze Seite aus (View Transitions API, sonst Kreis-Overlay).</p></section>
+
+<!-- EFFEKT 12 -->
+<section class="card" aria-labelledby="t12"><header><span class="n">12</span><h2 id="t12">Number Odometer</h2></header>
+  <div class="demo"><div style="display:grid;justify-items:center;gap:12px">
+    <div class="odo" id="odo" aria-hidden="true"></div><span class="sr" id="odo-s" aria-live="polite"></span>
+    <button class="btn" id="odo-b">Neuer Wert</button></div></div>
+  <p>Jede Ziffer rollt einzeln auf ihren neuen Wert; Ziffern, die gleich bleiben, stehen still.</p></section>
+
+<!-- EFFEKT 13 -->
+<section class="card" aria-labelledby="t13"><header><span class="n">13</span><h2 id="t13">Text Decode</h2></header>
+  <div class="demo"><div style="display:grid;justify-items:center;gap:14px">
+    <div class="td" id="td" role="heading" aria-level="3" aria-label="Willkommen zurück"></div>
+    <button class="btn" id="td-b">Nochmal</button></div></div>
+  <p>Die Buchstaben laufen kurz durch Zufallszeichen, bevor die Überschrift steht – von links nach rechts.</p></section>
+
+<!-- EFFEKT 14 -->
+<section class="card" aria-labelledby="t14"><header><span class="n">14</span><h2 id="t14">Drag Lift</h2></header>
+  <div class="demo"><ul class="dl" id="dl" aria-describedby="dl-h">
+    <li><span>Konzept</span><button class="h" aria-label="Konzept verschieben"><svg class="i"><use href="#i-grip"/></svg></button></li>
+    <li><span>Entwurf</span><button class="h" aria-label="Entwurf verschieben"><svg class="i"><use href="#i-grip"/></svg></button></li>
+    <li><span>Prüfung</span><button class="h" aria-label="Prüfung verschieben"><svg class="i"><use href="#i-grip"/></svg></button></li>
+    <li><span>Freigabe</span><button class="h" aria-label="Freigabe verschieben"><svg class="i"><use href="#i-grip"/></svg></button></li>
+  </ul><span class="sr" id="dl-h">Griff ziehen oder mit Leertaste anheben, Pfeiltasten verschieben, Leertaste ablegen.</span><span class="sr" id="dl-s" aria-live="assertive"></span></div>
+  <p>Die gezogene Karte hebt sich an, die anderen weichen aus. Mit Tastatur: Griff fokussieren, Leertaste, Pfeile, Leertaste.</p></section>
+
+<!-- EFFEKT 15 -->
+<section class="card" aria-labelledby="t15"><header><span class="n">15</span><h2 id="t15">Avatar Fan-Out</h2></header>
+  <div class="demo"><div style="display:grid;justify-items:center">
+    <button class="af" id="af" aria-expanded="false" aria-controls="af-n" aria-label="Team anzeigen">
+      <span style="--i:0" aria-hidden="true">AK</span><span style="--i:1" aria-hidden="true">JM</span><span style="--i:2" aria-hidden="true">LS</span><span style="--i:3" aria-hidden="true">TB</span></button>
+    <div class="af-names" id="af-n">Anna, Jonas, Lea, Tim</div></div></div>
+  <p>Gestapelte Profilbilder fächern bei Hover, Fokus oder Tippen auf; dann sind auch die Namen zu sehen.</p></section>
+
+<!-- EFFEKT 16 -->
+<section class="card" aria-labelledby="t16"><header><span class="n">16</span><h2 id="t16">Toast Stack</h2></header>
+  <div class="demo" style="min-height:260px;align-items:start">
+    <div class="ts-ctl row"><button class="btn" id="ts-add">Meldung</button><button class="btn" id="ts-tog" aria-expanded="false" aria-controls="ts">Aufklappen</button></div>
+    <div class="ts" id="ts" role="region" aria-label="Meldungen" aria-live="polite"></div></div>
+  <p>Neue Meldungen legen sich vorne auf den Stapel, ältere rutschen kleiner nach hinten. Aufklappen zeigt alle untereinander.</p></section>
+
+<!-- EFFEKT 17 -->
+<section class="card" aria-labelledby="t17"><header><span class="n">17</span><h2 id="t17">Swipe Actions</h2></header>
+  <div class="demo"><ul class="swl" id="swl"></ul><span class="sr" id="swl-s" aria-live="polite"></span></div>
+  <p>Nach links wischen zeigt „Archivieren“ und „Löschen“. Mit Tastatur: Zeile fokussieren und Pfeil links/rechts.</p></section>
+
+<!-- EFFEKT 18 -->
+<section class="card" aria-labelledby="t18"><header><span class="n">18</span><h2 id="t18">Checkmark Draw</h2></header>
+  <div class="demo"><div class="cd" id="cd">
+    <form id="cd-f"><input type="email" required placeholder="du@beispiel.de" aria-label="E-Mail-Adresse"><button class="btn primary">Abonnieren</button></form>
+    <svg class="ok" viewBox="0 0 80 80" role="img" aria-label="Erfolgreich abonniert"><circle cx="40" cy="40" r="36"/><path d="M25 41 l10 10 l20 -22"/></svg>
+  </div><button class="ghost" id="cd-r" style="position:absolute;bottom:8px">Zurücksetzen</button></div>
+  <p>Nach dem Absenden schließt sich ein Kreis und das Häkchen zeichnet sich (SVG stroke-dashoffset).</p></section>
+
+<!-- EFFEKT 19 -->
+<section class="card" aria-labelledby="t19"><header><span class="n">19</span><h2 id="t19">Carousel Depth</h2></header>
+  <div class="demo" style="padding:12px 0"><div class="cs" id="cs" role="region" aria-roledescription="Karussell" aria-label="Reiseziele">
+    <div class="trk" id="cs-t" tabindex="0" aria-label="Reiseziele, mit Pfeiltasten blättern"></div>
+    <div class="nav"><button id="cs-p" aria-label="Vorherige"><svg class="i"><use href="#i-left"/></svg></button><button id="cs-n" aria-label="Nächste"><svg class="i"><use href="#i-right"/></svg></button></div>
+  </div></div>
+  <p>Die Karte in der Mitte bleibt groß, die Vorschauen links und rechts schrumpfen und treten zurück.</p></section>
+
+<!-- EFFEKT 20 -->
+<section class="card" aria-labelledby="t20"><header><span class="n">20</span><h2 id="t20">Delete Collapse</h2></header>
+  <div class="demo" style="align-items:start"><div style="width:100%;display:grid;justify-items:center">
+    <ul class="dc" id="dc"></ul><button class="ghost" id="dc-r">Liste zurücksetzen</button><span class="sr" id="dc-s" aria-live="polite"></span></div></div>
+  <p>Die gelöschte Zeile gleitet weg, danach rücken die übrigen sanft nach oben und schließen die Lücke.</p></section>
+
+</main>
+
+<script>
+"use strict";
+// Gemeinsame Helfer
+const $ = s => document.querySelector(s);
+const RM = matchMedia("(prefers-reduced-motion: reduce)");
+const REDUCED = () => RM.matches;                                  // bei reduzierter Bewegung: nur kurzes Überblenden
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const say = (el, text) => { el.textContent = ""; setTimeout(() => { el.textContent = text; }, 30); }; // Screenreader-Ansage
+
+/* ===== EFFEKT 1 – Button to Progress ===== */
+(() => {
+  const b = $("#btp"), bar = b.querySelector(".bar"), s = $("#btp-s");
+  b.addEventListener("click", () => {
+    if (b.dataset.state === "load") return;
+    if (b.dataset.state === "done") { b.dataset.state = "idle"; bar.style.transform = "scaleX(0)"; return; }
+    b.dataset.state = "load"; b.setAttribute("aria-busy", "true"); say(s, "Wird gesendet …");
+    // Fortschritt simuliert: in echten Projekten die Prozentzahl aus dem Upload setzen
+    const a = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(.7)", offset: .6 }, { transform: "scaleX(1)" }],
+      { duration: REDUCED() ? 400 : 1600, easing: "ease-in-out", fill: "forwards" });
+    a.onfinish = () => { b.dataset.state = "done"; b.removeAttribute("aria-busy"); say(s, "Gesendet"); };
+  });
+})();
+
+/* ===== EFFEKT 2 – Hold to Confirm ===== */
+(() => {
+  const b = $("#htc"), fill = b.querySelector(".fill"), lbl = b.querySelector(".lbl"), s = $("#htc-s");
+  const HOLD = 1000; let p = 0, dir = 0, last = 0, raf = 0, done = false;
+  const set = v => { p = clamp(v, 0, 1); fill.style.transform = `scaleX(${p})`; b.classList.toggle("filled", p > .55); };
+  const tick = t => {
+    const dt = t - (last || t); last = t;
+    set(p + dir * dt / (dir > 0 ? HOLD : HOLD / 2.5));            // zurück 2,5× schneller als hin
+    if (p >= 1 && dir > 0) { done = true; dir = 0; lbl.textContent = "Gelöscht"; say(s, "Gelöscht"); setTimeout(reset, 1800); return; }
+    if (p <= 0 && dir < 0) { dir = 0; return; }
+    raf = requestAnimationFrame(tick);
+  };
+  const go = d => { if (done) return; dir = d; last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); };
+  const reset = () => { done = false; set(0); lbl.textContent = "Halten zum Löschen"; };
+  b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); go(1); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, () => { if (dir > 0) go(-1); }));
+  b.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); go(1); } });
+  b.addEventListener("keyup", e => { if (e.key === " " || e.key === "Enter") go(-1); });
+  b.addEventListener("blur", () => { if (dir > 0) go(-1); });
+  b.addEventListener("contextmenu", e => e.preventDefault());        // langes Drücken öffnet sonst das Kontextmenü
+})();
+
+/* ===== EFFEKT 3 – Search Expand ===== */
+(() => {
+  const w = $("#se"), inp = $("#se-in"), tog = $("#se-tog"), x = $("#se-x");
+  // tatsächliche Breite als Zahl in --sw (für scaleX des Hintergrunds und den Weg der Lupe)
+  const measure = () => w.style.setProperty("--sw", w.offsetWidth); measure(); addEventListener("resize", measure);
+  const open = o => {
+    w.classList.toggle("open", o); tog.setAttribute("aria-expanded", o);
+    tog.setAttribute("aria-label", o ? "Suchen" : "Suche öffnen");
+    inp.tabIndex = o ? 0 : -1; x.tabIndex = o ? 0 : -1;
+    if (o) setTimeout(() => inp.focus(), REDUCED() ? 0 : 150); else { inp.value = ""; tog.focus(); }
+  };
+  tog.addEventListener("click", () => { if (!w.classList.contains("open")) open(true); else inp.focus(); });
+  x.addEventListener("click", () => open(false));
+  w.addEventListener("keydown", e => { if (e.key === "Escape") open(false); });
+})();
+
+/* ===== EFFEKT 4 – Magnetic Button ===== */
+(() => {
+  const area = $("#mag-area"), b = $("#mag");
+  area.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse" || REDUCED()) return;
+    const r = b.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    b.classList.add("moving"); b.style.setProperty("--mx", clamp(dx, -80, 80) + "px"); b.style.setProperty("--my", clamp(dy, -60, 60) + "px");
+  });
+  area.addEventListener("pointerleave", () => { b.classList.remove("moving"); b.style.setProperty("--mx", "0px"); b.style.setProperty("--my", "0px"); });
+})();
+
+/* ===== EFFEKT 5 – Toggle Squash ===== */
+(() => {
+  const sw = $("#sw"), k = sw.querySelector(".knob");
+  sw.addEventListener("click", () => {
+    const on = sw.getAttribute("aria-checked") !== "true";
+    sw.setAttribute("aria-checked", on);
+    if (REDUCED()) return;
+    const a = on ? 0 : 28, b = on ? 28 : 0;
+    // Mitte: Knopf 40 % breiter, Ursprung zur Bewegungsrichtung hin, damit er „gezogen“ wirkt
+    k.animate([
+      { transform: `translateX(${a}px) scaleX(1)` },
+      { transform: `translateX(${(a + b) / 2}px) scaleX(1.45)`, offset: .45 },
+      { transform: `translateX(${b}px) scaleX(.94)`, offset: .8 },
+      { transform: `translateX(${b}px) scaleX(1)` }
+    ], { duration: 380, easing: "cubic-bezier(.3,.7,.2,1)" });
+  });
+})();
+
+/* ===== EFFEKT 6 – Origin-Aware Menu ===== */
+(() => {
+  const w = $("#om"), b = $("#om-b"), m = $("#om-m"), items = [...m.querySelectorAll("[role=menuitem]")], out = $("#om-o");
+  const open = o => {
+    if (o) {
+      // Ursprung = Mitte des Auslösers relativ zum Menü (Menü sitzt links unter dem Button)
+      m.style.transformOrigin = `${b.offsetWidth / 2}px ${-8 - b.offsetHeight / 2}px`;
+    }
+    w.classList.toggle("open", o); b.setAttribute("aria-expanded", o);
+    if (o) items[0].focus(); else b.focus();
+  };
+  b.addEventListener("click", () => open(!w.classList.contains("open")));
+  b.addEventListener("keydown", e => { if (e.key === "ArrowDown") { e.preventDefault(); open(true); } });
+  m.addEventListener("keydown", e => {
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
+    if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); }
+    if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); open(false); }
+  });
+  items.forEach(it => it.addEventListener("click", () => { out.textContent = "Gewählt: " + it.textContent.trim(); open(false); }));
+  document.addEventListener("pointerdown", e => { if (w.classList.contains("open") && !w.contains(e.target)) { w.classList.remove("open"); b.setAttribute("aria-expanded", false); } });
+})();
+
+/* ===== EFFEKT 7 – Skeleton Handoff ===== */
+(() => {
+  const slot = $("#sk");
+  const load = () => { slot.classList.remove("loaded"); slot.setAttribute("aria-busy", "true");
+    setTimeout(() => { slot.classList.add("loaded"); slot.setAttribute("aria-busy", "false"); }, 1600); };
+  $("#sk-r").addEventListener("click", load); load();
+})();
+
+/* ===== EFFEKT 8 – Tab Pill Glide ===== */
+(() => {
+  const tl = $("#tabs"), pill = tl.querySelector(".pill"), tabs = [...tl.querySelectorAll("[role=tab]")], panel = $("#tp");
+  // Markierung = Leiste über die ganze Breite, sichtbar gemacht per clip-path inset(oben rechts unten links)
+  const box = t => ({ l: t.offsetLeft - 4, r: tl.clientWidth - 8 - (t.offsetLeft - 4 + t.offsetWidth) });
+  const clip = b => `inset(0 ${b.r}px 0 ${b.l}px round 10px)`;
+  let cur = 0;
+  pill.style.clipPath = clip(box(tabs[0]));
+  const select = (i, focus) => {
+    if (i === cur) return;
+    const a = box(tabs[cur]), z = box(tabs[i]), right = i > cur;
+    tabs.forEach((t, j) => { t.setAttribute("aria-selected", j === i); t.tabIndex = j === i ? 0 : -1; });
+    panel.textContent = "Ansicht: " + tabs[i].textContent; panel.setAttribute("aria-labelledby", tabs[i].id);
+    if (focus) tabs[i].focus();
+    // Stretch: die Kante in Bewegungsrichtung ist zuerst da, die andere folgt
+    const mid = right ? { l: a.l + (z.l - a.l) * .25, r: a.r + (z.r - a.r) * .85 } : { l: a.l + (z.l - a.l) * .85, r: a.r + (z.r - a.r) * .25 };
+    pill.animate([{ clipPath: clip(a) }, { clipPath: clip(mid), offset: .5 }, { clipPath: clip(z) }],
+      { duration: REDUCED() ? 1 : 360, easing: "cubic-bezier(.3,.7,.2,1)" });
+    pill.style.clipPath = clip(z); cur = i;
+  };
+  tabs.forEach((t, i) => t.addEventListener("click", () => select(i)));
+  tl.addEventListener("keydown", e => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (d) { e.preventDefault(); select((cur + d + tabs.length) % tabs.length, true); }
+    if (e.key === "Home") { e.preventDefault(); select(0, true); }
+    if (e.key === "End") { e.preventDefault(); select(tabs.length - 1, true); }
+  });
+  addEventListener("resize", () => { pill.style.clipPath = clip(box(tabs[cur])); });
+})();
+
+/* ===== EFFEKT 9 – Velocity Tilt ===== */
+(() => {
+  const area = $("#vt-a"), c = $("#vt");
+  let x = 0, y = 0, sx = 0, sy = 0, px = 0, pt = 0, v = 0, drag = false;
+  const apply = rot => { c.style.transform = `translate(${x}px,${y}px) rotate(${rot}deg)`; };
+  const bounds = () => { const a = area.getBoundingClientRect(); return { mx: a.width / 2 - 66, my: a.height / 2 - 46 }; };
+  c.addEventListener("pointerdown", e => { drag = true; c.setPointerCapture(e.pointerId); c.classList.add("drag"); sx = e.clientX - x; sy = e.clientY - y; px = e.clientX; pt = e.timeStamp; v = 0; });
+  c.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const b = bounds(); x = clamp(e.clientX - sx, -b.mx, b.mx); y = clamp(e.clientY - sy, -b.my, b.my);
+    const dt = Math.max(1, e.timeStamp - pt);
+    v = v * .7 + ((e.clientX - px) / dt) * .3;                       // geglättete Geschwindigkeit in px/ms
+    px = e.clientX; pt = e.timeStamp;
+    apply(REDUCED() ? 0 : clamp(v * 12, -18, 18));
+  });
+  const end = () => { if (!drag) return; drag = false; c.classList.remove("drag"); apply(0); }; // aufrichten (Feder-Transition)
+  c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
+  c.addEventListener("keydown", e => {
+    const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (!d) return;
+    e.preventDefault(); const b = bounds(); x = clamp(x + d[0], -b.mx, b.mx); y = clamp(y + d[1], -b.my, b.my);
+    apply(REDUCED() ? 0 : d[0] / 2); clearTimeout(c._t); c._t = setTimeout(() => apply(0), 120);
+  });
+})();
+
+/* ===== EFFEKT 10 – Liquid Heart ===== */
+(() => {
+  const b = $("#lh"), cnt = $("#lh-c"); let n = 128;
+  b.addEventListener("click", () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", on); n += on ? 1 : -1; cnt.textContent = n + " Likes";
+    if (on && !REDUCED()) b.animate([{ transform: "scale(1)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: 300, easing: "ease-out" });
+  });
+})();
+
+/* ===== EFFEKT 11 – Dark Mode Wipe ===== */
+(() => {
+  const b = $("#dm"), root = document.documentElement;
+  const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const label = () => { const d = isDark(); b.setAttribute("aria-pressed", d); b.querySelector("span").textContent = d ? "Hell" : "Dunkel"; b.querySelector("use").setAttribute("href", d ? "#i-sun" : "#i-moon"); };
+  label();
+  b.addEventListener("click", () => {
+    const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const R = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)); // Radius bis zur fernsten Ecke
+    const flip = () => { root.dataset.theme = isDark() ? "light" : "dark"; label(); };
+    if (REDUCED()) { flip(); return; }
+    if (document.startViewTransition) {
+      const t = document.startViewTransition(flip);
+      t.ready.then(() => root.animate({ clipPath: [`circle(0 at ${cx}px ${cy}px)`, `circle(${R}px at ${cx}px ${cy}px)`] },
+        { duration: 550, easing: "cubic-bezier(.4,0,.2,1)", pseudoElement: "::view-transition-new(root)" }));
+    } else {
+      // Fallback: Kreis in der neuen Hintergrundfarbe wächst per scale, danach wird umgeschaltet
+      const o = document.createElement("div"); o.className = "wipe-fallback";
+      o.style.left = cx + "px"; o.style.top = cy + "px";
+      o.style.background = isDark() ? "oklch(98.2% 0.003 250)" : "oklch(17% 0.01 260)";
+      document.body.appendChild(o);
+      o.animate([{ transform: "translate(-50%,-50%) scale(0)" }, { transform: `translate(-50%,-50%) scale(${R / 10})` }], { duration: 500, easing: "cubic-bezier(.4,0,.2,1)" })
+        .onfinish = () => { flip(); o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).onfinish = () => o.remove(); };
+    }
+  });
+})();
+
+/* ===== EFFEKT 12 – Number Odometer ===== */
+(() => {
+  const el = $("#odo"), s = $("#odo-s");
+  const fmt = v => v.toLocaleString("de-DE") + " €";
+  function render(text) {
+    const chars = [...text];
+    // Struktur neu bauen, wenn sich Länge oder Trennzeichen ändern; sonst nur Spalten verschieben
+    const sig = chars.map(c => /\d/.test(c) ? "d" : c).join("");
+    if (el.dataset.sig !== sig) {
+      el.innerHTML = chars.map(c => /\d/.test(c)
+        ? `<span class="col"><span class="strip">${"0123456789".split("").map(d => `<span>${d}</span>`).join("")}</span></span>`
+        : `<span class="sep">${c === " " ? "&nbsp;" : c}</span>`).join("");
+      el.dataset.sig = sig;
+    }
+    const strips = el.querySelectorAll(".strip"); let i = 0;
+    chars.forEach(c => { if (/\d/.test(c)) strips[i++].style.transform = `translateY(${-Number(c)}em)`; });
+    s.textContent = text;
+  }
+  let v = 12480; render(fmt(v));
+  $("#odo-b").addEventListener("click", () => { v = Math.max(1000, Math.round(v + (Math.random() - .35) * 9000)); render(fmt(v)); });
+})();
+
+/* ===== EFFEKT 13 – Text Decode ===== */
+(() => {
+  const el = $("#td"), TEXT = el.getAttribute("aria-label"), POOL = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&*+?";
+  const run = () => {
+    el.innerHTML = [...TEXT].map(c => `<span class="ch" aria-hidden="true">${c === " " ? "&nbsp;" : c}</span>`).join("");
+    if (REDUCED()) return;
+    const spans = [...el.children], start = performance.now();
+    const tick = t => {
+      let open = 0;
+      spans.forEach((sp, i) => {
+        if (TEXT[i] === " ") return;
+        const settle = 250 + i * 45;                                 // jedes Zeichen steht etwas später
+        if (t - start < settle) { open++; if (Math.random() < .5) { sp.textContent = POOL[Math.random() * POOL.length | 0]; } sp.classList.add("scr"); }
+        else { sp.textContent = TEXT[i]; sp.classList.remove("scr"); }
+      });
+      if (open) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  $("#td-b").addEventListener("click", run); run();
+})();
+
+/* ===== EFFEKT 14 – Drag Lift ===== */
+(() => {
+  const list = $("#dl"), s = $("#dl-s");
+  let li = null, startY = 0, from = 0, to = 0, h = 0, kb = false;
+  const items = () => [...list.children];
+  // Die anderen Karten weichen per translateY aus, solange die gezogene über ihnen schwebt
+  const shift = () => items().forEach((it, i) => {
+    if (it === li) return;
+    let d = 0; if (from < to && i > from && i <= to) d = -h; if (from > to && i < from && i >= to) d = h;
+    it.style.transform = d ? `translateY(${d}px)` : "";
+  });
+  const drop = () => {
+    const all = items();
+    // FLIP: sichtbare Positionen merken (inkl. Verschiebung), Transforms lösen, DOM umsortieren, von alt nach neu animieren
+    const first = new Map(all.map(it => [it, it.getBoundingClientRect().top]));
+    all.forEach(it => { it.style.transform = ""; });
+    li.classList.remove("lift"); li.style.removeProperty("--dy");
+    const ref = all[to]; if (to > from) ref.after(li); else ref.before(li);
+    if (!REDUCED()) items().forEach(it => { const d = first.get(it) - it.getBoundingClientRect().top; if (d) it.animate([{ transform: `translateY(${d}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" }); });
+    say(s, `${li.querySelector("span").textContent} abgelegt an Position ${to + 1} von ${all.length}.`);
+    li = null; kb = false;
+  };
+  list.addEventListener("pointerdown", e => {
+    const hd = e.target.closest(".h"); if (!hd) return;
+    li = hd.closest("li"); from = to = items().indexOf(li); h = li.offsetHeight + 8; startY = e.clientY;
+    hd.setPointerCapture(e.pointerId); li.classList.add("lift");
+  });
+  list.addEventListener("pointermove", e => {
+    if (!li || kb) return;
+    const dy = e.clientY - startY; li.style.setProperty("--dy", dy + "px");
+    to = clamp(from + Math.round(dy / h), 0, items().length - 1); shift();
+  });
+  list.addEventListener("pointerup", () => { if (li && !kb) drop(); });
+  list.addEventListener("pointercancel", () => { if (li && !kb) { to = from; drop(); } });
+  // Tastatur: Leertaste hebt an/legt ab, Pfeile verschieben, Escape bricht ab
+  list.addEventListener("keydown", e => {
+    const hd = e.target.closest(".h"); if (!hd) return;
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (!kb) { li = hd.closest("li"); from = to = items().indexOf(li); h = li.offsetHeight + 8; kb = true; li.classList.add("lift"); say(s, `${li.querySelector("span").textContent} angehoben. Position ${from + 1}.`); }
+      else drop();
+    } else if (kb && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault(); to = clamp(to + (e.key === "ArrowDown" ? 1 : -1), 0, items().length - 1);
+      li.style.setProperty("--dy", (to - from) * h + "px"); shift(); say(s, `Position ${to + 1}`);
+    } else if (kb && e.key === "Escape") { to = from; drop(); }
+  });
+})();
+
+/* ===== EFFEKT 15 – Avatar Fan-Out ===== */
+(() => {
+  const b = $("#af");
+  b.addEventListener("click", () => b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true"));
+  b.addEventListener("focus", () => b.setAttribute("aria-expanded", "true"));
+  b.addEventListener("blur", () => b.setAttribute("aria-expanded", "false"));
+})();
+
+/* ===== EFFEKT 16 – Toast Stack ===== */
+(() => {
+  const st = $("#ts"), tog = $("#ts-tog"), MSG = ["Gespeichert", "Datei hochgeladen", "Einladung verschickt", "Backup erstellt", "3 neue Kommentare"];
+  let open = false, n = 0;
+  const layout = () => {
+    const ts = [...st.children].reverse();                          // neueste zuerst
+    ts.forEach((t, i) => {
+      const y = open ? -i * (t.offsetHeight + 8) : -i * 10, s = open ? 1 : 1 - i * .05;
+      t.style.transform = `translateY(${y}px) scale(${s})`; t.style.opacity = !open && i > 2 ? 0 : 1; t.style.zIndex = 100 - i;
+      t.inert = !open && i > 0;                                        // gestapelt: nur die vorderste bedienbar
+    });
+  };
+  const add = () => {
+    const t = document.createElement("div"); t.className = "t"; t.setAttribute("role", "status");
+    t.innerHTML = `<span class="dot" aria-hidden="true"></span><span>${MSG[n++ % MSG.length]}</span><button class="x" aria-label="Meldung schließen"><svg class="i"><use href="#i-x"/></svg></button>`;
+    t.style.transform = "translateY(20px) scale(.96)"; t.style.opacity = 0; st.appendChild(t);
+    if (st.children.length > 5) st.firstElementChild.remove();
+    requestAnimationFrame(() => requestAnimationFrame(layout));      // erst einfügen, dann reinfahren
+    t.querySelector(".x").addEventListener("click", () => { t.style.opacity = 0; t.style.transform += " translateX(30px)"; setTimeout(() => { t.remove(); layout(); }, 250); });
+  };
+  $("#ts-add").addEventListener("click", add);
+  tog.addEventListener("click", () => { open = !open; tog.setAttribute("aria-expanded", open); tog.textContent = open ? "Zuklappen" : "Aufklappen"; layout(); });
+  add(); add();
+})();
+
+/* ===== EFFEKT 17 – Swipe Actions ===== */
+(() => {
+  const ul = $("#swl"), s = $("#swl-s"), OPEN = -144;
+  const data = [["Rechnung März", "vor 2 Std."], ["Team-Meeting", "gestern"], ["Reiseplanung", "Mo."]];
+  ul.innerHTML = data.map(([t, d]) => `<li><div class="acts"><button class="arch" tabindex="-1"><svg class="i"><use href="#i-archive"/></svg>Archivieren</button><button class="del" tabindex="-1"><svg class="i"><use href="#i-trash"/></svg>Löschen</button></div>
+    <div class="front" tabindex="0" aria-label="${t}, ${d}. Pfeil links zeigt Aktionen."><div><b>${t}</b><small>${d}</small></div></div></li>`).join("");
+  const setOpen = (li, o) => {
+    const f = li.querySelector(".front"); f.style.transform = o ? `translateX(${OPEN}px)` : ""; li.dataset.open = o ? 1 : "";
+    if (o) li.classList.add("reveal"); else setTimeout(() => { if (!li.dataset.open) li.classList.remove("reveal"); }, 320);
+    li.querySelectorAll(".acts button").forEach(b => b.tabIndex = o ? 0 : -1);
+  };
+  const remove = (li, what) => {
+    say(s, `${li.querySelector("b").textContent} ${what}`);
+    li.style.transition = "opacity .2s, transform .2s"; li.style.opacity = 0; li.style.transform = "translateX(-30px)";
+    setTimeout(() => collapseRemove(li), 200);
+  };
+  ul.addEventListener("click", e => { const b = e.target.closest(".acts button"); if (b) remove(b.closest("li"), b.classList.contains("del") ? "gelöscht" : "archiviert"); });
+  let cur = null, x0 = 0, base = 0, dx = 0, horiz = null;
+  ul.addEventListener("pointerdown", e => { const f = e.target.closest(".front"); if (!f) return;
+    cur = f; x0 = e.clientX; cur._y0 = e.clientY; base = f.closest("li").dataset.open ? OPEN : 0; dx = 0; horiz = null; });
+  ul.addEventListener("pointermove", e => {
+    if (!cur) return;
+    if (horiz === null) { const ax = Math.abs(e.clientX - x0), ay = Math.abs(e.clientY - cur._y0); if (ax + ay < 6) return; horiz = ax > ay; if (horiz) { cur.setPointerCapture(e.pointerId); cur.classList.add("drag"); cur.closest("li").classList.add("reveal"); } }
+    if (!horiz) return;
+    dx = e.clientX - x0; let p = base + dx; if (p > 0) p = p * .2; if (p < OPEN) p = OPEN + (p - OPEN) * .3; // Widerstand an den Enden
+    cur.style.transform = `translateX(${p}px)`;
+  });
+  const up = () => { if (!cur) return; cur.classList.remove("drag"); if (horiz) setOpen(cur.closest("li"), base + dx < OPEN / 2); cur = null; };
+  ul.addEventListener("pointerup", up); ul.addEventListener("pointercancel", up);
+  ul.addEventListener("keydown", e => { const f = e.target.closest(".front"); if (!f) return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); setOpen(f.closest("li"), true); f.closest("li").querySelector(".arch").focus(); }
+    if (e.key === "ArrowRight" || e.key === "Escape") setOpen(f.closest("li"), false); });
+  ul.addEventListener("keydown", e => { const b = e.target.closest(".acts button"); if (b && (e.key === "Escape" || e.key === "ArrowRight")) { const li = b.closest("li"); setOpen(li, false); li.querySelector(".front").focus(); } });
+})();
+
+/* ===== EFFEKT 18 – Checkmark Draw ===== */
+(() => {
+  const w = $("#cd"), f = $("#cd-f");
+  f.addEventListener("submit", e => { e.preventDefault(); w.classList.add("sent"); $("#cd-r").focus(); });
+  $("#cd-r").addEventListener("click", () => { w.classList.remove("sent"); f.reset(); });
+})();
+
+/* ===== EFFEKT 19 – Carousel Depth ===== */
+(() => {
+  const t = $("#cs-t"), CITIES = [["Lissabon", 40], ["Kyoto", 350], ["Oslo", 230], ["Marrakesch", 60], ["Wien", 300], ["Reykjavík", 200]];
+  t.innerHTML = CITIES.map(([n, h], i) => `<div class="it" role="group" aria-roledescription="Folie" aria-label="${i + 1} von ${CITIES.length}: ${n}" style="background:linear-gradient(in oklch 160deg,oklch(68% 0.13 ${h}),oklch(48% 0.12 ${h + 40}))">${n}</div>`).join("");
+  const items = [...t.children];
+  let raf = 0;
+  const update = () => {
+    raf = 0; const mid = t.scrollLeft + t.clientWidth / 2;
+    items.forEach(it => {
+      const d = clamp(Math.abs(it.offsetLeft + it.offsetWidth / 2 - mid) / (it.offsetWidth + 4), 0, 2); // 0 = Mitte, 1 = Nachbar
+      it.style.transform = `scale(${1 - d * .16})`; it.style.opacity = 1 - d * .3;
+    });
+    const max = t.scrollWidth - t.clientWidth;
+    t.dataset.fade = (t.scrollLeft > 4 ? "l" : "") + (t.scrollLeft < max - 4 ? "r" : "");
+  };
+  t.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+  const step = d => t.scrollBy({ left: d * (items[0].offsetWidth + 4), behavior: REDUCED() ? "auto" : "smooth" });
+  $("#cs-p").addEventListener("click", () => step(-1)); $("#cs-n").addEventListener("click", () => step(1));
+  t.addEventListener("keydown", e => { if (e.key === "ArrowRight") { e.preventDefault(); step(1); } if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); } });
+  addEventListener("resize", update); update();
+})();
+
+/* ===== EFFEKT 20 – Delete Collapse =====
+   collapseRemove(el): Element entfernen und die Nachfolger per FLIP (nur translateY) nachrücken lassen.
+   Wird auch von Effekt 17 genutzt. */
+function collapseRemove(el, done) {
+  const parent = el.parentElement, sibs = [...parent.children].filter(c => c !== el);
+  const before = new Map(sibs.map(c => [c, c.getBoundingClientRect().top]));
+  el.remove();
+  if (!REDUCED()) sibs.forEach(c => { const d = before.get(c) - c.getBoundingClientRect().top;
+    if (d) c.animate([{ transform: `translateY(${d}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" }); });
+  if (done) done();
+}
+(() => {
+  const ul = $("#dc"), s = $("#dc-s"), ITEMS = ["Milch", "Brot", "Äpfel", "Kaffee", "Pasta"];
+  const fill = () => { ul.innerHTML = ITEMS.map(t => `<li><span>${t}</span><button aria-label="${t} löschen"><svg class="i"><use href="#i-trash"/></svg></button></li>`).join(""); };
+  ul.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const li = b.closest("li"), next = li.nextElementSibling || li.previousElementSibling;
+    li.classList.add("out"); say(s, li.querySelector("span").textContent + " gelöscht");
+    setTimeout(() => collapseRemove(li, () => { if (next) next.querySelector("button").focus(); }), REDUCED() ? 0 : 200);
+  });
+  $("#dc-r").addEventListener("click", fill); fill();
+})();
+</script>
+</body>
+</html>

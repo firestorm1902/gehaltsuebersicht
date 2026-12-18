@@ -39,6 +39,86 @@
     };
   };
 
+  // ===== Bewegungs-Helfer für alle Apps (Vorlage: /animationen/) =====
+  // Alle respektieren prefers-reduced-motion und animieren nur transform/opacity (Ausnahme: clip-path bei glide).
+  function RM() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  var FX = window.APPFX = {};
+
+  // Delete Collapse über ein Neuzeichnen hinweg (FLIP): Element ausblenden, mutate() ausführen (darf die Liste
+  // neu rendern), danach rutschen die übrigen Einträge von ihrer alten an die neue Position.
+  // items(): liefert [[schlüssel, element], …] der aktuellen Liste.
+  FX.removeAndClose = function (el, items, mutate) {
+    var go = function () {
+      var before = {}; items().forEach(function (it) { before[it[0]] = it[1].getBoundingClientRect().top; });
+      var res = mutate();
+      var after = function () {
+        if (RM()) return;
+        items().forEach(function (it) { var d = before[it[0]] - it[1].getBoundingClientRect().top;
+          if (d && isFinite(d)) it[1].animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+      };
+      if (res && res.then) res.then(after); else after();
+    };
+    if (!el || RM()) { go(); return; }
+    el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).onfinish = go;
+  };
+
+  // Hold to Confirm: Knopf füllt sich beim Halten (Maus, Finger, Leertaste/Enter), beim Loslassen läuft es zurück.
+  FX.hold = function (btn, onConfirm, ms) {
+    ms = ms || 900;
+    var fill = document.createElement('span'); fill.className = 'fx-hold-fill'; fill.setAttribute('aria-hidden', 'true');
+    btn.classList.add('fx-hold'); btn.prepend(fill);
+    var p = 0, dir = 0, last = 0, raf = 0;
+    var set = function (v) { p = Math.min(1, Math.max(0, v)); fill.style.transform = 'scaleX(' + p + ')'; };
+    var tick = function (t) {
+      var dt = t - (last || t); last = t; set(p + dir * dt / (dir > 0 ? ms : ms / 2.5));
+      if (p >= 1 && dir > 0) { dir = 0; onConfirm(); setTimeout(function () { set(0); }, 450); return; }
+      if (p <= 0 && dir < 0) { dir = 0; return; }
+      raf = requestAnimationFrame(tick);
+    };
+    var go = function (d) { dir = d; last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); };
+    btn.addEventListener('pointerdown', function (e) { btn.setPointerCapture(e.pointerId); go(1); });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(function (ev) { btn.addEventListener(ev, function () { if (dir > 0) go(-1); }); });
+    btn.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); go(1); } });
+    btn.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') go(-1); });
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  };
+
+  // Number Odometer: Ziffern rollen einzeln auf den neuen Wert. Text bleibt für Screenreader im aria-label.
+  FX.odometer = function (el, text) {
+    var chars = Array.from(String(text)), sig = chars.map(function (c) { return /\d/.test(c) ? 'd' : c; }).join('');
+    var fresh = el.dataset.odo !== sig;
+    if (fresh) {
+      el.innerHTML = '<span aria-hidden="true" class="fx-odo">' + chars.map(function (c) {
+        return /\d/.test(c) ? '<span class="col"><span class="strip">' + '0123456789'.split('').map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</span></span>'
+          : '<span>' + (c === ' ' ? '&nbsp;' : c) + '</span>'; }).join('') + '</span>';
+      el.dataset.odo = sig;
+    }
+    el.setAttribute('aria-label', text);
+    var strips = el.querySelectorAll('.strip'), i = 0;
+    chars.forEach(function (c) { if (/\d/.test(c)) { var s = strips[i++]; if (fresh) { s.style.transition = 'none'; s.style.transform = 'translateY(' + (-1.15 * Number(c)) + 'em)'; s.offsetWidth; s.style.transition = ''; } else s.style.transform = 'translateY(' + (-1.15 * Number(c)) + 'em)'; } });
+  };
+
+  // Tab Pill Glide: Markierung gleitet zum aktiven Knopf, vordere Kante zuerst (Stretch).
+  // container: Leiste; active: Selektor des aktiven Knopfs. Nach jedem (Neu-)Zeichnen aufrufen.
+  FX.glide = function (container, active) {
+    if (!container) return;
+    var btn = container.querySelector(active); if (!btn) return;
+    container.classList.add('fx-glide');
+    var pill = container.querySelector(':scope > .fx-pill');
+    if (!pill) { pill = document.createElement('span'); pill.className = 'fx-pill'; pill.setAttribute('aria-hidden', 'true'); container.prepend(pill); }
+    pill.style.width = container.scrollWidth + 'px'; pill.style.height = container.scrollHeight + 'px';
+    var W = container.scrollWidth, H = container.scrollHeight;
+    var cs = getComputedStyle(btn), rad = cs.borderTopLeftRadius;
+    var box = { l: btn.offsetLeft, r: W - btn.offsetLeft - btn.offsetWidth, t: btn.offsetTop, b: H - btn.offsetTop - btn.offsetHeight };
+    var clip = function (x) { return 'inset(' + x.t + 'px ' + x.r + 'px ' + x.b + 'px ' + x.l + 'px round ' + rad + ')'; };
+    var prev = container._fxBox; container._fxBox = box;
+    pill.style.clipPath = clip(box);
+    if (!prev || RM() || (prev.l === box.l && prev.t === box.t) || prev.t !== box.t) return; // Zeilenwechsel: springen statt gleiten
+    var right = box.l > prev.l;
+    var mid = { t: box.t, b: box.b, l: prev.l + (box.l - prev.l) * (right ? .25 : .85), r: prev.r + (box.r - prev.r) * (right ? .85 : .25) };
+    pill.animate([{ clipPath: clip(prev) }, { clipPath: clip(mid), offset: .5 }, { clipPath: clip(box) }], { duration: 340, easing: 'cubic-bezier(.3,.7,.2,1)' });
+  };
+
   // ===== Waagerechte Scroll-Leisten: Rand weich ausblenden, nur dort, wo noch Inhalt kommt =====
   // Elemente mit der Klasse .fade-x bekommen data-fade="l", "r" oder "lr".
   function updFade(el) {
@@ -92,6 +172,14 @@
     '.ico-b{--ico-stroke:2}' +
     // Suchfeld mit Lupe (statt Emoji im Platzhalter)
     'input.ico-search.ico-search{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23868e94%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m21%2021-4.34-4.34%22%2F%3E%20%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%228%22%2F%3E%3C%2Fsvg%3E")!important;background-repeat:no-repeat!important;background-position:12px 50%!important;background-size:16px 16px!important;padding-left:36px!important}' +
+    // Bewegungs-Helfer
+    '.fx-hold{position:relative;overflow:hidden;isolation:isolate;touch-action:none;-webkit-user-select:none;user-select:none}' +
+    '.fx-hold-fill{position:absolute;inset:0;background:rgb(255 255 255 / 0.28);transform:scaleX(0);transform-origin:left;z-index:-1;pointer-events:none}' +
+    '.fx-odo{display:inline-flex;white-space:nowrap;font-variant-numeric:tabular-nums}.fx-odo>span{display:inline-block;height:1.15em;line-height:1.15em}.fx-odo .col{overflow:hidden}' +
+    '.fx-odo .strip{display:flex;flex-direction:column;transition:transform .7s cubic-bezier(.2,.8,.2,1)}.fx-odo .strip>span{height:1.15em}' +
+    '.fx-glide{position:relative}.fx-glide>.fx-pill{position:absolute;left:0;top:0;background:var(--fx-pill,var(--g-acc,currentColor));pointer-events:none;z-index:0}' +
+    '.fx-glide>:not(.fx-pill){position:relative;z-index:1}' +
+    '@media (prefers-reduced-motion:reduce){.fx-odo .strip{transition:none}}' +
     // Weiche Kanten an Scroll-Leisten
     '.fade-x[data-fade=r]{-webkit-mask-image:linear-gradient(to right,#000 90%,transparent);mask-image:linear-gradient(to right,#000 90%,transparent)}' +
     '.fade-x[data-fade=l]{-webkit-mask-image:linear-gradient(to right,transparent,#000 10%);mask-image:linear-gradient(to right,transparent,#000 10%)}' +
@@ -132,11 +220,28 @@
   menu.innerHTML = grid + '</div><button type="button" class="rs">Knopf zurücksetzen</button>';
 
   // Menü neben dem Knopf öffnen (links/rechts, oberhalb/unterhalb – je nachdem, wo der Knopf liegt)
+  // Menü wächst aus dem App-Knopf heraus (Origin-Aware Menu) und schrumpft beim Schließen dorthin zurück
+  function menuOrigin() {
+    var f = fab.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    return (f.left + f.width / 2 - m.left) + 'px ' + (f.top + f.height / 2 - m.top) + 'px';
+  }
   function setOpen(o) {
-    menu.classList.toggle('open', o); bg.classList.toggle('open', o);
+    var was = menu.classList.contains('open');
+    if (!o && was && !RM()) {
+      menu.style.transformOrigin = menuOrigin();
+      var a = menu.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.4)' }], { duration: 160, easing: 'cubic-bezier(.4,0,1,1)' });
+      bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 });
+      a.onfinish = function () { if (fab.getAttribute('aria-expanded') === 'false') { menu.classList.remove('open'); bg.classList.remove('open'); } };
+    } else { menu.classList.toggle('open', o); bg.classList.toggle('open', o); }
     if (fab.getAttribute('aria-expanded') !== (o ? 'true' : 'false')) swapIcon(fab.querySelector('svg'), o ? 'x' : 'layout-grid'); // Menü ↔ Schließen
     fab.setAttribute('aria-expanded', o ? 'true' : 'false');
     if (!o) return;
+    if (!was) requestAnimationFrame(function () {
+      if (RM()) { menu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 }); return; }
+      menu.style.transformOrigin = menuOrigin();
+      menu.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+    });
     menu.classList.toggle('moved', !!loadPos());
     var r = fab.getBoundingClientRect();
     if (r.left + r.width / 2 < innerWidth / 2) { menu.style.left = '16px'; menu.style.right = 'auto'; }
