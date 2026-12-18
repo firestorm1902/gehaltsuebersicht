@@ -166,7 +166,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.17.0";
+const VERSION = "1.17.1";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -703,7 +703,7 @@ function vOverview(v, year){
     <div class="tiles" id="hSum" style="margin:10px 0 0"></div>
     <h3 class="sub">Gesamtsumme</h3><div id="cHist"></div>
     <h3 class="sub">Gewinn/Verlust</h3><div id="cPnl"></div>
-    <p class="note">Gesamtsumme = Wert deiner Positionen am Monatsende, Einstand = was dafür bezahlt wurde. Gewinn/Verlust = Kursgewinn der offenen Positionen plus realisierte Gewinne (ohne Dividenden und Zinsen). Vergangene Monate rechnet die App mit echten Schlusskursen: ETFs und Aktien von Eulerpool (ca. 2 Jahre, wöchentlich vom GitHub-Job geholt), Krypto von CoinGecko (ca. 1 Jahr). Wo es keinen Kurs gibt, nimmt sie den letzten eigenen Kauf- oder Verkaufskurs; solche Monate sind im Info-Kästchen als „geschätzt“ markiert.</p>
+    <p class="note">Gesamtsumme = Wert deiner Positionen am Monatsende, Einstand = was dafür bezahlt wurde. Gewinn/Verlust = Kursgewinn der offenen Positionen plus realisierte Gewinne (ohne Dividenden und Zinsen). Vergangene Monate rechnet die App mit echten Schlusskursen: ETFs und Aktien von Eulerpool (ca. 2 Jahre, werktags abends vom GitHub-Job geholt), Krypto von CoinGecko (ca. 1 Jahr). Wo es keinen Kurs gibt, nimmt sie den letzten eigenen Kauf- oder Verkaufskurs; solche Monate sind im Info-Kästchen als „geschätzt“ markiert.</p>
   </div>
   <div class="card"><h2>Erträge pro Monat</h2><div id="c1"></div></div>`;
   if(year === "alle") rememberToday();
@@ -860,12 +860,15 @@ async function fetchLivePrices(showResult){
   const btn = $("#liveBtn"); if(btn){ btn.disabled = true; btn.textContent = "Lade Kurse …"; }
   const msgs = []; let nCrypto = 0, nFonds = 0;
   STATE.live = STATE.live || {};
-  const H = analyse(STATE.rows, "alle").holdings;
+  const AA = analyse(STATE.rows, "alle"), H = AA.holdings;
+  // Kursverlauf laden: daraus kennt die App die Handelswährung jedes ETFs (Abgleich mit all deinen Käufen)
+  try{ await loadPriceHistory(AA.all); }catch(e){}
   // 1) ETFs/Aktien: kurse.json, die der GitHub-Job stündlich von Eulerpool holt (gleiche Seite, keine Anfrage nach außen)
   try{
     const res = await fetch("../kurse.json", {cache:"no-store"});
     if(!res.ok) throw new Error("kurse.json fehlt (" + res.status + ")");
     const kj = await res.json(), k = kj.kurse || {};
+    if(kj.hinweis) msgs.push(kj.hinweis + ".");
     const fehlt = [], unplaus = [], unsicher = [];
     H.filter(h => !/CRYPTO/i.test(h.assetClass || "")).forEach(h => {
       const e = k[(h.symbol || "").toUpperCase()];
@@ -876,7 +879,10 @@ async function fetchLivePrices(showResult){
       const days = h.lastDate ? (Date.now() - Date.parse(h.lastDate)) / 864e5 : 9999;
       const ref = h.lastPrice > 0 && days <= 60 ? h.lastPrice : 0;
       let preis = 0;
-      if(e && e.kandidaten){
+      const hp = HISTPX && HISTPX[h.key];
+      if(e && e.kandidaten && hp && hp.ccy && e.kandidaten[hp.ccy] > 0){
+        preis = e.kandidaten[hp.ccy]; // Währung aus dem Abgleich des Kursverlaufs mit deinen Käufen
+      } else if(e && e.kandidaten){
         if(!ref){ unsicher.push(h.name); return; }
         const dev = v => Math.abs(v / ref - 1);
         const c = Object.values(e.kandidaten).filter(v => v > 0).sort((a, b) => dev(a) - dev(b));

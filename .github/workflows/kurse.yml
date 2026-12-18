@@ -2,18 +2,15 @@ name: Kurse holen
 
 on:
   schedule:
-    # werktags stündlich zwischen ca. 8 und 23 Uhr deutscher Zeit (Angaben in UTC)
-    - cron: '17 6-21 * * 1-5'
+    # werktags einmal abends (22:37 deutscher Winterzeit, Angabe in UTC). Öfter geht nicht:
+    # der kostenlose Eulerpool-Plan erlaubt 1.000 Anfragen im Monat, ein Lauf braucht ca. 18.
+    - cron: '37 21 * * 1-5'
   workflow_dispatch:
     inputs:
       probe:
         description: 'Nur testen: Kennungen kommagetrennt (leer = normaler Lauf)'
         required: false
         default: ''
-      verlauf:
-        description: 'Kursverlauf (2 Jahre) jetzt neu laden'
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -25,26 +22,18 @@ concurrency:
 jobs:
   kurse:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Kurse von Eulerpool laden
+      - name: Kurse und Kursverlauf von Eulerpool laden
         run: node .github/scripts/kurse.mjs
         env:
           EULERPOOL_API_KEY: ${{ secrets.EULERPOOL_API_KEY }}
           KURSE_DEBUG: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
           KURSE_PROBE: ${{ github.event.inputs.probe }}
-      - name: Kursverlauf laden (höchstens einmal pro Woche)
-        if: ${{ github.event.inputs.probe == '' || github.event.inputs.probe == null }}
-        continue-on-error: true
-        run: node .github/scripts/verlauf.mjs
-        env:
-          EULERPOOL_API_KEY: ${{ secrets.EULERPOOL_API_KEY }}
-          KURSE_DEBUG: '0'
-          VERLAUF_FORCE: ${{ github.event.inputs.verlauf == 'true' && '1' || '0' }}
       - name: kurse.json speichern
         run: |
           git config user.name "kurse-bot"
