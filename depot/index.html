@@ -87,7 +87,7 @@ td:first-child{white-space:nowrap}
 .chart text{fill:var(--text2);font-size:11px}
 .legend{display:flex;gap:14px;font-size:13px;color:var(--text2);margin:4px 0 8px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-#tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);padding:6px 9px;border-radius:6px;font-size:12px;line-height:1.4;z-index:10;display:none;white-space:nowrap}
+#tip{position:absolute;pointer-events:none;background:var(--text);color:var(--surface);padding:6px 9px;border-radius:6px;font-size:12px;line-height:1.4;z-index:10;display:none;white-space:nowrap}
 .pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--border);color:var(--text2)}
 .note{font-size:13px;color:var(--text2);border-left:3px solid var(--border);padding:2px 0 2px 10px;margin:8px 0}
 .hidden{display:none!important}
@@ -108,6 +108,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 .tile .v{font:400 clamp(20px,5vw,26px)/1.25 var(--g-serif)}
 .pill{border:0;background:var(--g-soft);color:var(--g-acc)}
 .pill{font:600 12px/1.6 var(--g-sans);vertical-align:middle}
+.hit[data-i]{cursor:pointer}.hit[data-i].pinned{fill:var(--g-ink);fill-opacity:.08}
 @media (max-width:640px){.card{padding:14px 0 6px}.tablewrap tr{border:0;background:var(--g-card)}.tile .v{font-size:20px}header.top h1{font-size:30px}}
 </style>
 </head>
@@ -159,7 +160,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.11.0";
+const VERSION = "1.12.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -365,9 +366,24 @@ function analyse(rows, year){
 
 /* ================= Diagramme (SVG, ohne externe Bibliotheken) ================= */
 const tip = $("#tip");
-function showTip(e, html){ tip.innerHTML = html; tip.style.display = "block";
-  const x = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8); tip.style.left = x + "px"; tip.style.top = (e.clientY - tip.offsetHeight - 10) + "px"; }
-function hideTip(){ tip.style.display = "none"; }
+// Info-Kästchen: Maus darüber = kurz anzeigen; Antippen/Klicken = stehen lassen, bis woanders getippt wird
+let tipPin = null, tipUnpin = null;
+function showTip(e, html, force){
+  if(tipPin && !force) return; // festgehaltenes Kästchen nicht durch Darüberfahren ersetzen
+  tip.innerHTML = html; tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  const x = Math.max(scrollX + 8, Math.min(e.pageX + 12, scrollX + innerWidth - w - 8));
+  let y = e.pageY - h - 10; if(y < scrollY + 4) y = e.pageY + 16;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip(force){
+  if(tipPin && !force) return;
+  tip.style.display = "none";
+  if(tipPin){ tipPin.classList.remove("pinned"); const u = tipUnpin; tipPin = tipUnpin = null; if(u) u(); }
+}
+function pinTip(el, onUnpin){ if(tipPin && tipPin !== el) hideTip(true); tipPin = el; tipUnpin = onUnpin || null; el.classList.add("pinned"); }
+// Tippen außerhalb eines Diagramms schließt das festgehaltene Kästchen
+document.addEventListener("click", e => { if(tipPin && !(e.target.closest && e.target.closest(".hit"))) hideTip(true); }, true);
 function niceMax(v){ if(v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for(const m of [1,2,2.5,5,10]) if(m*p >= v) return m*p; return 10*p; }
 const axisFmt = v => Math.abs(v) >= 1000 ? (v/1000).toLocaleString("de-DE",{maximumFractionDigits:1}) + " T€" : v.toLocaleString("de-DE",{maximumFractionDigits:Math.abs(v)<10?1:0}) + " €";
 
@@ -398,9 +414,11 @@ function barChart(el, labels, series, opts = {}){
   s += `<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--text2)" stroke-width="1"/></svg>`;
   el.innerHTML = (series.length > 1 ? `<div class="legend">${series.map(se=>`<span><i style="background:${se.color}"></i>${esc(se.name)}</span>`).join("")}</div>` : "") + `<div class="chart">${s}</div>`;
   el.querySelectorAll(".hit").forEach(h => {
-    h.addEventListener("pointermove", e => { const i = +h.dataset.i;
-      showTip(e, `<b>${esc(labels[i])}</b><br>` + series.map(se => `${series.length>1?esc(se.name)+": ":""}${fmtE(se.values[i])}`).join("<br>") + (series.length>1?`<br>Summe: ${fmtE(series.reduce((a,se)=>a+se.values[i],0))}`:"")); });
-    h.addEventListener("pointerleave", hideTip);
+    const html = i => `<b>${esc(labels[i])}</b><br>` + series.map(se => `${series.length>1?esc(se.name)+": ":""}${fmtE(se.values[i])}`).join("<br>") + (series.length>1?`<br>Summe: ${fmtE(series.reduce((a,se)=>a+se.values[i],0))}`:"");
+    h.addEventListener("pointermove", e => { if(e.pointerType === "mouse") showTip(e, html(+h.dataset.i)); });
+    h.addEventListener("pointerleave", () => hideTip());
+    // Antippen: Kästchen bleibt stehen; nochmal auf denselben Balken tippen schließt es
+    h.addEventListener("click", e => { if(tipPin === h){ hideTip(true); return; } pinTip(h); showTip(e, html(+h.dataset.i), true); });
   });
 }
 // Liniendiagramm mit Fadenkreuz
@@ -419,14 +437,18 @@ function lineChart(el, pts){ // pts: [{label, v}]
   s += `<rect class="hit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/></svg>`;
   el.innerHTML = `<div class="chart">${s}</div>`;
   const svg = el.querySelector("svg"), xh = el.querySelector(".xh"), dot = el.querySelector(".dot");
-  el.querySelector(".hit").addEventListener("pointermove", e => {
+  const hit = el.querySelector(".hit"), hideCross = () => { xh.setAttribute("visibility","hidden"); dot.setAttribute("visibility","hidden"); };
+  const point = (e, force) => {
     const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
     const i = Math.max(0, Math.min(pts.length-1, Math.round((px - L) / (W - L - R) * (pts.length - 1))));
     xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("visibility","visible");
     dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(pts[i].v)); dot.setAttribute("visibility","visible");
-    showTip(e, `<b>${esc(pts[i].label)}</b><br>${fmtE(pts[i].v)}`);
-  });
-  el.querySelector(".hit").addEventListener("pointerleave", () => { hideTip(); xh.setAttribute("visibility","hidden"); dot.setAttribute("visibility","hidden"); });
+    showTip(e, `<b>${esc(pts[i].label)}</b><br>${fmtE(pts[i].v)}`, force);
+  };
+  hit.addEventListener("pointermove", e => { if(e.pointerType === "mouse" && tipPin !== hit) point(e); });
+  hit.addEventListener("pointerleave", () => { if(tipPin !== hit){ hideTip(); hideCross(); } });
+  // Antippen: Punkt und Kästchen bleiben stehen; Tippen auf einen anderen Punkt verschiebt sie
+  hit.addEventListener("click", e => { pinTip(hit, hideCross); point(e, true); });
 }
 // Horizontale Balken (Anteile)
 function hbars(el, items){ // [{label, v}]
@@ -473,6 +495,7 @@ let sharedTimer = null;
 if(window.SharedKurse) SharedKurse.onChange(() => { clearTimeout(sharedTimer); sharedTimer = setTimeout(() => { if(KEY && !$("#app").classList.contains("hidden")) render(); }, 150); });
 
 function render(){
+  hideTip(true); // festgehaltenes Info-Kästchen gehört zur alten Ansicht
   publishShared();
   const year = $("#yearSel").value;
   A = analyse(STATE.rows, year);
