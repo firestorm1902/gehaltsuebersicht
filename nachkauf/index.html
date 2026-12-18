@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nachkauf-Rechner</title>
+<!-- Sicherheit: lädt nur Dateien dieser Seite (../ocr/, ../kurse.json). Der Screenshot verlässt das Gerät nicht. -->
+<style>
+:root{color-scheme:light;--bg:#f4f4f2;--card:#fff;--card2:#f0f0ec;--text:#191919;--mut:#6b6b6b;--rule:#e3e3df;--acc:#7c3aed;--green:#16a34a;--red:#dc2626}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f0f10;--card:#1c1c1e;--card2:#2a2a2d;--text:#efefef;--mut:#9a9a9a;--rule:#2c2c2e;--acc:#8b5cf6;--green:#30d158;--red:#ff453a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom))}
+h1{font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
+.ver{display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:4px 9px;border-radius:99px;vertical-align:middle;margin-left:8px;border:1px solid var(--rule);color:var(--mut)}
+.sub{color:var(--mut);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:18px;padding:16px;margin-bottom:12px}
+.card h2{font-size:12.5px;margin:0 0 12px;color:var(--mut);font-weight:650;text-transform:uppercase;letter-spacing:.05em}
+.upload{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px dashed var(--rule);border-radius:14px;padding:20px;text-align:center;cursor:pointer;color:var(--mut)}
+.upload strong{color:var(--text);font-size:16px}
+.upload input{display:none}
+#preview{display:none;max-width:100%;max-height:170px;border-radius:10px;margin:10px auto 0}
+.status{font-size:13.5px;color:var(--mut);margin-top:10px;min-height:1px}
+.status.err{color:var(--red)} .status.ok{color:var(--green)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:12.5px;color:var(--mut);margin-bottom:4px}
+input[type=text],select{width:100%;font:inherit;font-size:16px;color:inherit;background:var(--card2);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;font-variant-numeric:tabular-nums}
+input:focus,select:focus{outline:2px solid var(--acc);border-color:transparent}
+.hint{font-size:12.5px;color:var(--mut);margin-top:6px}
+.hint.warn{color:#d97706}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.seg{display:flex;background:var(--card2);border:1px solid var(--rule);border-radius:12px;padding:3px}
+.seg button{font:inherit;font-size:13.5px;background:none;border:0;color:var(--mut);padding:6px 11px;border-radius:9px;cursor:pointer}
+.seg button.on{background:var(--acc);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{font:inherit;background:var(--card2);border:1px solid var(--rule);color:var(--text);border-radius:99px;padding:6px 12px;cursor:pointer}
+.chip span{margin-left:6px;color:var(--mut)}
+.row{display:flex;gap:8px}.row input{flex:1}
+.btn{font:inherit;font-weight:650;background:var(--acc);color:#fff;border:0;border-radius:12px;padding:0 18px;cursor:pointer;font-size:18px}
+.res{display:flex;flex-direction:column;gap:10px}
+.r{background:var(--card2);border-radius:14px;padding:12px 14px}
+.r.base{background:transparent;border:1px solid var(--rule)}
+.r .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.r .amt{font-weight:650;font-size:16px}
+.r .ek{font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+.r .meta{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;font-size:12.5px;color:var(--mut);margin-top:6px;font-variant-numeric:tabular-nums}
+.r .meta b{color:var(--text);font-weight:550;white-space:nowrap}
+.down{color:var(--green)!important}.up{color:var(--red)!important}
+.note{font-size:12.5px;color:var(--mut);margin:14px 2px 0}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#4c1d95">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nachkauf">
+</head>
+<body>
+<script src="../apps-nav.js"></script>
+<script>const APP_VERSION = "1.0.0"; // bei jeder Änderung erhöhen</script>
+<div class="wrap">
+  <h1>Nachkauf <span class="ver" id="appVersion"></span></h1>
+  <p class="sub">Screenshot einer Trade-Republic-Position hochladen und sehen, wie sich der Einstandskurs durch einen Nachkauf ändert.</p>
+
+  <section class="card">
+    <h2>1 · Screenshot</h2>
+    <label class="upload">
+      <input type="file" id="file" accept="image/*">
+      <strong>📷 Screenshot wählen</strong>
+      <span>Ansicht „Position“ mit Gesamtwert, Aktien und Einstandskurs</span>
+    </label>
+    <img id="preview" alt="">
+    <div class="status" id="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>2 · Position prüfen</h2>
+    <div class="grid">
+      <div><label for="shares">Aktien</label><input type="text" inputmode="decimal" id="shares" placeholder="2,262201"></div>
+      <div><label for="avg">Einstandskurs (€)</label><input type="text" inputmode="decimal" id="avg" placeholder="134,27"></div>
+      <div><label for="total">Gesamtwert (€)</label><input type="text" inputmode="decimal" id="total" placeholder="286,98"></div>
+      <div><label for="price">Kurs jetzt (€)</label><input type="text" inputmode="decimal" id="price" placeholder="aus Gesamtwert"></div>
+    </div>
+    <div class="hint" id="priceHint">Der Kurs wird aus Gesamtwert ÷ Aktien berechnet. Wenn der Screenshot alt ist, trag den aktuellen Kurs ein oder übernimm ihn aus der Kursliste.</div>
+    <div style="margin-top:12px">
+      <label for="isin">Aktuellen Kurs aus Kursliste übernehmen</label>
+      <select id="isin"><option value="">– nicht verwenden –</option></select>
+    </div>
+    <div class="line">
+      <span class="hint" style="margin:0">Gebühr pro Kauf</span>
+      <div class="seg" id="feeSeg">
+        <button type="button" data-fee="1" class="on">Einzelorder 1 €</button>
+        <button type="button" data-fee="0">Sparplan 0 €</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3 · Nachkauf-Beträge</h2>
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <input type="text" inputmode="decimal" id="newAmt" placeholder="Betrag in € hinzufügen">
+      <button class="btn" type="button" id="addAmt" aria-label="Betrag hinzufügen">+</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Ergebnis</h2>
+    <div class="res" id="results"></div>
+  </section>
+
+  <section class="card">
+    <h2>Ziel-Einstandskurs</h2>
+    <label for="target">Welchen Einstandskurs willst du erreichen? (€)</label>
+    <input type="text" inputmode="decimal" id="target" placeholder="z. B. 130,00">
+    <div class="status" id="targetOut"></div>
+  </section>
+
+  <p class="note">Nur eine Rechnung, keine Anlageberatung. Durch einen Nachkauf sinkt der Einstandskurs, der bisherige Verlust in Euro bleibt aber gleich.</p>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  $("appVersion").textContent = "v" + APP_VERSION;
+  const eur = n => n.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2}) + " €";
+  const num = (n,d=4) => n.toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d});
+  const pct = n => (n>0?"+":"") + n.toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1}) + " %";
+  const de = (n,d=2) => n.toFixed(d).replace(".", ",");
+  const parse = x => {
+    if(x == null) return NaN; x = String(x).replace(/[^\d.,-]/g, "");
+    if(!x) return NaN;
+    if(x.includes(",")) x = x.replace(/\./g, "").replace(",", ".");
+    else if((x.match(/\./g) || []).length > 1) x = x.replace(/\./g, "");
+    return parseFloat(x);
+  };
+  const store = { get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+
+  /* ---------- Beträge ---------- */
+  let amounts = store.get("nachkauf_betraege", [50, 100]);
+  function renderChips(){
+    $("chips").innerHTML = amounts.map((a,i) => `<button type="button" class="chip" data-i="${i}">${a.toLocaleString("de-DE")} €<span>✕</span></button>`).join("")
+      || '<span class="hint" style="margin:0">Noch kein Betrag.</span>';
+  }
+  $("chips").addEventListener("click", e => { const c = e.target.closest(".chip"); if(!c) return; amounts.splice(+c.dataset.i, 1); store.set("nachkauf_betraege", amounts); renderChips(); calc(); });
+  function addAmount(){
+    const v = parse($("newAmt").value); if(!(v > 0)) return;
+    if(!amounts.includes(v)){ amounts.push(v); amounts.sort((a,b) => a-b); store.set("nachkauf_betraege", amounts); }
+    $("newAmt").value = ""; renderChips(); calc();
+  }
+  $("addAmt").onclick = addAmount;
+  $("newAmt").addEventListener("keydown", e => { if(e.key === "Enter") addAmount(); });
+
+  /* ---------- Gebühr ---------- */
+  let fee = store.get("nachkauf_gebuehr", 1);
+  function renderFee(){ [...$("feeSeg").children].forEach(b => b.classList.toggle("on", +b.dataset.fee === fee)); }
+  $("feeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; fee = +b.dataset.fee; store.set("nachkauf_gebuehr", fee); renderFee(); calc(); });
+
+  /* ---------- Eingaben ---------- */
+  let priceSource = "auto"; // auto = Gesamtwert ÷ Aktien, manual, liste
+  function autoPrice(){
+    if(priceSource !== "auto") return;
+    const s = parse($("shares").value), t = parse($("total").value);
+    $("price").value = (s > 0 && t > 0) ? de(t / s) : "";
+  }
+  ["shares","avg","total"].forEach(id => $(id).addEventListener("input", () => { autoPrice(); calc(); }));
+  $("price").addEventListener("input", () => { priceSource = $("price").value.trim() ? "manual" : "auto"; $("isin").value = ""; autoPrice(); calc(); });
+  $("target").addEventListener("input", calc);
+
+  /* ---------- Kursliste (kurse.json, vom GitHub-Job aktualisiert) ---------- */
+  let KURSE = null, NAMES = {};
+  async function loadKurse(){
+    try{
+      const [k, t] = await Promise.all([
+        fetch("../kurse.json", {cache:"no-store"}).then(r => r.ok ? r.json() : null),
+        fetch("../kurse-isins.txt", {cache:"no-store"}).then(r => r.ok ? r.text() : "")
+      ]);
+      KURSE = k;
+      t.split("\n").forEach(l => { const m = l.match(/^\s*([A-Z]{2}[A-Z0-9]{9}\d)\s*(?:#\s*(.+))?/); if(m) NAMES[m[1]] = (m[2] || "").trim(); });
+      if(!KURSE || !KURSE.kurse) return;
+      const opts = Object.keys(KURSE.kurse).map(isin => ({isin, name: KURSE.kurse[isin].name || NAMES[isin] || isin}))
+        .sort((a,b) => a.name.localeCompare(b.name, "de"));
+      $("isin").insertAdjacentHTML("beforeend", opts.map(o => `<option value="${o.isin}">${o.name.replace(/[<&]/g,"")}</option>`).join(""));
+    }catch(e){ console.warn("Kursliste nicht geladen:", e); }
+  }
+  function listPrice(isin){
+    const e = KURSE && KURSE.kurse && KURSE.kurse[isin]; if(!e) return null;
+    if(e.preis > 0 && (!e.waehrung || e.waehrung === "EUR")) return e.preis;
+    if(e.kandidaten){
+      // Währung unklar: den Kandidaten nehmen, der am nächsten am Screenshot-Kurs bzw. Einstandskurs liegt
+      const ref = parse($("total").value) / parse($("shares").value) || parse($("avg").value);
+      const c = Object.values(e.kandidaten).filter(v => v > 0);
+      if(c.length) return ref > 0 ? c.sort((a,b) => Math.abs(Math.log(a/ref)) - Math.abs(Math.log(b/ref)))[0] : (e.kandidaten.EUR || c[0]);
+    }
+    return e.roh && e.roh.preis > 0 ? e.roh.preis : null;
+  }
+  $("isin").addEventListener("change", () => {
+    const isin = $("isin").value;
+    if(!isin){ priceSource = "auto"; autoPrice(); calc(); return; }
+    const p = listPrice(isin);
+    if(p){ priceSource = "liste"; $("price").value = de(p); }
+    calc();
+  });
+
+  /* ---------- Rechnen ---------- */
+  function priceInfo(){
+    const h = $("priceHint"); h.classList.remove("warn");
+    if(priceSource === "liste"){
+      const e = KURSE.kurse[$("isin").value] || {}, t = e.zeit || KURSE.stand;
+      h.textContent = "Kurs aus der Kursliste" + (t ? ", Stand " + new Date(t).toLocaleString("de-DE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "") + (e.veraltet ? " (evtl. veraltet)" : "") + ". Prüf kurz, ob er zu deiner Aktie passt.";
+    } else if(priceSource === "manual"){
+      h.textContent = "Eigener Kurs eingetragen. Leer lassen, dann wird Gesamtwert ÷ Aktien verwendet.";
+    } else if(shotAge != null && shotAge > 2){
+      h.classList.add("warn");
+      h.textContent = `Der Screenshot ist ${shotAge} Tage alt. Trag den aktuellen Kurs ein oder übernimm ihn aus der Kursliste.`;
+    } else {
+      h.textContent = "Der Kurs wird aus Gesamtwert ÷ Aktien berechnet.";
+    }
+  }
+  function calc(){
+    priceInfo();
+    const S = parse($("shares").value), E = parse($("avg").value), P = parse($("price").value), out = $("results");
+    if(!(S > 0 && E > 0 && P > 0)){ out.innerHTML = '<p class="hint" style="margin:0">Screenshot hochladen oder Aktien, Einstandskurs und Kurs eintragen.</p>'; $("targetOut").textContent = ""; return; }
+    const C = S * E, be = (E / P - 1) * 100;
+    let html = `<div class="r base"><div class="top"><span class="amt">Aktuell</span><span class="ek">${eur(E)}</span></div>
+      <div class="meta"><span>Aktien <b>${num(S)}</b></span><span>Investiert <b>${eur(C)}</b></span>
+      <span>Wert <b>${eur(S*P)}</b></span><span>Bis Break-even <b class="${be>0?"up":"down"}">${pct(be)}</b></span></div></div>`;
+    for(const A of amounts){
+      const nS = S + A / P, nC = C + A + fee, nE = nC / nS, nBe = (nE / P - 1) * 100, d = nE - E;
+      html += `<div class="r"><div class="top"><span class="amt">+ ${A.toLocaleString("de-DE")} €</span><span class="ek">${eur(nE)}</span></div>
+        <div class="meta"><span>Aktien <b>${num(nS)}</b></span><span>Investiert <b>${eur(nC)}</b></span>
+        <span>Änderung <b class="${d<0?"down":"up"}">${d>0?"+":""}${eur(d)}</b></span><span>Bis Break-even <b class="${nBe>0?"up":"down"}">${pct(nBe)}</b></span></div></div>`;
+    }
+    out.innerHTML = html;
+
+    // Ziel: (C + A + Gebühr) / (S + A/P) = T  →  A = (T·S − C − Gebühr) / (1 − T/P)
+    const T = parse($("target").value), to = $("targetOut"); to.className = "status";
+    if(!(T > 0)){ to.textContent = ""; return; }
+    if(T >= E){ to.textContent = "Das Ziel liegt nicht unter deinem aktuellen Einstandskurs."; return; }
+    if(T <= P){ to.className = "status err"; to.textContent = `Nicht erreichbar: Unter den aktuellen Kurs (${eur(P)}) kommst du durch Nachkaufen nicht.`; return; }
+    const A = (T * S - C - fee) / (1 - T / P);
+    to.innerHTML = `Dafür müsstest du etwa <b style="color:var(--text)">${eur(Math.ceil(A * 100) / 100)}</b> nachkaufen (≈ ${num(A / P)} Aktien${fee ? " plus 1 € Gebühr" : ""}).`;
+  }
+
+  /* ---------- Screenshot lesen (Tesseract.js lokal aus ../ocr/) ---------- */
+  let ocrWorker = null, shotAge = null;
+  const setStatus = (t, cls = "") => { const s = $("status"); s.className = "status " + cls; s.textContent = t; };
+  const loadScript = src => new Promise((ok, err) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => err(new Error("Konnte " + src + " nicht laden")); document.head.appendChild(sc); });
+  async function getOcr(){
+    if(ocrWorker) return ocrWorker;
+    if(!window.Tesseract) await loadScript("../ocr/tesseract.min.js");
+    const base = new URL("../ocr/", location.href).href;
+    ocrWorker = await Tesseract.createWorker("deu", 1, { workerPath: base + "worker.min.js", corePath: base, langPath: base.replace(/\/$/, ""), gzip: true, workerBlobURL: false,
+      logger: m => { if(m.status === "recognizing text") setStatus("Lese Text … " + Math.round(m.progress * 100) + " %"); } });
+    return ocrWorker;
+  }
+  async function prepareShot(file){
+    const bmp = await createImageBitmap(file);
+    const h = Math.round(bmp.height * 0.45); // obere Hälfte reicht: Übersicht steht oben
+    const c = document.createElement("canvas"); c.width = bmp.width; c.height = h;
+    const ctx = c.getContext("2d", {willReadFrequently:true}); ctx.drawImage(bmp, 0, 0);
+    const img = ctx.getImageData(0, 0, c.width, h), d = img.data;
+    let sum = 0; for(let i = 0; i < d.length; i += 16) sum += (d[i] + d[i+1] + d[i+2]) / 3;
+    const dark = sum / (d.length / 16) < 128;
+    for(let i = 0; i < d.length; i += 4){ let v = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]; if(dark) v = 255 - v; v = v > 215 ? 255 : v * 0.6; d[i] = d[i+1] = d[i+2] = v; }
+    ctx.putImageData(img, 0, 0); return c;
+  }
+  const MON = {jan:0,feb:1,"mär":2,mar:2,"märz":2,apr:3,mai:4,jun:5,juni:5,jul:6,juli:6,aug:7,sep:8,sept:8,okt:9,nov:10,dez:11};
+  function parseShot(text){
+    const N = "(\\d{1,3}(?:\\.\\d{3})*(?:,\\d+)?)";
+    const grab = re => { const m = text.match(re); return m ? m[1] : null; };
+    let total = grab(new RegExp("Gesamtwert\\s*[:>»›]?\\s*" + N, "i"));
+    let shares = grab(new RegExp("(?:Aktien|Anteile|Stück)\\s*[:>»›]?\\s*" + N + "\\s*$", "im"));
+    let avg = grab(/Einstands(?:kurs|preis)\D{0,4}?(\d{1,3}(?:\.\d{3})*,\d{2})/i);
+    if(!(total && shares && avg)){
+      // Ersatz: Zahlen in Reihenfolge zwischen „Übersicht“ und „Kaufdatum“ (Gesamtwert, Aktien, Einstandskurs)
+      let b = text; const iU = b.search(/[ÜU]bersicht/i); if(iU >= 0) b = b.slice(iU);
+      const iK = b.search(/Kaufdatum/i); if(iK > 0) b = b.slice(0, iK);
+      const t = [...b.matchAll(/(\d{1,3}(?:\.\d{3})*(?:,\d+)?)\s*(€)?/g)].map(m => ({v:m[1], eur:!!m[2] || /,\d{2}$/.test(m[1])}));
+      const e = t.filter(x => x.eur), q = t.find(x => !x.eur);
+      total = total || (e[0] && e[0].v); avg = avg || (e[1] && e[1].v); shares = shares || (q && q.v);
+    }
+    // „Letzte Aktualisierung: 10. Nov., 22:02“ → Alter des Screenshots
+    let age = null; const mu = text.match(/Aktualisierung:?\s*(\d{1,2})\.\s*([A-Za-zäÄ]{3,5})\.?,?\s*(\d{4})?/i);
+    if(mu){ const mon = MON[mu[2].toLowerCase()]; if(mon != null){ const now = new Date(); let dt = new Date(mu[3] ? +mu[3] : now.getFullYear(), mon, +mu[1]);
+      if(!mu[3] && dt > now) dt.setFullYear(dt.getFullYear() - 1); age = Math.floor((now - dt) / 864e5); } }
+    return { total, shares, avg, age };
+  }
+  $("file").addEventListener("change", async ev => {
+    const f = ev.target.files[0]; ev.target.value = ""; if(!f) return;
+    const pv = $("preview"); pv.src = URL.createObjectURL(f); pv.style.display = "block";
+    try{
+      setStatus("Texterkennung wird geladen …");
+      const w = await getOcr();
+      const { data } = await w.recognize(await prepareShot(f));
+      const r = parseShot(data.text);
+      if(r.shares) $("shares").value = r.shares;
+      if(r.avg) $("avg").value = r.avg;
+      if(r.total) $("total").value = r.total;
+      shotAge = r.age; priceSource = "auto"; $("isin").value = ""; autoPrice(); calc();
+      const ok = r.shares && r.avg && r.total;
+      setStatus(ok ? "✓ Erkannt – bitte kurz prüfen." : "Nicht alles erkannt – bitte fehlende Werte ergänzen.", ok ? "ok" : "err");
+    }catch(e){ setStatus("Fehler beim Lesen: " + e.message, "err"); }
+  });
+
+  renderChips(); renderFee(); calc(); loadKurse();
+})();
+</script>
+<script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(()=>{});</script>
+</body>
+</html>

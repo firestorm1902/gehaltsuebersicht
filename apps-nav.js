@@ -8,11 +8,12 @@
     depot: '<rect width="64" height="64" rx="16" fill="#1f3b73"/><rect x="14" y="34" width="8" height="16" rx="2" fill="#7fb2ff"/><rect x="28" y="24" width="8" height="26" rx="2" fill="#a9cbff"/><rect x="42" y="14" width="8" height="36" rx="2" fill="#fff"/>',
     freistellung: '<rect width="64" height="64" rx="16" fill="#2563eb"/><path d="M32 12l16 6v12c0 11-7 18-16 22-9-4-16-11-16-22V18z" fill="#fff"/><path d="M26 38l12-12" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/><circle cx="26.5" cy="27.5" r="3" fill="#2563eb"/><circle cx="37.5" cy="37.5" r="3" fill="#2563eb"/>',
     krypto: '<rect width="64" height="64" rx="16" fill="#0d1117"/><circle cx="32" cy="32" r="18" fill="#e3b341"/><circle cx="32" cy="32" r="12" fill="none" stroke="#0d1117" stroke-width="3"/><path d="M32 24v16M27 28h8M27 36h8" stroke="#0d1117" stroke-width="3" stroke-linecap="round"/>',
-    pockets: '<rect width="64" height="64" rx="16" fill="#0a84ff"/><rect x="12" y="20" width="40" height="28" rx="6" fill="#fff"/><path d="M12 26h40" stroke="#0a84ff" stroke-width="3"/><rect x="38" y="31" width="14" height="10" rx="3" fill="#0a84ff"/><circle cx="44" cy="36" r="2" fill="#fff"/>'
+    pockets: '<rect width="64" height="64" rx="16" fill="#0a84ff"/><rect x="12" y="20" width="40" height="28" rx="6" fill="#fff"/><path d="M12 26h40" stroke="#0a84ff" stroke-width="3"/><rect x="38" y="31" width="14" height="10" rx="3" fill="#0a84ff"/><circle cx="44" cy="36" r="2" fill="#fff"/>',
+    nachkauf: '<rect width="64" height="64" rx="16" fill="#6d28d9"/><path d="M12 22l11 10 9-5 12 13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 48h40" stroke="#c4b5fd" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/><circle cx="47" cy="19" r="9" fill="#fff"/><path d="M47 14.5v9M42.5 19h9" stroke="#6d28d9" stroke-width="3" stroke-linecap="round"/>'
   };
   var apps = [
     ['', 'Start', 'start'], ['gehalt/', 'Gehalt', 'gehalt'], ['depot/', 'Depot', 'depot'], ['freistellung/', 'Freistellung', 'freistellung'],
-    ['krypto/', 'Krypto', 'krypto'], ['pockets/', 'Pockets', 'pockets']
+    ['krypto/', 'Krypto', 'krypto'], ['pockets/', 'Pockets', 'pockets'], ['nachkauf/', 'Nachkauf', 'nachkauf']
   ];
   window.APPS_NAV = { apps: apps, icons: ICON, root: root };
 
