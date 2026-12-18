@@ -1,0 +1,34 @@
+/* Gemeinsames Design aller Apps – Vorbild ist die Gehalt-App.
+   Farben: Weiß/Tinte bzw. Dunkel, flache Karten, Linien statt Schatten.
+   Schrift: Libre Caslon für Titel und große Zahlen, Inter für Text (beide lokal in /fonts).
+   Jede App setzt nur ihre Akzentfarbe: --acc-l (hell) und --acc-dk (dunkel).
+   Apps, die immer dunkel sind, bekommen <html class="g-dark">. */
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Libre Caslon Text";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/libre-caslon-text-latin-400-normal.woff2) format("woff2")}
+
+:root{
+  color-scheme:light;
+  --g-bg:#ffffff;--g-ink:#14161a;--g-mut:#5d646b;--g-rule:#e3e6e8;--g-card:#f6f8f8;
+  --g-neg:#a3372b;--g-pos:#1f7a4d;--g-warn:#9a6700;
+  --g-acc:var(--acc-l,#0b5d63);
+  --g-soft:color-mix(in srgb,var(--g-acc) 12%,var(--g-bg));
+  --g-on-acc:#fff;
+  --g-sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --g-serif:"Libre Caslon Text",Georgia,serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --g-bg:#0d1416;--g-ink:#e6eceb;--g-mut:#93a1a3;--g-rule:#22302f;--g-card:#111c1e;
+  --g-neg:#e98b7f;--g-pos:#6fd39f;--g-warn:#f2c46d;
+  --g-acc:var(--acc-dk,#4fb3ad);--g-on-acc:#0d1416;
+}}
+:root.g-dark{
+  color-scheme:dark;
+  --g-bg:#0d1416;--g-ink:#e6eceb;--g-mut:#93a1a3;--g-rule:#22302f;--g-card:#111c1e;
+  --g-neg:#e98b7f;--g-pos:#6fd39f;--g-warn:#f2c46d;
+  --g-acc:var(--acc-dk,#4fb3ad);--g-on-acc:#0d1416;
+}
+/* Versions-Plakette wie in der Gehalt-App */
+#appVersion{background:var(--g-soft)!important;color:var(--g-acc)!important;border:0!important;font:600 12px/1 var(--g-sans)!important;padding:4px 10px!important;border-radius:99px!important}

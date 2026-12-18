@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Freistellungsaufträge &amp; Zinsrechner – Sparer-Pauschbetrag</title>
-  <style>
+  <link rel="stylesheet" href="../design.css">
+<style>
     :root {
       --bg: #f4f6fb;
       --card: #ffffff;
@@ -960,19 +961,60 @@
       .tax-note-item.ok { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.35); color: #6ee7b7; }
       .tax-report-pre { background: #020617; }
     }
+    /* ===== Design wie Gehalt-App (nach dem Dunkelmodus, damit es Vorrang hat) ===== */
+    :root{--acc-l:#2563eb;--acc-dk:#7aa7ff;
+      --bg:var(--g-bg);--card:var(--g-card);--text:var(--g-ink);--muted:var(--g-mut);
+      --primary:var(--g-acc);--primary-hover:color-mix(in srgb,var(--g-acc) 85%,var(--g-ink));--primary-soft:var(--g-soft);
+      --success:var(--g-pos);--warning:var(--g-warn);--danger:var(--g-neg);--border:var(--g-rule);--shadow:none;--radius:10px;
+      --subtle:var(--g-bg);--soft-bg:var(--g-soft);--soft-border:var(--g-rule);--navy:var(--g-acc);--teal:var(--g-pos);--sky:var(--g-acc);
+      --track:var(--g-rule);--plus:var(--g-pos);--minus:var(--g-neg)}
+    * {font-family:var(--g-sans)}
+    body{line-height:1.55}
+    header{background:transparent!important;color:var(--g-ink)!important;box-shadow:none!important;padding-top:calc(24px + env(safe-area-inset-top))}
+    .header-top h1{font:400 clamp(30px,8vw,46px)/1.05 var(--g-serif);letter-spacing:0}
+    .header-top p{color:var(--g-mut);opacity:1;font-size:15px}
+    .controls-bar{background:var(--g-card)!important;backdrop-filter:none;border-radius:10px}
+    .control-item{color:var(--g-mut)}
+    .controls-bar select,.controls-bar input{background:var(--g-bg)!important;color:var(--g-ink)!important;border:1px solid var(--g-rule)!important;min-height:44px;font-weight:500}
+    .card{border:0!important;box-shadow:none!important}
+    .kpi-title{text-transform:none;letter-spacing:0;font-weight:500;font-size:13px}
+    .kpi-value{font-family:var(--g-serif)!important;font-weight:400!important}
+    .section-header h2,.card h2,.modal h3{font-family:var(--g-serif)!important;font-weight:400!important}
+    .btn{border-radius:8px;min-height:44px}
+    .btn-primary{color:var(--g-on-acc)}
+    .btn-soft{background:var(--g-soft)!important;color:var(--g-acc)!important;border:0!important}
+    .btn-outline{background:transparent!important;border:1px solid var(--g-rule)!important;color:var(--g-ink)!important}
+    .btn-danger{background:transparent!important;color:var(--g-neg)!important;border:1px solid var(--g-neg)!important}
+    .filter-sort-bar{background:transparent!important;border-color:var(--g-rule)!important}
+    .filter-sort-bar input,.filter-sort-bar select,.form-group input,.form-group select,.form-group textarea{background:var(--g-bg)!important;color:var(--g-ink)!important;border-color:var(--g-rule)!important;border-radius:8px}
+    .order-mobile-card,.omc-stats,.tax-box,.tax-note-item,.calc-result-card,.hopping-timeline,.hopping-phase-card{background:var(--g-bg)!important;border-color:var(--g-rule)!important}
+    .modal{background:var(--g-bg)!important;border-radius:16px}
+    .modal-backdrop{background:color-mix(in srgb,#000 45%,transparent)!important}
+    .calc-toggle-box,.hopping-box{background:var(--g-soft)!important;border-color:var(--g-rule)!important}
+    .calc-toggle-label,.calc-result-row.highlight,.hopping-title{color:var(--g-acc)!important}
+    .calc-fields{border-top-color:var(--g-rule)!important}
+    .badge-unlimited{background:color-mix(in srgb,var(--g-pos) 14%,var(--g-bg))!important;color:var(--g-pos)!important}
+    .badge-limited{background:color-mix(in srgb,var(--g-warn) 16%,var(--g-bg))!important;color:var(--g-warn)!important}
+    .badge-calc{background:var(--g-soft)!important;color:var(--g-acc)!important;border:0!important}
+    .alert.danger,.tax-note-item.danger-soft{background:color-mix(in srgb,var(--g-neg) 10%,var(--g-bg))!important;color:var(--g-neg)!important;border-color:color-mix(in srgb,var(--g-neg) 35%,var(--g-bg))!important}
+    .tax-note-item.warn{background:color-mix(in srgb,var(--g-warn) 10%,var(--g-bg))!important;color:var(--g-warn)!important;border-color:color-mix(in srgb,var(--g-warn) 35%,var(--g-bg))!important}
+    .tax-note-item.ok{background:color-mix(in srgb,var(--g-pos) 10%,var(--g-bg))!important;color:var(--g-pos)!important;border-color:color-mix(in srgb,var(--g-pos) 35%,var(--g-bg))!important}
+    .tax-report-pre{background:var(--g-bg)!important;color:var(--g-ink)!important;border:1px solid var(--g-rule)}
+    .tax-report-pre,.tax-report-pre *{font-family:ui-monospace,Menlo,Consolas,monospace}
+    .progress-wrap,.mini-bar,.hopping-timeline-bar{background:var(--g-rule)!important}
   </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="theme-color" content="#1e3a8a" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#172554" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1416" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Freistellung">
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "14.3.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "14.4.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>

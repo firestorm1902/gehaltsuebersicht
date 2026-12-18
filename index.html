@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Meine Apps</title>
+<link rel="stylesheet" href="design.css">
 <style>
 :root{color-scheme:light;--bg:#f4f4f2;--card:#fff;--text:#191919;--mut:#6b6b6b;--rule:#e3e3df}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f0f10;--card:#1c1c1e;--text:#efefef;--mut:#9a9a9a;--rule:#2c2c2e}}
@@ -21,6 +22,19 @@ a.app svg{width:64px;height:64px;flex:0 0 64px;border-radius:16px;box-shadow:0 2
 .ds{color:var(--mut);font-size:13.5px;margin-top:2px}
 .tag{display:inline-block;font-size:11.5px;color:var(--mut);border:1px solid var(--rule);border-radius:99px;padding:1px 8px;margin-top:6px}
 .empty{color:var(--mut);text-align:center;padding:20px;display:none}
+/* ===== Design wie Gehalt-App ===== */
+:root{--acc-l:#0b5d63;--acc-dk:#4fb3ad;--bg:var(--g-bg);--card:var(--g-card);--text:var(--g-ink);--mut:var(--g-mut);--rule:var(--g-rule)}
+body{font:16px/1.55 var(--g-sans)}
+.wrap{max-width:760px}
+h1{font:400 clamp(32px,9vw,46px)/1.05 var(--g-serif);letter-spacing:0;margin:0 0 8px}
+.sub{font-size:15px}
+input[type=search]{background:var(--g-bg);border:1px solid var(--g-rule);border-radius:8px;min-height:44px;font-size:16px}
+.grid{border-top:1px solid var(--g-ink);padding-top:14px;gap:10px}
+a.app{border:0;border-radius:10px;background:var(--g-card)}
+.nm{font:400 20px/1.2 var(--g-serif)}
+.ds{font-size:14px}
+.tag{border:0;background:var(--g-soft);color:var(--g-acc);font-size:12px}
+#installBtn{background:var(--g-acc)!important;color:var(--g-on-acc)!important;border-radius:8px!important}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -31,7 +45,7 @@ a.app svg{width:64px;height:64px;flex:0 0 64px;border-radius:16px;box-shadow:0 2
 </head>
 <body>
 <script src="apps-nav.js"></script>
-<script>const APP_VERSION = "1.3.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "1.4.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 <div class="wrap">
   <h1>Meine Apps <span id="appVersion" style="display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:4px 9px;border-radius:99px;vertical-align:middle;margin-left:8px;border:1px solid var(--rule);color:var(--mut)"></span></h1>

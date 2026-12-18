@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" class="g-dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Krypto-Zentrale</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
-    <style>
+        <link rel="stylesheet" href="../design.css">
+<style>
         :root {
             --bg: #0d1117; --card: #161b22; --text: #f0f6fc;
             --dim: #8b949e; --accent: #e3b341; --green: #39d353;
@@ -41,21 +42,39 @@
         .news-container { background: var(--card); border: 1px solid var(--border); border-radius: 14px; height: 600px; overflow: hidden; }
         .news-frame { width: 100%; height: 100%; display: none; }
         .news-frame.active { display: block; }
+        /* ===== Design wie Gehalt-App (immer dunkel) ===== */
+        :root{--acc-dk:#e3b341;--bg:var(--g-bg);--card:var(--g-card);--text:var(--g-ink);--dim:var(--g-mut);--accent:var(--g-acc);--blue:var(--g-acc);--green:var(--g-pos);--red:var(--g-neg);--border:var(--g-rule);--glass:var(--g-bg)}
+        body{font:16px/1.55 var(--g-sans);padding:calc(20px + env(safe-area-inset-top)) 16px 0}
+        .g-title{font:400 clamp(32px,9vw,46px)/1.05 var(--g-serif);margin:0 0 4px}
+        .g-sub{color:var(--g-mut);margin:0 0 16px;font-size:15px}
+        h2{font:400 22px/1.25 var(--g-serif);color:var(--g-ink);border:0;padding:14px 0 0;margin:26px 0 12px;text-transform:none;border-top:1px solid var(--g-ink)}
+        .card,.asset-card,.news-container{border:0;border-radius:10px}
+        .total-val{font:400 clamp(30px,8vw,40px)/1.2 var(--g-serif);color:var(--g-ink)}
+        .btn-backup{background:transparent;color:var(--g-mut);border:1px solid var(--g-rule);border-radius:8px;min-height:36px;padding:0 10px;font:500 13px var(--g-sans)}
+        .btn-save{color:var(--g-on-acc);border-radius:8px;min-height:48px;font:600 15px var(--g-sans)}
+        .news-tab-btn{background:transparent;border-color:var(--g-rule);border-radius:8px;min-height:40px;font:500 13px var(--g-sans);color:var(--g-mut)}
+        .news-tab-btn.active{color:var(--g-on-acc)}
+        .input-box,.mini-input{border-color:var(--g-rule)}
+        .label{font-size:11px;letter-spacing:0;text-transform:none}
+        .calc-box{background:var(--g-bg);border-color:var(--g-rule)}
+        #coinSearch{min-height:44px;border-radius:8px!important}
     </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#0d1416">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Krypto">
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "8.5.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "8.6.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="container">
+    <h1 class="g-title">Krypto</h1>
+    <p class="g-sub">Bestand, Live-Kurse und DCA-Strategie.</p>
     <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 10px;">
         <span id="appVersion" style="margin-right:auto; white-space:nowrap; font-size:0.7rem; font-weight:bold; color:var(--dim); border:1px solid var(--border); border-radius:99px; padding:3px 9px;"></span>
         <button class="btn-backup" onclick="exportKryptoData()">📤 Backup</button>

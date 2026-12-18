@@ -1,5 +1,5 @@
 // Service Worker: App offline verfügbar machen. Netz zuerst (Updates sofort), offline aus dem Cache.
-const CACHE = 'startapp-1.0.2';
+const CACHE = 'startapp-1.0.3';
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "apps-nav.js"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
