@@ -51,7 +51,8 @@
   css.textContent =
     'body{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}' + // Platz, damit der App-Knopf nichts verdeckt
     '.appfab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:900;width:56px;height:56px;border-radius:50%;' +
-    'border:1px solid rgba(255,255,255,.22);background:#191919;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}' +
+    'border:1px solid rgba(255,255,255,.22);background:#191919;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .2s,top .2s}' +
+    '.appfab.drag{transition:none;transform:scale(1.08);box-shadow:0 10px 28px rgba(0,0,0,.5)}' +
     '.appfab svg{width:24px;height:24px}.appfab:active{transform:scale(.94)}' +
     '.appmenu-bg{position:fixed;inset:0;z-index:901;background:rgba(0,0,0,.45);display:none}' +
     '.appmenu{position:fixed;right:16px;z-index:902;background:#1c1c1e;color:#eee;border:1px solid #333;border-radius:20px;padding:16px;' +
@@ -62,7 +63,8 @@
     '.appmenu a{display:flex;flex-direction:column;align-items:center;gap:6px;color:#eee;text-decoration:none;text-align:center;padding:4px;border-radius:14px}' +
     '.appmenu a.on{background:#2c2c2e}.appmenu a.on span::after{content:" ✓"}' +
     '.appmenu svg{width:60px;height:60px;display:block;border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.4)}' +
-    '.appmenu a:active svg{transform:scale(.94)}';
+    '.appmenu a:active svg{transform:scale(.94)}' +
+    '.appmenu .rs{display:none;margin:14px auto 0;font:inherit;font-weight:500;color:#9a9a9a;background:none;border:0;text-decoration:underline;cursor:pointer}.appmenu.moved .rs{display:block}';
   document.head.appendChild(css);
 
   var fab = document.createElement('button');
@@ -76,14 +78,65 @@
     var url = new URL(a[0], root), on = url.pathname === here;
     grid += '<a href="' + url.pathname + '"' + (on ? ' class="on" aria-current="page"' : '') + '><svg viewBox="0 0 64 64" aria-hidden="true">' + ICON[a[2]] + '</svg><span>' + a[1] + '</span></a>';
   });
-  menu.innerHTML = grid + '</div>';
+  menu.innerHTML = grid + '</div><button type="button" class="rs">Knopf zurücksetzen</button>';
 
+  // Menü neben dem Knopf öffnen (links/rechts, oberhalb/unterhalb – je nachdem, wo der Knopf liegt)
   function setOpen(o) {
     menu.classList.toggle('open', o); bg.classList.toggle('open', o);
     fab.setAttribute('aria-expanded', o ? 'true' : 'false');
-    if (o) menu.style.bottom = (parseFloat(getComputedStyle(fab).bottom) + 68) + 'px';
+    if (!o) return;
+    menu.classList.toggle('moved', !!loadPos());
+    var r = fab.getBoundingClientRect();
+    if (r.left + r.width / 2 < innerWidth / 2) { menu.style.left = '16px'; menu.style.right = 'auto'; }
+    else { menu.style.right = '16px'; menu.style.left = 'auto'; }
+    if (r.top + r.height / 2 > innerHeight / 2) { menu.style.bottom = (innerHeight - r.top + 12) + 'px'; menu.style.top = 'auto'; }
+    else { menu.style.top = (r.bottom + 12) + 'px'; menu.style.bottom = 'auto'; }
   }
-  fab.addEventListener('click', function () { setOpen(!menu.classList.contains('open')); });
+
+  // Knopf verschieben: gedrückt halten und ziehen. Er rastet am linken oder rechten Rand ein;
+  // die Position gilt für alle Apps. „Knopf zurücksetzen“ im Menü stellt ihn wieder nach unten rechts.
+  var KEY = 'appsnav_fab_pos', M = 16, moved = false, drag = null;
+  function loadPos() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+  function savePos(p) { try { if (p) localStorage.setItem(KEY, JSON.stringify(p)); else localStorage.removeItem(KEY); } catch (e) {} }
+  function clampTop(t) { return Math.max(M + 20, Math.min(innerHeight - fab.offsetHeight - M, t)); }
+  function applyPos(p) {
+    if (!p) { fab.style.left = fab.style.top = ''; fab.style.right = ''; return; }
+    fab.style.bottom = 'auto';
+    fab.style.top = clampTop(p.y * innerHeight) + 'px';
+    if (p.side === 'left') { fab.style.left = M + 'px'; fab.style.right = 'auto'; }
+    else { fab.style.left = (innerWidth - fab.offsetWidth - M) + 'px'; fab.style.right = 'auto'; }
+  }
+  fab.addEventListener('pointerdown', function (e) {
+    if (e.button > 0) return;
+    var r = fab.getBoundingClientRect();
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    moved = false;
+    try { fab.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  fab.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8) return;
+    if (!moved) { moved = true; fab.classList.add('drag'); setOpen(false); }
+    fab.style.bottom = 'auto'; fab.style.right = 'auto';
+    fab.style.left = Math.max(0, Math.min(innerWidth - fab.offsetWidth, e.clientX - drag.dx)) + 'px';
+    fab.style.top = clampTop(e.clientY - drag.dy) + 'px';
+  });
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null; fab.classList.remove('drag');
+    if (!moved) return;
+    var r = fab.getBoundingClientRect();
+    var p = { side: r.left + r.width / 2 < innerWidth / 2 ? 'left' : 'right', y: r.top / innerHeight };
+    savePos(p); applyPos(p);
+  }
+  fab.addEventListener('pointerup', endDrag);
+  fab.addEventListener('pointercancel', endDrag);
+  fab.addEventListener('click', function (e) {
+    if (moved) { moved = false; e.preventDefault(); return; } // nach dem Ziehen nicht öffnen
+    setOpen(!menu.classList.contains('open'));
+  });
+  menu.querySelector('.rs').addEventListener('click', function () { savePos(null); location.reload(); });
+  addEventListener('resize', function () { var p = loadPos(); if (p) applyPos(p); });
   bg.addEventListener('click', function () { setOpen(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 
@@ -98,6 +151,7 @@
         lift = Math.max(lift, innerHeight - r.top);
     });
     if (lift) fab.style.bottom = 'calc(' + (lift + 12) + 'px + env(safe-area-inset-bottom))';
+    var p = loadPos(); if (p) applyPos(p); // selbst verschobene Position hat Vorrang
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', place); else place();
 })();
