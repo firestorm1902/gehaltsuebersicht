@@ -1016,7 +1016,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "14.5.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "14.6.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
@@ -1244,6 +1244,11 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
           </div>
 
           <div class="calc-fields" id="calcFields">
+            <label class="calc-toggle-label" for="linkPockets" style="margin:0 0 4px">
+              <input type="checkbox" id="linkPockets" />
+              <span>Mit der Pockets-App koppeln (Kontostand und Zinsen von dort)</span>
+            </label>
+            <p class="hint" id="linkPocketsInfo" style="margin:0 0 12px;font-size:12px;color:var(--g-mut)"></p>
             <div class="form-row">
               <div class="form-group">
                 <label for="balance">Aktueller Kontostand (€)</label>
@@ -1466,6 +1471,50 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         sort: "bank_asc"
       }
     };
+
+    // ===== Kopplung mit der Pockets-App (gleiche Website, gleicher Speicher) =====
+    // Kontostand = alle Pockets + noch nicht entnommene Zinsen; Zinsen = Zinserträge des Jahres laut Pockets.
+    function readPockets() {
+      try {
+        const d = JSON.parse(localStorage.getItem("finanzDataV6"));
+        if (!d || !Array.isArray(d.pockets)) return null;
+        const pockets = d.pockets.reduce((s, p) => s + (Number(p.balance) || 0), 0);
+        let earned = 0, withdrawn = 0; const byYear = {};
+        (d.interest || []).forEach(e => {
+          const a = Number(e.amount) || 0, y = Number(String(e.date || "").slice(-4));
+          if (e.type === "ertrag") { earned += a; if (y) byYear[y] = (byYear[y] || 0) + a; } else withdrawn += a;
+        });
+        const r2 = v => Math.round(v * 100) / 100;
+        return { balance: r2(pockets + earned - withdrawn), pockets: r2(pockets), interestAvail: r2(earned - withdrawn), byYear };
+      } catch (e) { return null; }
+    }
+    function syncPockets() {
+      const P = readPockets(); if (!P) return false;
+      let changed = false;
+      state.orders.filter(o => o.linkPockets && o.useInterestCalc).forEach(o => {
+        const y = Number(o.year), inYear = Math.round((P.byYear[y] || 0) * 100) / 100;
+        const upd = { balance: P.balance, accruedInterest: inYear, usedAmount: inYear, calcAsOfDate: y === currentYear ? getTodayISO() : `${y}-12-31` };
+        if (Object.keys(upd).some(k => String(o[k] ?? "") !== String(upd[k]))) {
+          Object.assign(o, upd); changed = true;
+          if (o.movements) o.movements.forEach(m => { m.prev = null; }); // Stand kommt jetzt von Pockets
+        }
+      });
+      if (changed) saveState();
+      return changed;
+    }
+    function updateLinkUi() {
+      const on = document.getElementById("linkPockets").checked, P = readPockets();
+      ["balance", "accruedInterest", "calcAsOfDate", "usedAmount"].forEach(id => { const el = document.getElementById(id); if (el) el.readOnly = on; });
+      const y = Number(state.selectedYear);
+      document.getElementById("linkPocketsInfo").textContent = !P ? "Keine Pockets-Daten auf diesem Gerät gefunden."
+        : `Pockets: Kontostand ${formatEUR(P.balance)} (Pockets ${formatEUR(P.pockets)} + Zinsen ${formatEUR(P.interestAvail)}), Zinsen ${y}: ${formatEUR(P.byYear[y] || 0)}.` + (on ? " Wird automatisch aktuell gehalten." : "");
+      if (on && P) {
+        document.getElementById("balance").value = P.balance;
+        document.getElementById("accruedInterest").value = P.byYear[y] || 0;
+        document.getElementById("usedAmount").value = P.byYear[y] || 0;
+        document.getElementById("calcAsOfDate").value = y === currentYear ? getTodayISO() : `${y}-12-31`;
+      }
+    }
 
     function getTodayISO() {
       const now = new Date();
@@ -1938,7 +1987,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
           const tr = document.createElement("tr");
           tr.innerHTML = `
             <td>
-              <strong>${escapeHTML(order.bankName)}</strong>
+              <strong>${escapeHTML(order.bankName)}</strong>${order.linkPockets ? ' <span class="badge" title="Kontostand und Zinsen kommen aus der Pockets-App" style="font-size:11px;background:var(--g-soft);color:var(--g-acc)">⇄ Pockets</span>' : ""}
               ${order.accountType ? `<div style="font-size:0.8rem;color:var(--muted);">${escapeHTML(order.accountType)}</div>` : ""}
               ${order.notes ? `<div style="font-size:0.78rem;color:var(--muted);font-style:italic;">${escapeHTML(order.notes)}</div>` : ""}
               ${movementsHTML(order)}
@@ -1981,7 +2030,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
           mCard.innerHTML = `
             <div class="omc-top">
               <div>
-                <div class="omc-bank">${escapeHTML(order.bankName)}</div>
+                <div class="omc-bank">${escapeHTML(order.bankName)}${order.linkPockets ? ' <span class="badge" title="Kontostand und Zinsen kommen aus der Pockets-App" style="font-size:11px;background:var(--g-soft);color:var(--g-acc)">⇄ Pockets</span>' : ""}</div>
                 ${order.accountType ? `<div class="omc-meta">${escapeHTML(order.accountType)}</div>` : ""}
               </div>
               <div style="text-align:right;">
@@ -2795,6 +2844,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       const hasCalc = Boolean(order && order.useInterestCalc);
       useInterestCalcCheckbox.checked = hasCalc;
       calcFields.classList.toggle("active", hasCalc);
+      document.getElementById("linkPockets").checked = Boolean(order && order.linkPockets);
+      updateLinkUi();
       document.getElementById("balance").value = order && order.balance ? order.balance : "";
       document.getElementById("interestRate").value = order && order.interestRate ? order.interestRate : "";
       document.getElementById("accruedInterest").value = order && order.accruedInterest ? order.accruedInterest : 0;
@@ -2988,6 +3039,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         accountType: document.getElementById("accountType").value.trim(),
         notes: document.getElementById("notes").value.trim(),
         useInterestCalc: useInterestCalcCheckbox.checked,
+        linkPockets: useInterestCalcCheckbox.checked && document.getElementById("linkPockets").checked,
         balance: parseFloat(document.getElementById("balance").value) || 0,
         interestRate: parseFloat(document.getElementById("interestRate").value) || 0,
         accruedInterest: parseFloat(document.getElementById("accruedInterest").value) || 0,
@@ -3014,6 +3066,9 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       } else {
         state.orders.push(payload);
       }
+      // Nur ein Auftrag pro Jahr kann mit Pockets gekoppelt sein
+      if (payload.linkPockets) state.orders.forEach(o => { if (o.id !== payload.id && o.year === payload.year) o.linkPockets = false; });
+      syncPockets();
 
       saveState();
       closeModal();
@@ -3087,7 +3142,12 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     filingSelect.value = state.filingMode;
     customLimitInput.value = state.customLimit;
     customLimitInput.style.display = state.filingMode === "custom" ? "inline-block" : "none";
+    syncPockets();
     render();
+    document.getElementById("linkPockets").addEventListener("change", () => { updateLinkUi(); if (useInterestCalcCheckbox.checked) updateModalCalcPreview(); });
+    const resync = () => { if (syncPockets()) render(); };
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") resync(); });
+    window.addEventListener("storage", e => { if (e.key === "finanzDataV6") resync(); });
   </script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(()=>{});</script>
 </body>

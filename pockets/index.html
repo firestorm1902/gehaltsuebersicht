@@ -111,7 +111,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "6.7.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "6.8.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">
@@ -155,6 +155,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             <div class="stat"><div class="stat-label">Verfügbar</div><div class="stat-val" id="intAvailable">0,00 €</div></div>
         </div>
 
+        <div class="interest-block" id="fsaLink" style="display:none"></div>
         <div class="interest-block">
             <div class="block-title">📈 Neuer Zinsstand (kumuliert laut Bank)</div>
             <div class="form-row">
@@ -222,6 +223,22 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         return { earned: round2(earned), withdrawn: round2(withdrawn), available: round2(earned - withdrawn) };
     }
 
+    // Gekoppelter Freistellungsauftrag (aus der Freistellungs-App, gleicher Speicher)
+    function renderFsaLink() {
+        const box = document.getElementById('fsaLink');
+        let o = null;
+        try { const d = JSON.parse(localStorage.getItem('fsa_manager_data_v2')); const y = new Date().getFullYear();
+              o = (d && d.orders || []).find(x => x.linkPockets && Number(x.year) === y); } catch (e) {}
+        if (!o) { box.style.display = 'none'; return; }
+        const y = new Date().getFullYear();
+        const zins = round2(state.interest.filter(e => e.type === 'ertrag' && String(e.date).endsWith(String(y))).reduce((s, e) => s + e.amount, 0));
+        const fsa = Number(o.amount) || 0, frei = round2(fsa - zins);
+        box.style.display = '';
+        box.innerHTML = `<div class="block-title">Freistellungsauftrag ${esc(o.bankName || '')} ${y}</div>
+            <div class="hint" style="margin:0">${eur(zins)} von ${eur(fsa)} genutzt · ${frei >= 0 ? `noch ${eur(frei)} frei` : `<span style="color:var(--red)">${eur(-frei)} darüber (steuerpflichtig)</span>`}.
+            Prognose bis Jahresende in der <a href="../freistellung/" style="color:var(--accent)">Freistellungs-App</a>.</div>`;
+    }
+
     function renderInterest() {
         const t = interestTotals();
         document.getElementById('intEarned').innerText = eur(t.earned);
@@ -230,6 +247,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         av.innerText = eur(t.available);
         av.style.color = t.available < 0 ? 'var(--red)' : 'var(--text)';
         document.getElementById('headerInterest').innerText = `+ Zinsen verfügbar: ${eur(t.available)}`;
+        renderFsaLink();
 
         const sel = document.getElementById('intWdTarget');
         const prev = sel.value;
