@@ -166,7 +166,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.16.0";
+const VERSION = "1.16.1";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -525,7 +525,8 @@ function multiLine(el, labels, series, opts = {}){
   const step = Math.ceil(labels.length / Math.max(3, Math.floor(W/80)));
   // Achsenbeschriftung: erster Monat linksbündig, letzter rechtsbündig, damit nichts abgeschnitten wird
   const n = labels.length - 1;
-  labels.forEach((lab,i) => { if((i % step === 0 && n - i >= step) || i === n) s += `<text x="${x(i)}" y="${H-8}" text-anchor="${i === n && n ? "end" : i === 0 ? "start" : "middle"}">${esc(lab)}</text>`; });
+  const minGap = 64 * W / Math.max(300, el.clientWidth || W); // ~64 px Abstand zur letzten Beschriftung
+  labels.forEach((lab,i) => { if((i % step === 0 && x(n) - x(i) >= minGap) || i === n) s += `<text x="${x(i)}" y="${H-8}" text-anchor="${i === n && n ? "end" : i === 0 ? "start" : "middle"}">${esc(lab)}</text>`; });
   series.forEach((se, si) => {
     const d = se.values.map((v,i) => (i?"L":"M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
     if(se.area){
