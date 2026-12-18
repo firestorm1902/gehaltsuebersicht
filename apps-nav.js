@@ -229,7 +229,7 @@
     var was = menu.classList.contains('open');
     if (!o && was && !RM()) {
       menu.style.transformOrigin = menuOrigin();
-      var a = menu.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.4)' }], { duration: 160, easing: 'cubic-bezier(.4,0,1,1)' });
+      var a = menu.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.15)' }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)' });
       bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 });
       a.onfinish = function () { if (fab.getAttribute('aria-expanded') === 'false') { menu.classList.remove('open'); bg.classList.remove('open'); } };
     } else { menu.classList.toggle('open', o); bg.classList.toggle('open', o); }
@@ -239,8 +239,12 @@
     if (!was) requestAnimationFrame(function () {
       if (RM()) { menu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 }); return; }
       menu.style.transformOrigin = menuOrigin();
-      menu.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
-      bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+      // deutlich sichtbar: Menü wächst mit leichtem Nachfedern aus dem Knopf, die App-Symbole folgen nacheinander
+      menu.animate([{ opacity: 0, transform: 'scale(.15)' }, { opacity: 1, offset: .35 }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.34,1.4,.64,1)' });
+      bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+      Array.prototype.forEach.call(menu.querySelectorAll('.g a'), function (a, i) {
+        a.animate([{ opacity: 0, transform: 'scale(.6) translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 80 + i * 30, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      });
     });
     menu.classList.toggle('moved', !!loadPos());
     var r = fab.getBoundingClientRect();
