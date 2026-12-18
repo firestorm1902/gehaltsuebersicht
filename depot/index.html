@@ -166,7 +166,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.16.2";
+const VERSION = "1.17.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -374,6 +374,62 @@ function analyse(rows, year){
 // Für jedes Monatsende werden Bestand und Einstand (FIFO) nachgerechnet. Als Kurs dient der letzte eigene
 // Kauf-/Verkaufskurs bis dahin (Sparpläne liefern so monatliche Kurse), im laufenden Monat der heutige Kurs.
 // Wo die App selbst schon einen Stand gespeichert hat (STATE.hist), wird der genommen.
+// ===== Historische Kurse: ETFs/Aktien aus kursverlauf.json (GitHub-Job, Eulerpool), Krypto von CoinGecko =====
+// Ergebnis: HISTPX[key] = {d:[Datum…], p:[Kurs in EUR…]}. Die Währung der Eulerpool-Rohkurse bestimmt die App selbst:
+// Es gewinnt die Währung, mit der die Kurse am besten zu deinen eigenen Kauf-/Verkaufskursen am gleichen Tag passen.
+let HISTPX = null, histLoad = null;
+const lastIdx = (arr, v) => { let lo = 0, hi = arr.length - 1, f = -1; while(lo <= hi){ const m = (lo + hi) >> 1; if(arr[m] <= v){ f = m; lo = m + 1; } else hi = m - 1; } return f; };
+function pxAt(h, date, maxGap = 10){ // letzter Kurs am oder vor dem Datum (höchstens maxGap Tage alt)
+  const i = lastIdx(h.d, date); if(i < 0) return 0;
+  return (Date.parse(date) - Date.parse(h.d[i])) / 864e5 <= maxGap ? h.p[i] : 0;
+}
+function loadPriceHistory(all){
+  if(histLoad) return histLoad;
+  histLoad = (async () => {
+    const out = {};
+    // 1) ETFs und Aktien
+    try{
+      const kv = await (await fetch("../kursverlauf.json", {cache:"no-cache"})).json();
+      const fd = Object.keys(kv.fx || {}).sort();
+      const fxAt = d => { const i = lastIdx(fd, d); return i >= 0 ? kv.fx[fd[i]] : (fd.length ? kv.fx[fd[0]] : null); };
+      const conv = (c, d) => { if(c === "EUR") return 1; const f = fxAt(d); if(!f) return 0; return c === "GBX" ? 1 / (100 * f.GBP) : f[c] ? 1 / f[c] : 0; };
+      const refs = {};
+      all.filter(r => (r.kind === "kauf" || r.kind === "verkauf") && r.price > 0).forEach(r => { const k = r.symbol || r.name; (refs[k] ??= []).push([r.date, r.price]); });
+      for(const [key, rf] of Object.entries(refs)){
+        const raw = kv.verlauf && kv.verlauf[String(key).toUpperCase()]; if(!raw) continue;
+        const rd = Object.keys(raw).sort(), rawH = {d:rd, p:rd.map(d => raw[d])};
+        const pairs = rf.slice(-40).map(([d, p]) => [d, p, pxAt(rawH, d, 4)]).filter(x => x[2] > 0);
+        if(!pairs.length) continue;
+        const score = c => { const devs = pairs.map(([d, p, q]) => Math.abs(q * conv(c, d) / p - 1)).sort((a,b) => a - b); return devs[devs.length >> 1]; };
+        const ranked = ["EUR","USD","GBP","GBX","CHF"].map(c => [c, score(c)]).filter(x => isFinite(x[1])).sort((a,b) => a[1] - b[1]);
+        const [best, second] = ranked;
+        if(!best || best[1] > 0.06 || (second && second[1] - best[1] < 0.025)) continue; // Währung nicht eindeutig → lieber Schätzung
+        out[key] = {d:rd, p:rd.map(d => raw[d] * conv(best[0], d)), ccy:best[0]};
+      }
+    }catch(e){ console.warn("Kursverlauf:", e.message || e); }
+    // 2) Krypto: CoinGecko (kostenlos, ca. 1 Jahr), höchstens einmal am Tag je Coin, im Speicher der App
+    try{
+      const today = new Date().toISOString().slice(0,10), keys = {};
+      all.filter(r => /CRYPTO/i.test(r.assetClass || "")).forEach(r => { const id = COINGECKO_IDS[String(r.symbol || "").toUpperCase()]; if(id) keys[r.symbol || r.name] = id; });
+      STATE.cg = STATE.cg || {}; let changed = false;
+      for(const [key, id] of Object.entries(keys)){
+        if(!STATE.cg[id] || STATE.cg[id].day !== today){
+          const res = await fetch(`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart?vs_currency=eur&days=365&interval=daily`, {referrerPolicy:"no-referrer", credentials:"omit"});
+          if(!res.ok){ if(res.status === 429) break; continue; }
+          const j = await res.json(), m = {};
+          (j.prices || []).forEach(([t, v]) => { if(v > 0) m[new Date(t).toISOString().slice(0,10)] = +v.toPrecision(6); });
+          const d = Object.keys(m).sort(); STATE.cg[id] = {day:today, d, p:d.map(x => m[x])}; changed = true;
+          await new Promise(ok => setTimeout(ok, 2500)); // CoinGecko-Limit schonen
+        }
+        if(STATE.cg[id] && STATE.cg[id].d.length) out[key] = STATE.cg[id];
+      }
+      if(changed) saveState();
+    }catch(e){ console.warn("Krypto-Verlauf:", e.message || e); }
+    HISTPX = out;
+  })();
+  return histLoad;
+}
+
 // Anlageklassen für den Verlaufsfilter (Werte aus dem TR-Export)
 const HCLASSES = [["alle","Alle"],["FUND","ETFs"],["STOCK","Aktien"],["CRYPTO","Krypto"],["BOND","Anleihen"]];
 function keyClasses(all){ const m = {}; all.forEach(r => { const k = r.symbol || r.name; if(k && r.assetClass) m[k] = String(r.assetClass).toUpperCase(); }); return m; }
@@ -403,16 +459,21 @@ function history(all, holdingsNow, cls = "alle", only = ""){
         if(r.kind === "verkauf") realized += (Math.abs(r.amount) || qty * r.price) - Math.abs(r.fee) - costOut;
       }
     }
-    let value = 0, cost = 0;
+    let value = 0, cost = 0, est = false;
+    const [yy, mm] = k.split("-").map(Number), monthEnd = new Date(Date.UTC(yy, mm, 0)).toISOString().slice(0,10);
     for(const [key, p] of Object.entries(pos)){
       const q = p.lots.reduce((a,l) => a + l.qty, 0); if(q <= 1e-6) continue;
       cost += p.lots.reduce((a,l) => a + l.cost, 0);
-      value += q * (k === cur && priceNow[key] > 0 ? priceNow[key] : p.price);
+      // Kurs am Monatsende: heute → aktueller Kurs; sonst echter historischer Kurs; sonst letzter eigener Kaufkurs (Schätzung)
+      const hp = HISTPX && HISTPX[key] ? pxAt(HISTPX[key], monthEnd) : 0;
+      let px = k === cur && priceNow[key] > 0 ? priceNow[key] : hp;
+      if(!(px > 0)){ px = p.price; est = true; }
+      value += q * px;
     }
     // Gespeicherter Stand aus diesem Monat (mit echten Kursen von damals) hat Vorrang
     const snap = Object.keys(STATE.hist || {}).filter(d => d.startsWith(k)).sort().pop();
     if(snap && k !== cur && cls === "alle" && !only){ value = STATE.hist[snap].v; cost = STATE.hist[snap].c; }
-    out.push({k, value, cost, realized, pnl: value - cost + realized, snap: (!!snap && cls === "alle" && !only) || k === cur});
+    out.push({k, value, cost, realized, pnl: value - cost + realized, snap: (!!snap && cls === "alle" && !only) || k === cur || !est});
   }
   return out;
 }
@@ -642,7 +703,7 @@ function vOverview(v, year){
     <div class="tiles" id="hSum" style="margin:10px 0 0"></div>
     <h3 class="sub">Gesamtsumme</h3><div id="cHist"></div>
     <h3 class="sub">Gewinn/Verlust</h3><div id="cPnl"></div>
-    <p class="note">Gesamtsumme = Wert deiner Positionen am Monatsende, Einstand = was dafür bezahlt wurde. Gewinn/Verlust = Kursgewinn der offenen Positionen plus realisierte Gewinne (ohne Dividenden und Zinsen). Für vergangene Monate nimmt die App den letzten eigenen Kauf- oder Verkaufskurs als Schätzung; ab jetzt merkt sie sich jeden Tag den echten Stand, so wird der Verlauf mit der Zeit genauer.</p>
+    <p class="note">Gesamtsumme = Wert deiner Positionen am Monatsende, Einstand = was dafür bezahlt wurde. Gewinn/Verlust = Kursgewinn der offenen Positionen plus realisierte Gewinne (ohne Dividenden und Zinsen). Vergangene Monate rechnet die App mit echten Schlusskursen: ETFs und Aktien von Eulerpool (ca. 2 Jahre, wöchentlich vom GitHub-Job geholt), Krypto von CoinGecko (ca. 1 Jahr). Wo es keinen Kurs gibt, nimmt sie den letzten eigenen Kauf- oder Verkaufskurs; solche Monate sind im Info-Kästchen als „geschätzt“ markiert.</p>
   </div>
   <div class="card"><h2>Erträge pro Monat</h2><div id="c1"></div></div>`;
   if(year === "alle") rememberToday();
@@ -673,6 +734,7 @@ function drawHistory(year){
     (closed.length ? `<optgroup label="Verkauft">${closed.map(k => `<option value="${esc(k)}"${k === hPos ? " selected" : ""}>${esc(names[k])}</option>`).join("")}</optgroup>` : "");
   $("#hPos").onchange = e => { hPos = e.target.value; hideTip(true); drawHistory(year); };
   $("#hRange").onclick = e => { const b = e.target.closest("button"); if(b){ hRange = b.dataset.r; hideTip(true); drawHistory(year); } };
+  if(!HISTPX) loadPriceHistory(A.all).then(() => { if($("#cHist")) drawHistory(year); });
   let H = history(A.all, A.holdings, hCls, hPos);
   if(year !== "alle") H = H.filter(h => h.k.startsWith(year));
   else if(hRange !== "alle") H = H.slice(-(+hRange + 1)); // +1: Startpunkt des Zeitraums

@@ -10,6 +10,10 @@ on:
         description: 'Nur testen: Kennungen kommagetrennt (leer = normaler Lauf)'
         required: false
         default: ''
+      verlauf:
+        description: 'Kursverlauf (2 Jahre) jetzt neu laden'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -21,7 +25,7 @@ concurrency:
 jobs:
   kurse:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,11 +37,20 @@ jobs:
           EULERPOOL_API_KEY: ${{ secrets.EULERPOOL_API_KEY }}
           KURSE_DEBUG: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
           KURSE_PROBE: ${{ github.event.inputs.probe }}
+      - name: Kursverlauf laden (höchstens einmal pro Woche)
+        if: ${{ github.event.inputs.probe == '' || github.event.inputs.probe == null }}
+        continue-on-error: true
+        run: node .github/scripts/verlauf.mjs
+        env:
+          EULERPOOL_API_KEY: ${{ secrets.EULERPOOL_API_KEY }}
+          KURSE_DEBUG: '0'
+          VERLAUF_FORCE: ${{ github.event.inputs.verlauf == 'true' && '1' || '0' }}
       - name: kurse.json speichern
         run: |
           git config user.name "kurse-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add kurse.json
+          [ -f kursverlauf.json ] && git add kursverlauf.json
           git diff --cached --quiet && echo "Keine Änderung" && exit 0
           git commit -m "Kurse aktualisiert"
           git push
