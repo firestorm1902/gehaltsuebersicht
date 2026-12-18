@@ -85,6 +85,9 @@ td:first-child{white-space:nowrap}
 .chart{width:100%;position:relative}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}
 .chart text{fill:var(--text2);font-size:11px}
+.fchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
+.fchips button{flex:none;min-height:36px;padding:0 12px;font:500 13px var(--g-sans,inherit);background:transparent;color:var(--text2);border:1px solid var(--border);border-radius:var(--g-r-pill,99px)}
+.fchips button[aria-pressed=true]{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g-acc)}
 .chart+h3.sub,h3.sub{font:500 14px/1.3 var(--g-sans,inherit);color:var(--text2);margin:14px 0 4px}
 .legend{display:flex;gap:14px;font-size:13px;color:var(--text2);margin:4px 0 8px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
@@ -163,7 +166,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.14.0";
+const VERSION = "1.15.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -371,8 +374,12 @@ function analyse(rows, year){
 // Für jedes Monatsende werden Bestand und Einstand (FIFO) nachgerechnet. Als Kurs dient der letzte eigene
 // Kauf-/Verkaufskurs bis dahin (Sparpläne liefern so monatliche Kurse), im laufenden Monat der heutige Kurs.
 // Wo die App selbst schon einen Stand gespeichert hat (STATE.hist), wird der genommen.
-function history(all, holdingsNow){
-  const trades = all.filter(r => ["kauf","verkauf","einbuchung","ausbuchung"].includes(r.kind));
+// Anlageklassen für den Verlaufsfilter (Werte aus dem TR-Export)
+const HCLASSES = [["alle","Alle"],["FUND","ETFs"],["STOCK","Aktien"],["CRYPTO","Krypto"],["BOND","Anleihen"]];
+function keyClasses(all){ const m = {}; all.forEach(r => { const k = r.symbol || r.name; if(k && r.assetClass) m[k] = String(r.assetClass).toUpperCase(); }); return m; }
+function history(all, holdingsNow, cls = "alle"){
+  const kc = keyClasses(all);
+  const trades = all.filter(r => ["kauf","verkauf","einbuchung","ausbuchung"].includes(r.kind) && (cls === "alle" || kc[r.symbol || r.name] === cls));
   if(!trades.length) return [];
   const now = new Date(), cur = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
   const ks = monthKeys([{date:trades[0].date}, {date:cur + "-01"}]);
@@ -399,8 +406,8 @@ function history(all, holdingsNow){
     }
     // Gespeicherter Stand aus diesem Monat (mit echten Kursen von damals) hat Vorrang
     const snap = Object.keys(STATE.hist || {}).filter(d => d.startsWith(k)).sort().pop();
-    if(snap && k !== cur){ value = STATE.hist[snap].v; cost = STATE.hist[snap].c; }
-    out.push({k, value, cost, realized, pnl: value - cost + realized, snap: !!snap || k === cur});
+    if(snap && k !== cur && cls === "alle"){ value = STATE.hist[snap].v; cost = STATE.hist[snap].c; }
+    out.push({k, value, cost, realized, pnl: value - cost + realized, snap: (!!snap && cls === "alle") || k === cur});
   }
   return out;
 }
@@ -516,7 +523,9 @@ function multiLine(el, labels, series, opts = {}){
   for(let i=0;i<=nT;i++){ const v = min + stp*i; s += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${axisFmt(v)}</text>`; }
   if(min < 0) s += `<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--text2)" stroke-width="1"/>`;
   const step = Math.ceil(labels.length / Math.max(3, Math.floor(W/80)));
-  labels.forEach((lab,i) => { if(i % step === 0) s += `<text x="${x(i)}" y="${H-8}" text-anchor="middle">${esc(lab)}</text>`; });
+  // Achsenbeschriftung: erster Monat linksbündig, letzter rechtsbündig, damit nichts abgeschnitten wird
+  const n = labels.length - 1;
+  labels.forEach((lab,i) => { if((i % step === 0 && n - i >= step / 2) || i === n) s += `<text x="${x(i)}" y="${H-8}" text-anchor="${i === n && n ? "end" : i === 0 ? "start" : "middle"}">${esc(lab)}</text>`; });
   series.forEach((se, si) => {
     const d = se.values.map((v,i) => (i?"L":"M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
     if(se.area){
@@ -621,20 +630,44 @@ function vOverview(v, year){
     <p class="note">Kurse: ETFs/Aktien von Eulerpool (stündlich), Krypto live von CoinGecko. Fehlt ein Kurs, gilt der letzte Kurs aus deinen Buchungen oder dein eigener Eintrag unter „Depot“.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
   </div>
   <div class="card"><h2>Verlauf</h2>
+    <div class="fchips fade-x" id="hCls" role="group" aria-label="Anlageklasse"></div>
+    <div class="fchips fade-x${year === "alle" ? "" : " hidden"}" id="hRange" role="group" aria-label="Zeitraum"></div>
+    <div class="tiles" id="hSum" style="margin:10px 0 0"></div>
     <h3 class="sub">Gesamtsumme</h3><div id="cHist"></div>
     <h3 class="sub">Gewinn/Verlust</h3><div id="cPnl"></div>
     <p class="note">Gesamtsumme = Wert deiner Positionen am Monatsende, Einstand = was dafür bezahlt wurde. Gewinn/Verlust = Kursgewinn der offenen Positionen plus realisierte Gewinne (ohne Dividenden und Zinsen). Für vergangene Monate nimmt die App den letzten eigenen Kauf- oder Verkaufskurs als Schätzung; ab jetzt merkt sie sich jeden Tag den echten Stand, so wird der Verlauf mit der Zeit genauer.</p>
   </div>
   <div class="card"><h2>Erträge pro Monat</h2><div id="c1"></div></div>`;
   if(year === "alle") rememberToday();
-  const H = history(A.all, A.holdings).filter(h => year === "alle" || h.k.startsWith(year));
+  drawHistory(year);
+  const ks = monthKeys(A.yr);
+  const by = (kind) => ks.map(k => A.yr.filter(r => r.kind===kind && r.date.startsWith(k)).reduce((s,r)=>s+r.amount,0));
+  barChart($("#c1"), ks.map(mLabel), [{name:"Dividenden", color:"var(--s1)", values:by("dividende")},{name:"Zinsen", color:"var(--s2)", values:by("zinsen")},{name:"Saveback", color:"var(--s3)", values:by("praemie")}]);
+}
+
+// Verlauf zeichnen – mit Filter nach Anlageklasse und Zeitraum (bleibt beim Wechsel der Ansicht erhalten)
+let hCls = "alle", hRange = "alle";
+const HRANGES = [["6","6 Monate"],["12","1 Jahr"],["36","3 Jahre"],["alle","Alles"]];
+function drawHistory(year){
+  const kc = keyClasses(A.all), present = new Set(Object.values(kc));
+  const classes = HCLASSES.filter(([k]) => k === "alle" || present.has(k));
+  if(!classes.some(([k]) => k === hCls)) hCls = "alle";
+  const chips = (list, sel, attr) => list.map(([k,l]) => `<button type="button" data-${attr}="${k}" aria-pressed="${k === sel}">${l}</button>`).join("");
+  $("#hCls").innerHTML = chips(classes, hCls, "c");
+  $("#hRange").innerHTML = chips(HRANGES, hRange, "r");
+  $("#hCls").onclick = e => { const b = e.target.closest("button"); if(b){ hCls = b.dataset.c; hideTip(true); drawHistory(year); } };
+  $("#hRange").onclick = e => { const b = e.target.closest("button"); if(b){ hRange = b.dataset.r; hideTip(true); drawHistory(year); } };
+  let H = history(A.all, A.holdings, hCls);
+  if(year !== "alle") H = H.filter(h => h.k.startsWith(year));
+  else if(hRange !== "alle") H = H.slice(-(+hRange + 1)); // +1: Startpunkt des Zeitraums
+  const last = H[H.length - 1] || {value:0, cost:0, pnl:0}, first = H[0] || last;
+  const diff = last.pnl - (H.length > 1 ? first.pnl : 0);
+  $("#hSum").innerHTML = tile("Gesamtsumme", fmtE(last.value)) + tile("Einstand", fmtE(last.cost)) +
+    tile("Gewinn/Verlust", fmtE(last.pnl), cls(last.pnl)) + (H.length > 1 ? tile("Veränderung G/V im Zeitraum", fmtE(diff), cls(diff)) : "");
   const hl = H.map(h => mLabel(h.k));
   const est = i => H[i].snap ? "" : '<br><span class="muted">geschätzt aus eigenen Kaufkursen</span>';
   multiLine($("#cHist"), hl, [{name:"Gesamtsumme", color:"var(--s1)", values:H.map(h => h.value)}, {name:"Einstand", color:"var(--text2)", dash:true, values:H.map(h => h.cost)}], {note:est});
   multiLine($("#cPnl"), hl, [{name:"Gewinn/Verlust", color:"var(--pos)", area:true, values:H.map(h => h.pnl)}], {note:est});
-  const ks = monthKeys(A.yr);
-  const by = (kind) => ks.map(k => A.yr.filter(r => r.kind===kind && r.date.startsWith(k)).reduce((s,r)=>s+r.amount,0));
-  barChart($("#c1"), ks.map(mLabel), [{name:"Dividenden", color:"var(--s1)", values:by("dividende")},{name:"Zinsen", color:"var(--s2)", values:by("zinsen")},{name:"Saveback", color:"var(--s3)", values:by("praemie")}]);
 }
 
 function vDeposits(v){
