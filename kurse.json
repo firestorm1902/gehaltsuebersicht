@@ -16,7 +16,8 @@
     "GBP": 124.034,
     "GBX": 1.2403
    },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
+   "veraltet": true
   },
   "IE00B4L5YC18": {
    "name": "",
@@ -49,7 +50,8 @@
     "GBP": 834.2,
     "GBX": 8.342
    },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
+   "veraltet": true
   },
   "LU0908500753": {
    "name": "",
@@ -65,7 +67,8 @@
     "GBP": 371.267,
     "GBX": 3.7127
    },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
+   "veraltet": true
   },
   "IE00B8GKDB10": {
    "name": "",
@@ -81,7 +84,8 @@
     "GBP": 0.8028,
     "GBX": 0.008
    },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)"
+   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
+   "veraltet": true
   },
   "IE00BK5BQT80": {
    "name": "",
@@ -161,7 +165,8 @@
    "zeit": "2026-12-15T14:30:00.000Z",
    "preis": 305.9285,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "veraltet": true
   },
   "US8522341036": {
    "name": "Block Inc",
@@ -173,7 +178,8 @@
    "zeit": "2026-12-15T14:30:00.000Z",
    "preis": 67.4073,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "veraltet": true
   },
   "BE0003604155": {
    "name": "Lotus Bakeries NV",
@@ -185,7 +191,8 @@
    "zeit": "2026-12-16T08:00:00.000Z",
    "preis": 14680,
    "waehrung": "EUR",
-   "boerse": "Eulerpool"
+   "boerse": "Eulerpool",
+   "veraltet": true
   },
   "US5949181045": {
    "name": "Microsoft Corp",
@@ -197,7 +204,8 @@
    "zeit": "2026-12-15T14:30:00.000Z",
    "preis": 394.2489,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "veraltet": true
   },
   "US67066G1040": {
    "name": "NVIDIA Corp",
@@ -209,7 +217,8 @@
    "zeit": "2026-12-15T14:30:00.000Z",
    "preis": 111.3061,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "veraltet": true
   },
   "US6974351057": {
    "name": "Palo Alto Networks Inc",
@@ -221,7 +230,8 @@
    "zeit": "2026-12-15T14:30:00.000Z",
    "preis": 410.4565,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "veraltet": true
   },
   "US5949724083": {
    "name": "Strategy Inc",
@@ -233,7 +243,8 @@
    "zeit": "2026-12-15T14:30:00.000Z",
    "preis": 52.9923,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "veraltet": true
   },
   "US92826C8394": {
    "name": "Visa Inc",
@@ -245,14 +256,10 @@
    "zeit": "2026-12-15T14:30:00.000Z",
    "preis": 389.3754,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)"
+   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
+   "veraltet": true
   }
  },
- "fehler": {
-  "IE00B4L5YC18": "429 /equity/quotes/IE00B4L5YC18?startdate=1796680445663&enddate=1797544445663: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,001 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "IE00BK5BQT80": "429 /equity/quotes/IE00BK5BQT80?startdate=1796680447944&enddate=1797544447944: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,018 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "IE00BGV5VN51": "429 /equity/quotes/IE00BGV5VN51?startdate=1796680448376&enddate=1797544448376: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,018 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "IE00B4ND3602": "429 /equity/quotes/IE00B4ND3602?startdate=1796680448808&enddate=1797544448808: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,018 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo",
-  "IE00B1FZS798": "429 /equity/quotes/IE00B1FZS798?startdate=1796680449237&enddate=1797544449237: {\"error\":\"Monthly request limit exceeded\",\"code\":\"monthly_quota_exceeded\",\"message\":\"You used 1,018 of 1,000 requests on the Free plan this month. Upgrade to Pro — 1,000,000 requests/month for $100/mo"
- }
+ "fehler": {},
+ "hinweis": "Eulerpool-Monatskontingent aufgebraucht – Kurse von 2026-12-17T21:54:09.744Z"
 }
