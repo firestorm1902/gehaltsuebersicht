@@ -113,6 +113,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 </head>
 <body>
 <script src="../apps-nav.js"></script>
+<script src="../kurse-shared.js"></script>
 <div id="tip"></div>
 
 <!-- ============ SPERRBILDSCHIRM ============ -->
@@ -158,7 +159,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.10.0";
+const VERSION = "1.11.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -341,7 +342,9 @@ function analyse(rows, year){
     const manual = STATE.prices[p.key];
     // Automatischer Kurs und Screenshot-Kurs: der neuere gewinnt
     const auto = (STATE.live || {})[p.key], shot = (STATE.shots || {})[p.key];
-    const live = auto && shot ? (shot.ts >= auto.ts ? shot : auto) : (auto || shot);
+    // Gemeinsamer Kursspeicher: Kurse aus den anderen Apps (z. B. Nachkauf-, Krypto-Screenshot, CoinGecko)
+    const sh = sharedFor(p), shared = sh ? {price:sh.price, ts:sh.ts, src:sh.src || sh.app || "andere App"} : null;
+    const live = [auto, shot, shared].filter(x => x && x.price > 0).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0] || null;
     const price = manual > 0 ? manual : live ? live.price : p.lastPrice;
     return {...p, qty, cost, price, manual: manual > 0, live: !(manual > 0) && live ? live : null, value: qty * price};
   }).filter(h => h.qty > 1e-6).sort((a,b) => b.value - a.value);
@@ -447,7 +450,30 @@ function monthKeys(rows){ // fortlaufende Monate von erster bis letzter Buchung
 const mLabel = k => MONTHS[+k.slice(5)-1] + " " + k.slice(2,4);
 const tile = (k, v, c="") => `<div class="tile"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`;
 
+/* ================= Gemeinsamer Kursspeicher (alle Apps) ================= */
+const isCryptoPos = p => /CRYPTO/i.test(p.assetClass || "");
+function sharedId(p){ const sym = String(p.symbol || "").toUpperCase(); return isCryptoPos(p) ? {symbol:sym, name:p.name} : {isin: window.SharedKurse && SharedKurse.isIsin(sym) ? sym : "", name:p.name}; }
+function sharedFor(p){ try{ return window.SharedKurse ? SharedKurse.find(sharedId(p)) : null; }catch(e){ return null; } }
+// Eigene Kurse melden: API (kurse.json/CoinGecko), Screenshots und letzter Kurs aus dem CSV-Import
+function publishShared(){
+  if(!window.SharedKurse || !STATE.rows || !STATE.rows.length) return;
+  const out = [];
+  try{
+    analyse(STATE.rows, "alle").holdings.forEach(h => {
+      const id = sharedId(h);
+      const add = (x, src) => { if(x && x.price > 0 && x.ts) out.push({...id, price:x.price, ts:x.ts, src, app:"Depot"}); };
+      add((STATE.live || {})[h.key], ((STATE.live || {})[h.key] || {}).src || "API");
+      add((STATE.shots || {})[h.key], "Depot (Screenshot)");
+      if(h.lastPrice > 0 && h.lastDate) add({price:h.lastPrice, ts:Date.parse(h.lastDate)}, "CSV-Import");
+    });
+    SharedKurse.set(out);
+  }catch(e){ console.warn("Kurse teilen:", e); }
+}
+let sharedTimer = null;
+if(window.SharedKurse) SharedKurse.onChange(() => { clearTimeout(sharedTimer); sharedTimer = setTimeout(() => { if(KEY && !$("#app").classList.contains("hidden")) render(); }, 150); });
+
 function render(){
+  publishShared();
   const year = $("#yearSel").value;
   A = analyse(STATE.rows, year);
   $("#empty").classList.toggle("hidden", STATE.rows.length > 0);

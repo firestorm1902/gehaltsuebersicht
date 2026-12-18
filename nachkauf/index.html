@@ -77,7 +77,8 @@ input[type=text],select{border-radius:8px;min-height:44px}
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "1.2.0"; // bei jeder Änderung erhöhen</script>
+<script src="../kurse-shared.js"></script>
+<script>const APP_VERSION = "1.3.0"; // bei jeder Änderung erhöhen</script>
 <div class="wrap">
   <h1>Nachkauf <span class="ver" id="appVersion"></span></h1>
   <p class="sub">Screenshot einer Trade-Republic-Position hochladen und sehen, wie sich der Einstandskurs durch einen Nachkauf ändert.</p>
@@ -111,7 +112,7 @@ input[type=text],select{border-radius:8px;min-height:44px}
     </div>
     <div class="hint" id="priceHint">Der Kurs wird aus Gesamtwert ÷ Aktien berechnet. Wenn der Screenshot alt ist, trag den aktuellen Kurs ein oder übernimm ihn aus der Kursliste.</div>
     <div style="margin-top:12px">
-      <label for="isin">Aktuellen Kurs aus Kursliste übernehmen</label>
+      <label for="isin">Kurs übernehmen (Kursliste und deine anderen Apps)</label>
       <select id="isin"><option value="">– nicht verwenden –</option></select>
     </div>
     <div class="line">
@@ -195,23 +196,20 @@ input[type=text],select{border-radius:8px;min-height:44px}
   $("price").addEventListener("input", () => { priceSource = $("price").value.trim() ? "manual" : "auto"; priceShot = null; $("isin").value = ""; autoPrice(); calc(); });
   $("target").addEventListener("input", calc);
 
-  /* ---------- Kursliste (kurse.json, vom GitHub-Job aktualisiert) ---------- */
-  let KURSE = null, NAMES = {};
+  /* ---------- Kursliste: kurse.json (GitHub-Job) + gemeinsamer Kursspeicher der anderen Apps ---------- */
+  let KURSE = null, NAMES = {}, chosen = null;
   async function loadKurse(){
     try{
       const [k, t] = await Promise.all([
-        fetch("../kurse.json", {cache:"no-store"}).then(r => r.ok ? r.json() : null),
-        fetch("../kurse-isins.txt", {cache:"no-store"}).then(r => r.ok ? r.text() : "")
+        fetch("../kurse.json", {cache:"no-store"}).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch("../kurse-isins.txt", {cache:"no-store"}).then(r => r.ok ? r.text() : "").catch(() => "")
       ]);
       KURSE = k;
       t.split("\n").forEach(l => { const m = l.match(/^\s*([A-Z]{2}[A-Z0-9]{9}\d)\s*(?:#\s*(.+))?/); if(m) NAMES[m[1]] = (m[2] || "").trim(); });
-      if(!KURSE || !KURSE.kurse) return;
-      const opts = Object.keys(KURSE.kurse).map(isin => ({isin, name: KURSE.kurse[isin].name || NAMES[isin] || isin}))
-        .sort((a,b) => a.name.localeCompare(b.name, "de"));
-      $("isin").insertAdjacentHTML("beforeend", opts.map(o => `<option value="${o.isin}">${o.name.replace(/[<&]/g,"")}</option>`).join(""));
     }catch(e){ console.warn("Kursliste nicht geladen:", e); }
+    buildList();
   }
-  function listPrice(isin){
+  function jsonPrice(isin){
     const e = KURSE && KURSE.kurse && KURSE.kurse[isin]; if(!e) return null;
     if(e.preis > 0 && (!e.waehrung || e.waehrung === "EUR")) return e.preis;
     if(e.kandidaten){
@@ -222,20 +220,60 @@ input[type=text],select{border-radius:8px;min-height:44px}
     }
     return e.roh && e.roh.preis > 0 ? e.roh.preis : null;
   }
+  // Alle bekannten Wertpapiere mit ihrem neuesten Kurs
+  function entries(){
+    const map = {};
+    if(KURSE && KURSE.kurse) Object.keys(KURSE.kurse).forEach(isin => {
+      const e = KURSE.kurse[isin];
+      map[isin] = {key:isin, isin, name: e.name || NAMES[isin] || isin, fromJson:true, ts: Date.parse(e.zeit || KURSE.stand) || 0, src: "Kursliste", stale: !!e.veraltet};
+    });
+    if(window.SharedKurse) SharedKurse.all().forEach(e => {
+      const k = e.isin || e.key, cur = map[k];
+      const name = (cur && cur.name) || e.name || NAMES[e.isin] || e.symbol || k;
+      if(!cur || e.ts > cur.ts) map[k] = {key:k, isin:e.isin, name, price:e.price, ts:e.ts, src: e.src || e.app};
+    });
+    return map;
+  }
+  function priceOf(x){ return x.fromJson ? jsonPrice(x.isin) : x.price; }
+  const when = ts => new Date(ts).toLocaleString("de-DE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  function buildList(){
+    const sel = $("isin"), keep = sel.value, map = entries();
+    const list = Object.values(map).sort((a,b) => a.name.localeCompare(b.name, "de"));
+    sel.innerHTML = '<option value="">– nicht verwenden –</option>' + list.map(o => {
+      const p = priceOf(o);
+      return `<option value="${o.key}">${o.name.replace(/[<&]/g,"")}${p ? " – " + de(p) + " €" : ""}</option>`;
+    }).join("");
+    if(keep && map[keep]) sel.value = keep;
+  }
+  function useEntry(key){
+    const x = entries()[key]; if(!x) return false;
+    const p = priceOf(x); if(!p) return false;
+    chosen = x; priceSource = "liste"; $("price").value = de(p); return true;
+  }
   $("isin").addEventListener("change", () => {
-    const isin = $("isin").value;
-    if(!isin){ priceSource = "auto"; autoPrice(); calc(); return; }
-    const p = listPrice(isin);
-    if(p){ priceSource = "liste"; $("price").value = de(p); }
+    const k = $("isin").value;
+    if(!k || !useEntry(k)){ $("isin").value = ""; priceSource = "auto"; chosen = null; autoPrice(); }
     calc();
   });
+  // Kurs aus einer anderen App kam an: Liste auffrischen, gewählten Eintrag ggf. aktualisieren
+  if(window.SharedKurse) SharedKurse.onChange(() => {
+    buildList();
+    if(priceSource === "liste" && $("isin").value){ useEntry($("isin").value); calc(); }
+  });
+  // Kurs-Screenshot den anderen Apps melden (Name → ISIN über die Kursliste)
+  function shareShot(r){
+    if(!window.SharedKurse || !r || !r.name) return;
+    const p = parse(r.price); if(!(p > 0)) return;
+    const hit = Object.values(entries()).find(x => x.isin && SharedKurse.sameName(x.name, r.name));
+    SharedKurse.set({isin: hit ? hit.isin : "", name: hit ? hit.name : r.name, price: p, ts: Date.now(), src: "Nachkauf (Screenshot)", app: "Nachkauf"});
+  }
 
   /* ---------- Rechnen ---------- */
   function priceInfo(){
     const h = $("priceHint"); h.classList.remove("warn");
     if(priceSource === "liste"){
-      const e = KURSE.kurse[$("isin").value] || {}, t = e.zeit || KURSE.stand;
-      h.textContent = "Kurs aus der Kursliste" + (t ? ", Stand " + new Date(t).toLocaleString("de-DE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "") + (e.veraltet ? " (evtl. veraltet)" : "") + ". Prüf kurz, ob er zu deiner Aktie passt.";
+      const e = chosen || {};
+      h.textContent = "Kurs von: " + (e.src || "Kursliste") + (e.ts ? ", Stand " + when(e.ts) : "") + (e.stale ? " (evtl. veraltet)" : "") + ". Prüf kurz, ob er zu deiner Aktie passt.";
     } else if(priceSource === "shot" && priceShot){
       const ref = parse($("total").value) / parse($("shares").value), p = parse($("price").value);
       if(ref > 0 && p > 0 && Math.abs(p / ref - 1) > 0.5){ h.classList.add("warn"); h.textContent = `Der Kurs aus dem Screenshot${priceShot.name ? " (" + priceShot.name + ")" : ""} weicht stark von deiner Position ab. Ist es dieselbe Aktie?`; }
@@ -348,7 +386,7 @@ input[type=text],select{border-radius:8px;min-height:44px}
           msgs.push(ok ? "Position erkannt" : "Position: nicht alles erkannt, bitte ergänzen");
         } else {
           const r = parsePriceShot(data.text);
-          if(r){ priceShot = r; priceSource = "shot"; $("price").value = r.price; $("isin").value = ""; msgs.push("Kurs erkannt: " + (r.name ? r.name + " " : "") + r.price + " €"); }
+          if(r){ priceShot = r; priceSource = "shot"; $("price").value = r.price; $("isin").value = ""; shareShot(r); msgs.push("Kurs erkannt: " + (r.name ? r.name + " " : "") + r.price + " €"); }
           else { bad = true; msgs.push("Kein Kurs und keine Position gefunden"); }
         }
       }

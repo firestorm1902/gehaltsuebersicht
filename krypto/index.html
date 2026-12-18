@@ -69,7 +69,8 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "8.6.0"; // bei jeder Änderung erhöhen
+<script src="../kurse-shared.js"></script>
+<script>const APP_VERSION = "8.7.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="container">
@@ -216,12 +217,17 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             const ids = coinConfigs.map(c => c.id).join(',');
             const res = await fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&ids=${ids}`);
             const data = await res.json();
+            const shared = [];
             data.forEach(coin => { 
                 const el = document.getElementById(`p-${coin.id}`); 
-                if(el) { el.innerText = coin.current_price.toLocaleString('de-DE') + " €"; el.dataset.raw = coin.current_price; }
+                const ts = Date.parse(coin.last_updated) || Date.now();
+                if(el) { el.innerText = coin.current_price.toLocaleString('de-DE') + " €"; el.dataset.raw = coin.current_price; el.dataset.ts = ts; }
+                const c = coinConfigs.find(x => x.id === coin.id);
+                if(c && coin.current_price > 0) shared.push({symbol: c.sym, name: coin.name, price: coin.current_price, ts, src: "CoinGecko", app: "Krypto"});
                 const athEl = document.getElementById(`ath-${coin.id}`);
                 if(athEl) { athEl.innerText = `ATH: ${coin.ath_change_percentage.toFixed(1)}%`; }
             });
+            if(window.SharedKurse) SharedKurse.set(shared); // Kurse für die anderen Apps
             updateUI();
             if(!window.chartsLoaded) { renderTradingView(); window.chartsLoaded = true; }
         } catch (e) { console.error("Price Fetch Error"); }
@@ -305,6 +311,19 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         reader.readAsText(event.target.files[0]);
     }
 
+    // Kurse aus den anderen Apps übernehmen, wenn sie neuer sind als der angezeigte (z. B. offline oder Depot-Screenshot)
+    function applySharedPrices() {
+        if(!window.SharedKurse) return;
+        let changed = false;
+        coinConfigs.forEach(c => {
+            const e = SharedKurse.find({symbol: c.sym}), el = document.getElementById(`p-${c.id}`);
+            if(e && el && e.ts > (+el.dataset.ts || 0) && e.price !== +el.dataset.raw) {
+                el.innerText = e.price.toLocaleString('de-DE') + " €"; el.dataset.raw = e.price; el.dataset.ts = e.ts; el.title = "Kurs von " + (e.src || e.app); changed = true;
+            }
+        });
+        if(changed) updateUI();
+    }
+
     window.onload = () => {
         coinConfigs.forEach(c => {
             const s = localStorage.getItem(`conf-${c.id}`);
@@ -316,7 +335,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             const sq = localStorage.getItem(`q-${c.id}`); if(sq) document.getElementById(`q-${c.id}`).innerText = sq;
             const sb = localStorage.getItem(`b-${c.id}`); if(sb) document.getElementById(`b-${c.id}`).innerText = sb;
         });
-        syncAll(); fetchPrices();
+        syncAll(); applySharedPrices(); fetchPrices();
+        if(window.SharedKurse) SharedKurse.onChange(applySharedPrices);
         setInterval(() => { timeLeft--; document.getElementById('refreshProgress').style.width = ((30 - timeLeft) / 30) * 100 + '%'; if (timeLeft <= 0) { fetchPrices(); timeLeft = 30; } }, 1000);
     };
 </script>
@@ -427,6 +447,7 @@ async function importScreenshots(ev){
       const check = r.wert ? `\nGesamtwert laut Screenshot: ${fmt(r.wert, 2)} €` : "";
       if(confirm(`${r.coin.sym} aus Screenshot übernehmen?\n\nMenge: ${fmt(r.q, 8)}  (bisher ${qEl.innerText})\nBuy-In: ${fmt(r.b, 6)} €  (bisher ${bEl.innerText} €)${check}`)){
         qEl.innerText = String(r.q); bEl.innerText = String(r.b); done.push(r.coin.sym);
+        if(r.wert > 0 && window.SharedKurse) SharedKurse.set({symbol: r.coin.sym, price: r.wert / r.q, ts: Date.now(), src: "Krypto (Screenshot)", app: "Krypto"});
       }
     }
   }catch(e){ failed.push("Fehler: " + e.message); }
