@@ -43,12 +43,12 @@
         .news-frame { width: 100%; height: 100%; display: none; }
         .news-frame.active { display: block; }
         /* ===== Design wie Gehalt-App (immer dunkel) ===== */
-        :root{--acc-dk:#e3b341;--bg:var(--g-bg);--card:var(--g-card);--text:var(--g-ink);--dim:var(--g-mut);--accent:var(--g-acc);--blue:var(--g-acc);--green:var(--g-pos);--red:var(--g-neg);--border:var(--g-rule);--glass:var(--g-bg)}
+        :root{--acc-dk:oklch(79.0% 0.139 85);--bg:var(--g-bg);--card:var(--g-card);--text:var(--g-ink);--dim:var(--g-mut);--accent:var(--g-acc);--blue:var(--g-acc);--green:var(--g-pos);--red:var(--g-neg);--border:var(--g-rule);--glass:var(--g-bg)}
         body{font:16px/1.55 var(--g-sans);padding:calc(20px + env(safe-area-inset-top)) 16px 0}
         .g-title{font:400 clamp(32px,9vw,46px)/1.05 var(--g-serif);margin:0 0 4px}
         .g-sub{color:var(--g-mut);margin:0 0 16px;font-size:15px}
         h2{font:400 22px/1.25 var(--g-serif);color:var(--g-ink);border:0;padding:14px 0 0;margin:26px 0 12px;text-transform:none;border-top:1px solid var(--g-ink)}
-        .card,.asset-card,.news-container{border:0;border-radius:10px}
+        .card,.asset-card,.news-container{border:0;border-radius:10px;box-shadow:var(--g-edge)}
         .total-val{font:400 clamp(30px,8vw,40px)/1.2 var(--g-serif);color:var(--g-ink)}
         .btn-backup{background:transparent;color:var(--g-mut);border:1px solid var(--g-rule);border-radius:8px;min-height:36px;padding:0 10px;font:500 13px var(--g-sans)}
         .btn-save{color:var(--g-on-acc);border-radius:8px;min-height:48px;font:600 15px var(--g-sans)}
@@ -70,7 +70,7 @@
 <body>
 <script src="../apps-nav.js"></script>
 <script src="../kurse-shared.js"></script>
-<script>const APP_VERSION = "8.7.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "8.8.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="container">
@@ -78,16 +78,16 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     <p class="g-sub">Bestand, Live-Kurse und DCA-Strategie.</p>
     <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 10px;">
         <span id="appVersion" style="margin-right:auto; white-space:nowrap; font-size:0.7rem; font-weight:bold; color:var(--dim); border:1px solid var(--border); border-radius:99px; padding:3px 9px;"></span>
-        <button class="btn-backup" onclick="exportKryptoData()">📤 Backup</button>
-        <button class="btn-backup" onclick="document.getElementById('fileIn').click()">📥 Import</button>
+        <button class="btn-backup" onclick="exportKryptoData()"><svg class="ico"><use href="#lu-upload"/></svg> Backup</button>
+        <button class="btn-backup" onclick="document.getElementById('fileIn').click()"><svg class="ico"><use href="#lu-download"/></svg> Import</button>
         <input type="file" id="fileIn" style="display:none" onchange="importKryptoData(event)">
-        <button class="btn-backup" onclick="document.getElementById('shotIn').click()">📷 TR-Screenshot</button>
+        <button class="btn-backup" onclick="document.getElementById('shotIn').click()"><svg class="ico"><use href="#lu-camera"/></svg> TR-Screenshot</button>
         <input type="file" id="shotIn" accept="image/*" multiple style="display:none" onchange="importScreenshots(event)">
     </div>
     <div id="shotStatus" style="display:none; font-size:0.75rem; color:var(--dim); text-align:right; margin:-4px 0 8px;">
     </div>
 
-    <input type="search" id="coinSearch" placeholder="🔍 Coin suchen (z. B. BTC, SOL)" autocomplete="off" style="width:100%;box-sizing:border-box;background:var(--glass);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 12px;font-size:0.9rem;outline:none;">
+    <input type="search" id="coinSearch" class="ico-search" placeholder="Coin suchen (z. B. BTC, SOL)" autocomplete="off" style="width:100%;box-sizing:border-box;background:var(--glass);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 12px;font-size:0.9rem;outline:none;">
     <div id="coinSearchInfo" style="font-size:0.7rem;color:var(--dim);text-align:right;min-height:1em;margin-top:4px;"></div>
     <h2>Portfolio Status</h2>
     <div class="card">
@@ -154,8 +154,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
 </div>
 
 <div class="action-grid">
-    <button id="saveBtn" class="btn-save" onclick="saveData()">💾 Speichern</button>
-    <button class="btn-save" style="background:var(--blue)" onclick="fetchPrices()">🔄 Refresh</button>
+    <button id="saveBtn" class="btn-save" onclick="saveData()"><svg class="ico ico-b"><use href="#lu-save"/></svg> Speichern</button>
+    <button class="btn-save" style="background:var(--blue)" onclick="fetchPrices()"><svg class="ico ico-b"><use href="#lu-refresh-cw"/></svg> Refresh</button>
 </div>
 
 <script>

@@ -1,5 +1,5 @@
 /* Gemeinsames Design aller Apps – Vorbild ist die Gehalt-App.
-   Farben: Weiß/Tinte bzw. Dunkel, flache Karten, Linien statt Schatten.
+   Farben: Weiß/Tinte bzw. Dunkel, flache Karten, Linien statt Schatten (Werte in OKLCH).
    Schrift: Libre Caslon für Titel und große Zahlen, Inter für Text (beide lokal in /fonts).
    Jede App setzt nur ihre Akzentfarbe: --acc-l (hell) und --acc-dk (dunkel).
    Apps, die immer dunkel sind, bekommen <html class="g-dark">. */
@@ -8,27 +8,38 @@
 @font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Libre Caslon Text";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/libre-caslon-text-latin-400-normal.woff2) format("woff2")}
 
+/* Farben in OKLCH: Rollen mit gleicher Helligkeit (L) – Statusfarben hell L 50 %, dunkel L 78 % (Kontrast ≥ 5:1 geprüft).
+   Rahmen halbtransparent, damit sie auf jeder Fläche passen. Weiß mit Farbton „none“, damit Mischungen (color-mix in oklch) keinen Rotstich bekommen.
+   Dunkel: Tiefe über Flächen statt Schatten – Hintergrund < Karte < Menü/Dialog, dazu eine feine helle Oberkante. */
 :root{
   color-scheme:light;
-  --g-bg:#ffffff;--g-ink:#14161a;--g-mut:#5d646b;--g-rule:#e3e6e8;--g-card:#f6f8f8;
-  --g-neg:#a3372b;--g-pos:#1f7a4d;--g-warn:#9a6700;
-  --g-acc:var(--acc-l,#0b5d63);
-  --g-soft:color-mix(in srgb,var(--g-acc) 12%,var(--g-bg));
-  --g-on-acc:#fff;
+  --g-bg:oklch(100% 0 none);--g-ink:oklch(20% 0.009 264);--g-mut:oklch(50% 0.014 248);
+  --g-rule:rgb(0 0 0 / 0.10);--g-card:oklch(97.8% 0.002 197);--g-raised:oklch(100% 0 none);
+  --g-edge:0 0 0 0 transparent;
+  --g-neg:oklch(50% 0.15 30);--g-pos:oklch(50% 0.11 155);--g-warn:oklch(50% 0.10 75);
+  --g-acc:var(--acc-l,oklch(43.7% 0.071 203));
+  --g-soft:color-mix(in oklch,var(--g-acc) 12%,var(--g-bg));
+  --g-on-acc:oklch(100% 0 0);
   --g-sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --g-serif:"Libre Caslon Text",Georgia,serif;
+  /* Radien: Karten, Bedienelemente, Pillen. Verschachtelt: innen = außen − Abstand (nie unter 0) */
+  --g-r:10px;--g-r-ctl:8px;--g-r-pill:99px;
 }
 @media (prefers-color-scheme:dark){:root{
   color-scheme:dark;
-  --g-bg:#0d1416;--g-ink:#e6eceb;--g-mut:#93a1a3;--g-rule:#22302f;--g-card:#111c1e;
-  --g-neg:#e98b7f;--g-pos:#6fd39f;--g-warn:#f2c46d;
-  --g-acc:var(--acc-dk,#4fb3ad);--g-on-acc:#0d1416;
+  --g-bg:oklch(18.5% 0.011 217);--g-ink:oklch(93.8% 0.007 185);--g-mut:oklch(69.9% 0.016 207);
+  --g-rule:rgb(255 255 255 / 0.10);--g-card:oklch(23% 0.015 210);--g-raised:oklch(27.5% 0.016 210);
+  --g-edge:inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --g-neg:oklch(78% 0.11 30);--g-pos:oklch(78% 0.11 155);--g-warn:oklch(78% 0.11 75);
+  --g-acc:var(--acc-dk,oklch(70.6% 0.094 190));--g-on-acc:oklch(18.5% 0.011 217);
 }}
 :root.g-dark{
   color-scheme:dark;
-  --g-bg:#0d1416;--g-ink:#e6eceb;--g-mut:#93a1a3;--g-rule:#22302f;--g-card:#111c1e;
-  --g-neg:#e98b7f;--g-pos:#6fd39f;--g-warn:#f2c46d;
-  --g-acc:var(--acc-dk,#4fb3ad);--g-on-acc:#0d1416;
+  --g-bg:oklch(18.5% 0.011 217);--g-ink:oklch(93.8% 0.007 185);--g-mut:oklch(69.9% 0.016 207);
+  --g-rule:rgb(255 255 255 / 0.10);--g-card:oklch(23% 0.015 210);--g-raised:oklch(27.5% 0.016 210);
+  --g-edge:inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --g-neg:oklch(78% 0.11 30);--g-pos:oklch(78% 0.11 155);--g-warn:oklch(78% 0.11 75);
+  --g-acc:var(--acc-dk,oklch(70.6% 0.094 190));--g-on-acc:oklch(18.5% 0.011 217);
 }
 /* Versions-Plakette wie in der Gehalt-App */
 #appVersion{background:var(--g-soft)!important;color:var(--g-acc)!important;border:0!important;font:600 12px/1 var(--g-sans)!important;padding:4px 10px!important;border-radius:99px!important}

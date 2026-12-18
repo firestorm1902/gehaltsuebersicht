@@ -17,6 +17,43 @@
   ];
   window.APPS_NAV = { apps: apps, icons: ICON, root: root };
 
+  // ===== Icons: eine Bibliothek für alle Apps (Lucide, ISC-Lizenz, lokal eingebettet) =====
+  // Verwendung im HTML: <svg class="ico"><use href="#lu-download"/></svg>, in JS: luIcon('download').
+  // Strichstärke passt zum Text daneben: 1,75 bei normalem/mittlerem Text, 2 bei fettem (Klasse .ico-b oder --ico-stroke).
+  var LUCIDE = {"download": "<path d=\"M12 15V3\"/> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/> <path d=\"m7 10 5 5 5-5\"/>", "upload": "<path d=\"M12 3v12\"/> <path d=\"m17 8-5-5-5 5\"/> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/>", "camera": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/> <circle cx=\"12\" cy=\"13\" r=\"3\"/>", "search": "<path d=\"m21 21-4.34-4.34\"/> <circle cx=\"11\" cy=\"11\" r=\"8\"/>", "save": "<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/> <path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\"/> <path d=\"M7 3v4a1 1 0 0 0 1 1h7\"/>", "refresh-cw": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/> <path d=\"M21 3v5h-5\"/> <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/> <path d=\"M8 16H3v5\"/>", "arrow-right-left": "<path d=\"m16 3 4 4-4 4\"/> <path d=\"M20 7H4\"/> <path d=\"m8 21-4-4 4-4\"/> <path d=\"M4 17h16\"/>", "undo-2": "<path d=\"M9 14 4 9l5-5\"/> <path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\"/>", "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/> <path d=\"m15 5 4 4\"/>", "x": "<path d=\"M18 6 6 18\"/> <path d=\"m6 6 12 12\"/>", "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>", "check": "<path d=\"M20 6 9 17l-5-5\"/>", "file-text": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/> <path d=\"M10 9H8\"/> <path d=\"M16 13H8\"/> <path d=\"M16 17H8\"/>", "redo-2": "<path d=\"m15 14 5-5-5-5\"/> <path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13\"/>", "coins": "<path d=\"M13.744 17.736a6 6 0 1 1-7.48-7.48\"/> <path d=\"M15 6h1v4\"/> <path d=\"m6.134 14.768.866-.5 2 3.464\"/> <circle cx=\"16\" cy=\"8\" r=\"6\"/>", "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>", "layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/> <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/> <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/> <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>"};
+  var sprite = '<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">';
+  Object.keys(LUCIDE).forEach(function (n) { sprite += '<symbol id="lu-' + n + '" viewBox="0 0 24 24">' + LUCIDE[n] + '</symbol>'; });
+  document.body.insertAdjacentHTML('afterbegin', sprite + '</svg>');
+  window.luIcon = function (name, cls) { return '<svg class="ico' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#lu-' + name + '"/></svg>'; };
+
+  // ===== Icon-Wechsel: altes Icon verschwimmt, wird kleiner und blendet aus; das neue kommt umgekehrt (200 ms) =====
+  window.swapIcon = function (svg, name) {
+    if (!svg) return;
+    var use = svg.querySelector('use'); if (!use) return;
+    var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var out = reduce ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, filter: 'blur(0)', transform: 'scale(1)' }, { opacity: 0, filter: 'blur(4px)', transform: 'scale(.8)' }];
+    var a = svg.animate(out, { duration: reduce ? 120 : 100, easing: 'ease-in', fill: 'forwards' });
+    a.onfinish = function () {
+      use.setAttribute('href', '#lu-' + name);
+      svg.animate(out.slice().reverse(), { duration: reduce ? 120 : 100, easing: 'ease-out', fill: 'forwards' });
+    };
+  };
+
+  // ===== Waagerechte Scroll-Leisten: Rand weich ausblenden, nur dort, wo noch Inhalt kommt =====
+  // Elemente mit der Klasse .fade-x bekommen data-fade="l", "r" oder "lr".
+  function updFade(el) {
+    var max = el.scrollWidth - el.clientWidth;
+    var l = el.scrollLeft > 2, rr = el.scrollLeft < max - 2;
+    var v = (l ? 'l' : '') + (rr && max > 2 ? 'r' : '');
+    if (el.getAttribute('data-fade') !== v) el.setAttribute('data-fade', v);
+  }
+  var fadeQueued = false;
+  function scanFades() { fadeQueued = false; Array.prototype.forEach.call(document.querySelectorAll('.fade-x'), updFade); }
+  function queueFades() { if (!fadeQueued) { fadeQueued = true; requestAnimationFrame(scanFades); } }
+  document.addEventListener('scroll', function (e) { if (e.target && e.target.classList && e.target.classList.contains('fade-x')) updFade(e.target); }, true);
+  addEventListener('resize', queueFades);
+  new MutationObserver(queueFades).observe(document.documentElement, { childList: true, subtree: true });
+
   // Datei speichern mit Wahl des Speicherorts:
   // 1. PC (Chrome/Edge): „Speichern unter“-Dialog, merkt sich den zuletzt gewählten Ordner.
   // 2. Handy: Teilen-Menü (z. B. „In Dateien speichern“, Google Drive).
@@ -50,27 +87,41 @@
   var css = document.createElement('style');
   css.textContent =
     'body{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}' + // Platz, damit der App-Knopf nichts verdeckt
+    // Icons
+    '.ico{width:1.15em;height:1.15em;flex:none;display:inline-block;vertical-align:-0.2em;fill:none;stroke:currentColor;stroke-width:var(--ico-stroke,1.75);stroke-linecap:round;stroke-linejoin:round}' +
+    '.ico-b{--ico-stroke:2}' +
+    // Suchfeld mit Lupe (statt Emoji im Platzhalter)
+    'input.ico-search.ico-search{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23868e94%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m21%2021-4.34-4.34%22%2F%3E%20%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%228%22%2F%3E%3C%2Fsvg%3E")!important;background-repeat:no-repeat!important;background-position:12px 50%!important;background-size:16px 16px!important;padding-left:36px!important}' +
+    // Weiche Kanten an Scroll-Leisten
+    '.fade-x[data-fade=r]{-webkit-mask-image:linear-gradient(to right,#000 90%,transparent);mask-image:linear-gradient(to right,#000 90%,transparent)}' +
+    '.fade-x[data-fade=l]{-webkit-mask-image:linear-gradient(to right,transparent,#000 10%);mask-image:linear-gradient(to right,transparent,#000 10%)}' +
+    '.fade-x[data-fade=lr]{-webkit-mask-image:linear-gradient(to right,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(to right,transparent,#000 10%,#000 90%,transparent)}' +
+    // Farben und Radien des App-Menüs (hell/dunkel); Radius außen = innen + Abstand
+    '.appmenu,.appfab{--an-bg:oklch(100% 0 0);--an-item-on:oklch(95% 0.004 210);--an-ink:oklch(20% 0.009 264);--an-mut:oklch(50% 0.014 248);--an-rule:rgb(0 0 0 / 0.10);--an-edge:0 12px 40px rgb(0 0 0 / 0.18);' +
+    '--an-fab:oklch(24% 0.012 220);--an-fab-ink:oklch(97% 0 0);--an-fab-rule:rgb(255 255 255 / 0.12);--an-r-icon:16px;--an-pad-item:4px;--an-pad-menu:16px}' +
+    '@media (prefers-color-scheme:dark){.appmenu,.appfab{--an-bg:oklch(27.5% 0.016 210);--an-item-on:oklch(33% 0.018 210);--an-ink:oklch(93.8% 0.007 185);--an-mut:oklch(69.9% 0.016 207);--an-rule:rgb(255 255 255 / 0.10);--an-edge:inset 0 1px 0 rgb(255 255 255 / 0.06);--an-fab:oklch(31% 0.018 210)}}' +
+    ':root.g-dark .appmenu,:root.g-dark .appfab,:root[data-theme=dark] .appmenu,:root[data-theme=dark] .appfab{--an-bg:oklch(27.5% 0.016 210);--an-item-on:oklch(33% 0.018 210);--an-ink:oklch(93.8% 0.007 185);--an-mut:oklch(69.9% 0.016 207);--an-rule:rgb(255 255 255 / 0.10);--an-edge:inset 0 1px 0 rgb(255 255 255 / 0.06);--an-fab:oklch(31% 0.018 210)}' +
     '.appfab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:900;width:56px;height:56px;border-radius:50%;' +
-    'border:1px solid rgba(255,255,255,.22);background:#191919;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .2s,top .2s}' +
+    'border:1px solid var(--an-fab-rule);background:var(--an-fab);color:var(--an-fab-ink);box-shadow:0 6px 20px rgb(0 0 0 / 0.30),inset 0 1px 0 rgb(255 255 255 / 0.08);display:grid;place-items:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .2s,top .2s}' +
     '.appfab.drag{transition:none;transform:scale(1.08);box-shadow:0 10px 28px rgba(0,0,0,.5)}' +
-    '.appfab svg{width:24px;height:24px}.appfab:active{transform:scale(.94)}' +
-    '.appmenu-bg{position:fixed;inset:0;z-index:901;background:rgba(0,0,0,.45);display:none}' +
-    '.appmenu{position:fixed;right:16px;z-index:902;background:#1c1c1e;color:#eee;border:1px solid #333;border-radius:20px;padding:16px;' +
-    'box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;width:min(320px,calc(100vw - 32px))}' +
+    '.appfab .ico{width:24px;height:24px;vertical-align:0}.appfab:active{transform:scale(.94)}' +
+    '.appmenu-bg{position:fixed;inset:0;z-index:901;background:rgb(0 0 0 / 0.45);display:none}' +
+    '.appmenu{position:fixed;right:16px;z-index:902;background:var(--an-bg);color:var(--an-ink);border:1px solid var(--an-rule);border-radius:calc(var(--an-r-icon) + var(--an-pad-item) + var(--an-pad-menu));padding:var(--an-pad-menu);' +
+    'box-shadow:var(--an-edge);display:none;font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;width:min(320px,calc(100vw - 32px))}' +
     '.appmenu.open,.appmenu-bg.open{display:block}' +
-    '.appmenu .t{font-size:13px;color:#9a9a9a;margin:0 0 12px 2px}' +
+    '.appmenu .t{font-size:13px;color:var(--an-mut);margin:0 0 12px 2px}' +
     '.appmenu .g{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px}' +
-    '.appmenu a{display:flex;flex-direction:column;align-items:center;gap:6px;color:#eee;text-decoration:none;text-align:center;padding:4px;border-radius:14px}' +
-    '.appmenu a.on{background:#2c2c2e}.appmenu a.on span::after{content:" ✓"}' +
-    '.appmenu svg{width:60px;height:60px;display:block;border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.4)}' +
-    '.appmenu a:active svg{transform:scale(.94)}' +
-    '.appmenu .rs{display:none;margin:14px auto 0;font:inherit;font-weight:500;color:#9a9a9a;background:none;border:0;text-decoration:underline;cursor:pointer}.appmenu.moved .rs{display:block}';
+    '.appmenu a{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--an-ink);text-decoration:none;text-align:center;padding:var(--an-pad-item);border-radius:calc(var(--an-r-icon) + var(--an-pad-item))}' +
+    '.appmenu a.on{background:var(--an-item-on)}.appmenu a.on span::after{content:" ✓"}' +
+    '.appmenu a>svg{width:60px;height:60px;display:block;border-radius:var(--an-r-icon)}' +
+    '.appmenu a:active>svg{transform:scale(.94)}' +
+    '.appmenu .rs{display:none;margin:14px auto 0;font:inherit;font-weight:500;color:var(--an-mut);background:none;border:0;text-decoration:underline;cursor:pointer}.appmenu.moved .rs{display:block}';
   document.head.appendChild(css);
 
   var fab = document.createElement('button');
   fab.type = 'button'; fab.className = 'appfab';
   fab.setAttribute('aria-label', 'Alle Apps anzeigen'); fab.setAttribute('aria-expanded', 'false');
-  fab.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>';
+  fab.innerHTML = luIcon('layout-grid', 'ico-b');
   var bg = document.createElement('div'); bg.className = 'appmenu-bg';
   var menu = document.createElement('nav'); menu.className = 'appmenu'; menu.setAttribute('aria-label', 'Apps');
   var grid = '<div class="t">Apps</div><div class="g">';
@@ -83,6 +134,7 @@
   // Menü neben dem Knopf öffnen (links/rechts, oberhalb/unterhalb – je nachdem, wo der Knopf liegt)
   function setOpen(o) {
     menu.classList.toggle('open', o); bg.classList.toggle('open', o);
+    if (fab.getAttribute('aria-expanded') !== (o ? 'true' : 'false')) swapIcon(fab.querySelector('svg'), o ? 'x' : 'layout-grid'); // Menü ↔ Schließen
     fab.setAttribute('aria-expanded', o ? 'true' : 'false');
     if (!o) return;
     menu.classList.toggle('moved', !!loadPos());

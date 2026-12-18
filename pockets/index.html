@@ -12,7 +12,7 @@
             --red: #ff453a; --border: #2c2c2e; --input-bg: rgba(255, 255, 255, 0.08);
         }
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
-        .app-container { max-width: 450px; margin: 0 auto; min-height: 100vh; padding-bottom: 80px; }
+        .app-container { max-width: 450px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; padding-bottom: 80px; }
         
         /* Header */
         .header { background: linear-gradient(180deg, #003a8c 0%, #000000 100%); padding: 45px 20px 35px; text-align: center; border-radius: 0 0 35px 35px; }
@@ -79,7 +79,7 @@
 
         .action-btn { background: var(--accent); color: white; border: none; padding: 20px; border-radius: 20px; margin: 25px 16px; font-weight: 700; font-size: 1.1rem; cursor: pointer; width: calc(100% - 32px); box-shadow: 0 10px 20px rgba(10, 132, 255, 0.2); }
         /* ===== Design wie Gehalt-App (immer dunkel) ===== */
-        :root{--acc-dk:#4da3ff;--bg:var(--g-bg);--card:var(--g-card);--text:var(--g-ink);--dim:var(--g-mut);--accent:var(--g-acc);--green:var(--g-pos);--red:var(--g-neg);--border:var(--g-rule);--input-bg:var(--g-bg)}
+        :root{--acc-dk:oklch(70.5% 0.159 252);--bg:var(--g-bg);--card:var(--g-card);--text:var(--g-ink);--dim:var(--g-mut);--accent:var(--g-acc);--green:var(--g-pos);--red:var(--g-neg);--border:var(--g-rule);--input-bg:var(--g-bg)}
         body{font:16px/1.55 var(--g-sans)}
         .header{background:none;text-align:left;border-radius:0;padding:calc(24px + env(safe-area-inset-top)) 20px 6px}
         .g-title{font:400 clamp(32px,9vw,46px)/1.05 var(--g-serif);margin:0 0 14px}
@@ -87,7 +87,7 @@
         .backup-tray{justify-content:flex-start}
         .btn-mini{background:transparent;border:1px solid var(--g-rule);color:var(--g-mut);border-radius:8px;min-height:36px;padding:0 12px;font:500 13px var(--g-sans);backdrop-filter:none}
         .section-title{font:400 22px/1.25 var(--g-serif);color:var(--g-ink);text-transform:none;letter-spacing:0;border-top:1px solid var(--g-ink);padding-top:14px;margin:28px 16px 12px}
-        .pocket-card,.add-form{border:0;border-radius:10px}
+        .pocket-card,.add-form{border:0;border-radius:10px;box-shadow:var(--g-edge)}
         .item,.interest-stats,.interest-block,.log-item{border-bottom-color:var(--g-rule)}
         .name{font-weight:600}
         .stat-label{text-transform:none;letter-spacing:0;font-size:12px}
@@ -111,7 +111,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "6.6.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "6.7.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">
@@ -122,14 +122,14 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         <div id="headerInterest" style="color: rgba(255,255,255,0.7); font-size: 0.85rem; margin-top: 6px;"></div>
         
         <div class="backup-tray">
-            <button class="btn-mini" onclick="exportData()">📤 Backup</button>
-            <button class="btn-mini" onclick="document.getElementById('importFile').click()">📥 Import</button>
+            <button class="btn-mini" onclick="exportData()"><svg class="ico"><use href="#lu-upload"/></svg> Backup</button>
+            <button class="btn-mini" onclick="document.getElementById('importFile').click()"><svg class="ico"><use href="#lu-download"/></svg> Import</button>
             <input type="file" id="importFile" style="display:none" onchange="importData(event)">
         </div>
     </div>
 
     <div style="margin: 20px 16px 0; display:flex; gap:8px; align-items:center;">
-        <input type="search" id="pocketSearch" class="form-input" placeholder="🔍 Suchen …" autocomplete="off" style="flex:1;">
+        <input type="search" id="pocketSearch" class="form-input ico-search" placeholder="Suchen …" autocomplete="off" style="flex:1;">
         <span id="pocketSearchInfo" style="font-size:0.75rem;color:var(--dim);white-space:nowrap;"></span>
     </div>
     <div class="section-title">Aktive Pockets</div>
@@ -189,7 +189,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         <div id="interestLog"></div>
     </div>
 
-    <button class="action-btn" onclick="executeMonth()">💰 Monat abschließen & addieren</button>
+    <button class="action-btn" onclick="executeMonth()"><svg class="ico ico-b"><use href="#lu-coins"/></svg> Monat abschließen & addieren</button>
 
     <div class="section-title">Historie</div>
     <div class="pocket-card" id="historyList"></div>
@@ -251,7 +251,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
                         <div class="log-sub">${sub}</div>
                     </div>
                     <div style="color: ${isE ? 'var(--green)' : 'var(--red)'}; font-weight: 700;">${isE ? '+' : '−'} ${eur(e.amount)}</div>
-                    <button class="btn-del-pocket" onclick="deleteInterestItem(${i})" style="font-size: 0.9rem; margin-left: 10px;">✕</button>
+                    <button class="btn-del-pocket" onclick="deleteInterestItem(${i})" style="font-size: 0.9rem; margin-left: 10px;" aria-label="Löschen">${luIcon('x')}</button>
                 </div>`;
             }).reverse().join('');
     }
@@ -336,7 +336,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
                             <input type="number" step="0.01" class="editable-val" value="${p.balance.toFixed(2)}" onchange="updateBalance(${index}, this.value)">
                             <div><input type="number" class="monthly-add" value="${p.monthly}" onchange="updateMonthly(${index}, this.value)"></div>
                         </div>
-                        <button class="btn-del-pocket" onclick="removePocket(${index})">✕</button>
+                        <button class="btn-del-pocket" onclick="removePocket(${index})" aria-label="Pocket löschen">${luIcon('x')}</button>
                     </div>
                     <div class="extra-row">
                         <span class="extra-label">Abrechnung/Erhöhung:</span>
@@ -358,7 +358,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
                         <div class="name" style="font-size: 0.9rem;">${h.date}</div>
                     </div>
                     <div style="color: var(--green); font-weight: 700; font-size: 1rem;">+ ${h.amount.toFixed(2)} €</div>
-                    <button class="btn-del-pocket" onclick="deleteHistoryItem(${index})" style="font-size: 0.9rem; margin-left: 10px;">✕</button>
+                    <button class="btn-del-pocket" onclick="deleteHistoryItem(${index})" style="font-size: 0.9rem; margin-left: 10px;" aria-label="Löschen">${luIcon('x')}</button>
                 </div>
             `).reverse().join('');
 
