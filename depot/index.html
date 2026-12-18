@@ -166,7 +166,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.15.0";
+const VERSION = "1.16.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -377,9 +377,9 @@ function analyse(rows, year){
 // Anlageklassen für den Verlaufsfilter (Werte aus dem TR-Export)
 const HCLASSES = [["alle","Alle"],["FUND","ETFs"],["STOCK","Aktien"],["CRYPTO","Krypto"],["BOND","Anleihen"]];
 function keyClasses(all){ const m = {}; all.forEach(r => { const k = r.symbol || r.name; if(k && r.assetClass) m[k] = String(r.assetClass).toUpperCase(); }); return m; }
-function history(all, holdingsNow, cls = "alle"){
+function history(all, holdingsNow, cls = "alle", only = ""){
   const kc = keyClasses(all);
-  const trades = all.filter(r => ["kauf","verkauf","einbuchung","ausbuchung"].includes(r.kind) && (cls === "alle" || kc[r.symbol || r.name] === cls));
+  const trades = all.filter(r => ["kauf","verkauf","einbuchung","ausbuchung"].includes(r.kind) && (only ? (r.symbol || r.name) === only : (cls === "alle" || kc[r.symbol || r.name] === cls)));
   if(!trades.length) return [];
   const now = new Date(), cur = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
   const ks = monthKeys([{date:trades[0].date}, {date:cur + "-01"}]);
@@ -406,8 +406,8 @@ function history(all, holdingsNow, cls = "alle"){
     }
     // Gespeicherter Stand aus diesem Monat (mit echten Kursen von damals) hat Vorrang
     const snap = Object.keys(STATE.hist || {}).filter(d => d.startsWith(k)).sort().pop();
-    if(snap && k !== cur && cls === "alle"){ value = STATE.hist[snap].v; cost = STATE.hist[snap].c; }
-    out.push({k, value, cost, realized, pnl: value - cost + realized, snap: (!!snap && cls === "alle") || k === cur});
+    if(snap && k !== cur && cls === "alle" && !only){ value = STATE.hist[snap].v; cost = STATE.hist[snap].c; }
+    out.push({k, value, cost, realized, pnl: value - cost + realized, snap: (!!snap && cls === "alle" && !only) || k === cur});
   }
   return out;
 }
@@ -525,7 +525,7 @@ function multiLine(el, labels, series, opts = {}){
   const step = Math.ceil(labels.length / Math.max(3, Math.floor(W/80)));
   // Achsenbeschriftung: erster Monat linksbündig, letzter rechtsbündig, damit nichts abgeschnitten wird
   const n = labels.length - 1;
-  labels.forEach((lab,i) => { if((i % step === 0 && n - i >= step / 2) || i === n) s += `<text x="${x(i)}" y="${H-8}" text-anchor="${i === n && n ? "end" : i === 0 ? "start" : "middle"}">${esc(lab)}</text>`; });
+  labels.forEach((lab,i) => { if((i % step === 0 && n - i >= step) || i === n) s += `<text x="${x(i)}" y="${H-8}" text-anchor="${i === n && n ? "end" : i === 0 ? "start" : "middle"}">${esc(lab)}</text>`; });
   series.forEach((se, si) => {
     const d = se.values.map((v,i) => (i?"L":"M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
     if(se.area){
@@ -631,6 +631,7 @@ function vOverview(v, year){
   </div>
   <div class="card"><h2>Verlauf</h2>
     <div class="fchips fade-x" id="hCls" role="group" aria-label="Anlageklasse"></div>
+    <select id="hPos" aria-label="Einzelposition" style="width:100%;margin:0 0 8px"></select>
     <div class="fchips fade-x${year === "alle" ? "" : " hidden"}" id="hRange" role="group" aria-label="Zeitraum"></div>
     <div class="tiles" id="hSum" style="margin:10px 0 0"></div>
     <h3 class="sub">Gesamtsumme</h3><div id="cHist"></div>
@@ -646,7 +647,7 @@ function vOverview(v, year){
 }
 
 // Verlauf zeichnen – mit Filter nach Anlageklasse und Zeitraum (bleibt beim Wechsel der Ansicht erhalten)
-let hCls = "alle", hRange = "alle";
+let hCls = "alle", hRange = "alle", hPos = "";
 const HRANGES = [["6","6 Monate"],["12","1 Jahr"],["36","3 Jahre"],["alle","Alles"]];
 function drawHistory(year){
   const kc = keyClasses(A.all), present = new Set(Object.values(kc));
@@ -655,9 +656,18 @@ function drawHistory(year){
   const chips = (list, sel, attr) => list.map(([k,l]) => `<button type="button" data-${attr}="${k}" aria-pressed="${k === sel}">${l}</button>`).join("");
   $("#hCls").innerHTML = chips(classes, hCls, "c");
   $("#hRange").innerHTML = chips(HRANGES, hRange, "r");
-  $("#hCls").onclick = e => { const b = e.target.closest("button"); if(b){ hCls = b.dataset.c; hideTip(true); drawHistory(year); } };
+  $("#hCls").onclick = e => { const b = e.target.closest("button"); if(b){ hCls = b.dataset.c; hPos = ""; hideTip(true); drawHistory(year); } };
+  // Einzelpositionen der gewählten Klasse: erst die offenen (nach Wert), dann die verkauften
+  const names = {}; A.all.forEach(r => { const k = r.symbol || r.name; if(k && r.name && ["kauf","verkauf","einbuchung","ausbuchung"].includes(r.kind)) names[k] = r.name; });
+  const open = A.holdings.filter(h => hCls === "alle" || kc[h.key] === hCls), openKeys = new Set(open.map(h => h.key));
+  const closed = Object.keys(names).filter(k => !openKeys.has(k) && (hCls === "alle" || kc[k] === hCls)).sort((a,b) => names[a].localeCompare(names[b], "de"));
+  if(hPos && !openKeys.has(hPos) && !closed.includes(hPos)) hPos = "";
+  $("#hPos").innerHTML = `<option value="">Alle Positionen${hCls === "alle" ? "" : " (" + esc(classes.find(c => c[0] === hCls)[1]) + ")"}</option>` +
+    (open.length ? `<optgroup label="Im Depot">${open.map(h => `<option value="${esc(h.key)}"${h.key === hPos ? " selected" : ""}>${esc(h.name)} · ${fmtE(h.value, 0)}</option>`).join("")}</optgroup>` : "") +
+    (closed.length ? `<optgroup label="Verkauft">${closed.map(k => `<option value="${esc(k)}"${k === hPos ? " selected" : ""}>${esc(names[k])}</option>`).join("")}</optgroup>` : "");
+  $("#hPos").onchange = e => { hPos = e.target.value; hideTip(true); drawHistory(year); };
   $("#hRange").onclick = e => { const b = e.target.closest("button"); if(b){ hRange = b.dataset.r; hideTip(true); drawHistory(year); } };
-  let H = history(A.all, A.holdings, hCls);
+  let H = history(A.all, A.holdings, hCls, hPos);
   if(year !== "alle") H = H.filter(h => h.k.startsWith(year));
   else if(hRange !== "alle") H = H.slice(-(+hRange + 1)); // +1: Startpunkt des Zeitraums
   const last = H[H.length - 1] || {value:0, cost:0, pnl:0}, first = H[0] || last;
