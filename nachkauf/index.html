@@ -19,7 +19,9 @@ h1{font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
 .upload{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px dashed var(--rule);border-radius:14px;padding:20px;text-align:center;cursor:pointer;color:var(--mut)}
 .upload strong{color:var(--text);font-size:16px}
 .upload input{display:none}
-#preview{display:none;max-width:100%;max-height:170px;border-radius:10px;margin:10px auto 0}
+.ups{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ups .upload{padding:16px 8px}
+.upload span{font-size:12.5px}
+.thumbs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.thumbs img{max-height:140px;max-width:45%;border-radius:10px;margin-top:10px}
 .status{font-size:13.5px;color:var(--mut);margin-top:10px;min-height:1px}
 .status.err{color:var(--red)} .status.ok{color:var(--green)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -58,19 +60,27 @@ input:focus,select:focus{outline:2px solid var(--acc);border-color:transparent}
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "1.0.0"; // bei jeder Änderung erhöhen</script>
+<script>const APP_VERSION = "1.1.0"; // bei jeder Änderung erhöhen</script>
 <div class="wrap">
   <h1>Nachkauf <span class="ver" id="appVersion"></span></h1>
   <p class="sub">Screenshot einer Trade-Republic-Position hochladen und sehen, wie sich der Einstandskurs durch einen Nachkauf ändert.</p>
 
   <section class="card">
-    <h2>1 · Screenshot</h2>
-    <label class="upload">
-      <input type="file" id="file" accept="image/*">
-      <strong>📷 Screenshot wählen</strong>
-      <span>Ansicht „Position“ mit Gesamtwert, Aktien und Einstandskurs</span>
-    </label>
-    <img id="preview" alt="">
+    <h2>1 · Screenshots</h2>
+    <div class="ups">
+      <label class="upload">
+        <input type="file" class="shot" accept="image/*" multiple>
+        <strong>📷 Position</strong>
+        <span>Gesamtwert, Aktien und Einstandskurs</span>
+      </label>
+      <label class="upload">
+        <input type="file" class="shot" accept="image/*" multiple>
+        <strong>📈 Aktueller Kurs</strong>
+        <span>Aktienseite mit dem Kurs (optional)</span>
+      </label>
+    </div>
+    <div class="hint">Die Seite erkennt selbst, welcher Screenshot was zeigt. Du kannst auch beide auf einmal auswählen.</div>
+    <div class="thumbs" id="thumbs"></div>
     <div class="status" id="status"></div>
   </section>
 
@@ -158,14 +168,14 @@ input:focus,select:focus{outline:2px solid var(--acc);border-color:transparent}
   $("feeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; fee = +b.dataset.fee; store.set("nachkauf_gebuehr", fee); renderFee(); calc(); });
 
   /* ---------- Eingaben ---------- */
-  let priceSource = "auto"; // auto = Gesamtwert ÷ Aktien, manual, liste
+  let priceSource = "auto", priceShot = null; // auto = Gesamtwert ÷ Aktien, shot = Kurs-Screenshot, manual, liste
   function autoPrice(){
     if(priceSource !== "auto") return;
     const s = parse($("shares").value), t = parse($("total").value);
     $("price").value = (s > 0 && t > 0) ? de(t / s) : "";
   }
   ["shares","avg","total"].forEach(id => $(id).addEventListener("input", () => { autoPrice(); calc(); }));
-  $("price").addEventListener("input", () => { priceSource = $("price").value.trim() ? "manual" : "auto"; $("isin").value = ""; autoPrice(); calc(); });
+  $("price").addEventListener("input", () => { priceSource = $("price").value.trim() ? "manual" : "auto"; priceShot = null; $("isin").value = ""; autoPrice(); calc(); });
   $("target").addEventListener("input", calc);
 
   /* ---------- Kursliste (kurse.json, vom GitHub-Job aktualisiert) ---------- */
@@ -209,6 +219,10 @@ input:focus,select:focus{outline:2px solid var(--acc);border-color:transparent}
     if(priceSource === "liste"){
       const e = KURSE.kurse[$("isin").value] || {}, t = e.zeit || KURSE.stand;
       h.textContent = "Kurs aus der Kursliste" + (t ? ", Stand " + new Date(t).toLocaleString("de-DE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "") + (e.veraltet ? " (evtl. veraltet)" : "") + ". Prüf kurz, ob er zu deiner Aktie passt.";
+    } else if(priceSource === "shot" && priceShot){
+      const ref = parse($("total").value) / parse($("shares").value), p = parse($("price").value);
+      if(ref > 0 && p > 0 && Math.abs(p / ref - 1) > 0.5){ h.classList.add("warn"); h.textContent = `Der Kurs aus dem Screenshot${priceShot.name ? " (" + priceShot.name + ")" : ""} weicht stark von deiner Position ab. Ist es dieselbe Aktie?`; }
+      else h.textContent = "Kurs aus dem Kurs-Screenshot" + (priceShot.name ? " (" + priceShot.name + ")" : "") + ".";
     } else if(priceSource === "manual"){
       h.textContent = "Eigener Kurs eingetragen. Leer lassen, dann wird Gesamtwert ÷ Aktien verwendet.";
     } else if(shotAge != null && shotAge > 2){
@@ -287,22 +301,45 @@ input:focus,select:focus{outline:2px solid var(--acc);border-color:transparent}
       if(!mu[3] && dt > now) dt.setFullYear(dt.getFullYear() - 1); age = Math.floor((now - dt) / 864e5); } }
     return { total, shares, avg, age };
   }
-  $("file").addEventListener("change", async ev => {
-    const f = ev.target.files[0]; ev.target.value = ""; if(!f) return;
-    const pv = $("preview"); pv.src = URL.createObjectURL(f); pv.style.display = "block";
+  // Kurs-Screenshot (Aktienseite): erster Betrag „127,24 €“ oben, darüber der Name
+  function parsePriceShot(text){
+    const lines = text.split(/\n/).map(l => l.trim()).filter(Boolean);
+    for(let i = 1; i < lines.length; i++){
+      const m = lines[i].match(/^(\d{1,3}(?:\.\d{3})*,\d{2})\s*€/);
+      if(m){ const prev = lines[i-1]; return { price: m[1], name: /[A-Za-zÄÖÜäöü]{2}/.test(prev) && !/\d{1,2}:\d{2}/.test(prev) ? prev : "" }; }
+    }
+    return null;
+  }
+  async function handleShots(ev){
+    const files = [...ev.target.files]; ev.target.value = ""; if(!files.length) return;
+    $("thumbs").innerHTML = files.map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join("");
+    const msgs = []; let bad = false;
     try{
       setStatus("Texterkennung wird geladen …");
       const w = await getOcr();
-      const { data } = await w.recognize(await prepareShot(f));
-      const r = parseShot(data.text);
-      if(r.shares) $("shares").value = r.shares;
-      if(r.avg) $("avg").value = r.avg;
-      if(r.total) $("total").value = r.total;
-      shotAge = r.age; priceSource = "auto"; $("isin").value = ""; autoPrice(); calc();
-      const ok = r.shares && r.avg && r.total;
-      setStatus(ok ? "✓ Erkannt – bitte kurz prüfen." : "Nicht alles erkannt – bitte fehlende Werte ergänzen.", ok ? "ok" : "err");
+      for(const [i, f] of files.entries()){
+        if(files.length > 1) setStatus(`Bild ${i + 1} von ${files.length} …`);
+        const { data } = await w.recognize(await prepareShot(f));
+        if(/Gesamtwert|Einstandskurs|[ÜU]bersicht/i.test(data.text)){
+          const r = parseShot(data.text);
+          if(r.shares) $("shares").value = r.shares;
+          if(r.avg) $("avg").value = r.avg;
+          if(r.total) $("total").value = r.total;
+          shotAge = r.age;
+          if(priceSource !== "shot"){ priceSource = "auto"; $("isin").value = ""; }
+          const ok = r.shares && r.avg && r.total; if(!ok) bad = true;
+          msgs.push(ok ? "Position erkannt" : "Position: nicht alles erkannt, bitte ergänzen");
+        } else {
+          const r = parsePriceShot(data.text);
+          if(r){ priceShot = r; priceSource = "shot"; $("price").value = r.price; $("isin").value = ""; msgs.push("Kurs erkannt: " + (r.name ? r.name + " " : "") + r.price + " €"); }
+          else { bad = true; msgs.push("Kein Kurs und keine Position gefunden"); }
+        }
+      }
+      autoPrice(); calc();
+      setStatus((bad ? "" : "✓ ") + msgs.join(" · ") + (bad ? "" : " – bitte kurz prüfen."), bad ? "err" : "ok");
     }catch(e){ setStatus("Fehler beim Lesen: " + e.message, "err"); }
-  });
+  }
+  document.querySelectorAll("input.shot").forEach(inp => inp.addEventListener("change", handleShots));
 
   renderChips(); renderFee(); calc(); loadKurse();
 })();
