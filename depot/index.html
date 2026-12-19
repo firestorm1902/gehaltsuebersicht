@@ -121,6 +121,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 </head>
 <body>
 <script src="../apps-nav.js"></script>
+<script>APPFX.reveal('#views > .card'); // Karten blenden beim Scrollen weich ein</script>
 <script src="../kurse-shared.js"></script>
 <div id="tip"></div>
 
@@ -167,7 +168,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.18.0";
+const VERSION = "1.19.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -693,7 +694,7 @@ function vOverview(v, year){
     ${tile("Gebühren", fmtE(A.fees))}
     ${tile("Steuern (netto)", fmtE(A.taxes))}
   </div>
-  <div class="card"><h2>Depot heute (geschätzt)</h2>
+  <div class="card" data-fx-tilt><h2>Depot heute (geschätzt)</h2>
     <div class="tiles" style="margin:0">${tile("Wert", fmtE(A.value))}${tile("Einstand offen", fmtE(A.costOpen))}${tile("Nicht realisiert", fmtE(unreal), cls(unreal))}</div>
     <p class="note">Kurse: ETFs/Aktien von Eulerpool (stündlich), Krypto live von CoinGecko. Fehlt ein Kurs, gilt der letzte Kurs aus deinen Buchungen oder dein eigener Eintrag unter „Depot“.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
   </div>
