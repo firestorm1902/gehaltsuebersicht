@@ -109,6 +109,10 @@ input[type=password],input[type=text],input[type=search],input[type=number],sele
 .card{background:transparent;border:0;border-top:1px solid var(--g-ink);border-radius:0;padding:16px 0 8px;margin-bottom:22px}
 nav button{min-height:40px}
 nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g-acc)}
+/* App-Feeling, Regel 9: Ansichten-Leiste bleibt oben, durchscheinend – der Inhalt scrollt darunter durch */
+#nav{position:sticky;top:env(safe-area-inset-top);z-index:5;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px;margin:0 -6px 14px;border-radius:14px;background:color-mix(in oklch,var(--g-bg) 70%,transparent);-webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%)}
+#nav::-webkit-scrollbar{display:none}#nav button{flex:none}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#nav{background:color-mix(in oklch,var(--g-bg) 95%,transparent)}}
 .tile{background:var(--g-card);border:0;border-radius:10px;box-shadow:var(--g-edge)}
 /* Diagrammreihen: gleiche Helligkeit, hell L 55 %, dunkel L 75 % */
 @media (prefers-color-scheme:dark){:root{--s1:oklch(75% 0.11 255);--s2:oklch(75% 0.12 44);--s3:oklch(75% 0.11 172)}}
@@ -168,7 +172,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.19.0";
+const VERSION = "1.20.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

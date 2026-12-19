@@ -45,11 +45,175 @@
   function RM() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
   var FX = window.APPFX = {};
 
+  // ===== App-Feeling (Prompt 4): Feder-Physik und gemeinsame Bausteine. Vorlage: /app-feeling/ =====
+  // Feder wie SwiftUI .spring(response:dampingFraction:). Merkt sich Position UND Geschwindigkeit:
+  // Jede Bewegung lässt sich mittendrin umlenken (Regel 1), der Schwung des Fingers geht weiter (Regeln 2, 8).
+  var SPR = [], sprRaf = 0, sprLast = 0;
+  function Spring(x, o) {
+    o = o || {}; this.x = x || 0; this.v = 0; this.t = this.x; this.eps = o.eps || 0.5; this.fns = []; this.done = null;
+    this.tune(o.response || 0.42, o.damping == null ? 0.86 : o.damping);
+  }
+  Spring.prototype.tune = function (r, d) { this.k = Math.pow(2 * Math.PI / r, 2); this.c = 4 * Math.PI * d / r; return this; };
+  Spring.prototype.on = function (fn) { this.fns.push(fn); return this; };
+  Spring.prototype.emit = function () { for (var i = 0; i < this.fns.length; i++) this.fns[i](this.x); };
+  Spring.prototype.stop = function () { var i = SPR.indexOf(this); if (i >= 0) SPR.splice(i, 1); return this; };
+  Spring.prototype.set = function (x) { this.stop(); this.x = this.t = x; this.v = 0; this.emit(); return this; };
+  Spring.prototype.to = function (t, o) {
+    o = o || {};
+    if (o.response) this.tune(o.response, o.damping == null ? 0.86 : o.damping);
+    if (o.v != null) this.v = o.v;
+    this.t = t; this.done = o.done || null;
+    if (RM()) { var d = this.done; this.done = null; this.set(t); if (d) d(); return this; } // Bewegung reduzieren: sofort am Ziel
+    if (SPR.indexOf(this) < 0) SPR.push(this);
+    if (!sprRaf) { sprLast = performance.now(); sprRaf = requestAnimationFrame(sprTick); }
+    return this;
+  };
+  Spring.prototype.step = function (dt) {
+    var n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+    for (var i = 0; i < n; i++) { var a = -this.k * (this.x - this.t) - this.c * this.v; this.v += a * h; this.x += this.v * h; }
+    var rest = Math.abs(this.v) < this.eps * 4 && Math.abs(this.x - this.t) < this.eps;
+    if (rest) { this.x = this.t; this.v = 0; }
+    this.emit(); return rest;
+  };
+  function sprTick(now) {
+    var dt = Math.min(0.05, (now - sprLast) / 1000); sprLast = now;
+    SPR.slice().forEach(function (s) { if (s.step(dt)) { s.stop(); var d = s.done; s.done = null; if (d) d(); } });
+    sprRaf = SPR.length ? requestAnimationFrame(sprTick) : 0;
+  }
+  FX.Spring = Spring;
+  // Geschwindigkeit der letzten 100 ms in px/s; stand der Finger vor dem Loslassen still, gibt es keinen Schwung
+  FX.velocity = function () {
+    var pts = [];
+    return {
+      add: function (x, y) { var t = performance.now(); pts.push([t, x, y]); while (pts.length > 2 && t - pts[0][0] > 100) pts.shift(); },
+      get: function () {
+        if (pts.length < 2) return [0, 0];
+        var a = pts[0], b = pts[pts.length - 1], dt = Math.max(0.008, (b[0] - a[0]) / 1000);
+        if (performance.now() - b[0] > 80) return [0, 0];
+        return [(b[1] - a[1]) / dt, (b[2] - a[2]) / dt];
+      },
+      reset: function () { pts = []; }
+    };
+  };
+  // Gummiband am Rand (Regel 6): je weiter drüber, desto mehr Widerstand
+  FX.rubber = function (d, dim) { var c = 0.55; return (d < 0 ? -1 : 1) * (1 - 1 / (Math.abs(d) * c / dim + 1)) * dim; };
+  // Vibration nur an wichtigen Stellen und im selben Moment wie das Bild (Regel 10). Nur wo das Gerät es kann (Android).
+  FX.haptic = function (ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 10); } catch (e) {} };
+  // Regel 4: iOS zeigt :active sonst erst verzögert – ein leerer touchstart-Listener schaltet die sofortige Rückmeldung ein
+  document.addEventListener('touchstart', function () {}, { passive: true });
+
+  // Regel 3: Hintergrund rückt leicht nach hinten, während ein Menü oder Sheet offen ist. p = 0 … 1.
+  // Skaliert werden nur direkte Kinder von <body>, die nichts Festes (position: fixed) enthalten.
+  var pbEls = null;
+  function backTargets(owner) {
+    var skip = [owner, fab, menu, bg, btt, bttMark];
+    return Array.prototype.filter.call(document.body.children, function (el) {
+      if (skip.indexOf(el) >= 0 || /^(SCRIPT|STYLE|TEMPLATE|svg)$/i.test(el.tagName) || !el.offsetHeight) return false;
+      if ((owner && el.contains(owner)) || getComputedStyle(el).position === 'fixed') return false;
+      var all = el.getElementsByTagName('*');
+      for (var i = 0; i < all.length && i < 4000; i++) if (getComputedStyle(all[i]).position === 'fixed') return false;
+      return true;
+    }).map(function (el) { return { el: el, top: el.getBoundingClientRect().top + scrollY, tf: el.style.transform, to: el.style.transformOrigin }; });
+  }
+  function pushBack(p, owner) {
+    if (p > 0.001 && !pbEls) { if (RM()) return; pbEls = backTargets(owner); }
+    if (!pbEls) return;
+    pbEls.forEach(function (x) {
+      if (p <= 0.001) { x.el.style.transform = x.tf; x.el.style.transformOrigin = x.to; return; }
+      x.el.style.transformOrigin = '50% ' + (scrollY + innerHeight / 2 - x.top) + 'px';
+      x.el.style.transform = 'scale(' + (1 - 0.035 * Math.min(p, 1.2)) + ')';
+    });
+    if (p <= 0.001) pbEls = null;
+  }
+  FX.pushBack = pushBack;
+
+  // Zuletzt gedrückter Knopf: Dialoge wachsen aus ihm heraus und schrumpfen dorthin zurück (Regel 7)
+  var lastTrig = null, lastTrigT = 0;
+  function noteTrig(t) { var b = t && t.closest && t.closest('button,a,[role=button]'); if (b) { lastTrig = b; lastTrigT = Date.now(); } }
+  document.addEventListener('pointerdown', function (e) { noteTrig(e.target); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') noteTrig(e.target); }, true);
+
+  // Dialoge und Sheets der Apps: APPFX.overlay('#id', { panel: '.modal', open: el => …, close: el => … })
+  // Die App öffnet und schließt wie bisher (Klasse oder hidden). Hier kommt nur die Bewegung dazu:
+  // - unten angeheftet (Handy): Sheet fährt von unten herein, lässt sich nach unten wegziehen oder -werfen
+  // - mittig: wächst aus dem Knopf, der ihn geöffnet hat, und schrumpft auf demselben Weg zurück
+  // - Hintergrund dunkler und leicht nach hinten; jede Bewegung ist eine Feder und mittendrin umkehrbar
+  // - Bewegung reduzieren: nur Überblenden
+  FX.overlay = function (sel, opt) {
+    var init = function () {
+      var el = typeof sel === 'string' ? document.querySelector(sel) : sel; if (!el) return;
+      var panel = el.querySelector(opt.panel); if (!panel) return;
+      var state = opt.open(el), mode = 'pop', disp = 'block', H = 1, forced = false;
+      var p = new Spring(state ? 1 : 0, { response: 0.42, damping: 0.88, eps: 0.002 });
+      p.on(function (v) {
+        el.style.opacity = Math.max(0, Math.min(1, v * 2.5));
+        panel.style.transform = mode === 'sheet' ? 'translateY(' + ((1 - v) * H).toFixed(1) + 'px)' : 'scale(' + (0.55 + 0.45 * v).toFixed(4) + ')';
+        pushBack(v, el);
+      });
+      function cleanup() {
+        if (forced) { el.style.removeProperty('display'); forced = false; }
+        el.style.opacity = ''; el.style.pointerEvents = ''; panel.style.transform = ''; panel.style.transformOrigin = '';
+      }
+      function show() {
+        document.documentElement.classList.add('fx-ov-open'); // App-Knopf und „Nach oben“ treten zurück
+        if (forced) { el.style.removeProperty('display'); forced = false; }
+        el.style.pointerEvents = '';
+        disp = getComputedStyle(el).display;
+        var keep = panel.style.transform; panel.style.transform = 'none';
+        var r = panel.getBoundingClientRect(); panel.style.transform = keep;
+        mode = r.bottom >= innerHeight - 4 && r.width >= innerWidth * 0.9 ? 'sheet' : 'pop';
+        H = r.height + 24;
+        if (mode === 'pop') {
+          var t = Date.now() - lastTrigT < 1500 && lastTrig && lastTrig.isConnected && !el.contains(lastTrig) ? lastTrig.getBoundingClientRect() : null;
+          panel.style.transformOrigin = t ? (t.left + t.width / 2 - r.left) + 'px ' + (t.top + t.height / 2 - r.top) + 'px' : '50% 50%';
+        }
+        if (RM()) { p.set(1); cleanup(); el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' }); return; }
+        if (p.x < 0.001) p.set(0);
+        p.to(1, { done: function () { if (state) cleanup(); } });
+      }
+      function hide() {
+        document.documentElement.classList.remove('fx-ov-open');
+        el.style.setProperty('display', disp, 'important'); forced = true; el.style.pointerEvents = 'none';
+        if (RM()) { p.set(0); el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in' }).onfinish = function () { if (!state) cleanup(); }; return; }
+        p.to(0, { done: function () { if (!state) cleanup(); } });
+      }
+      new MutationObserver(function () {
+        var o = opt.open(el); if (o === state) return;
+        state = o; if (o) show(); else hide();
+      }).observe(el, { attributes: true, attributeFilter: ['class', 'hidden'] });
+      if (state) show();
+      // Sheet nach unten wegziehen: klebt am Finger (Regel 5), Schwung entscheidet (Regel 2), nach oben Gummiband (Regel 6)
+      if (!opt.close) return;
+      var drag = null, vel = FX.velocity();
+      panel.addEventListener('pointerdown', function (e) {
+        if (mode !== 'sheet' || !state || e.button > 0 || panel.scrollTop > 0 || e.target.closest('input,select,textarea,button,a,label,[contenteditable]')) return;
+        drag = { id: e.pointerId, y0: e.clientY, p0: p.x, on: false }; vel.reset(); vel.add(0, e.clientY);
+      });
+      panel.addEventListener('pointermove', function (e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var dy = e.clientY - drag.y0;
+        if (!drag.on) { if (Math.abs(dy) < 6) return; drag.on = true; try { panel.setPointerCapture(e.pointerId); } catch (x) {} p.stop(); }
+        vel.add(0, e.clientY);
+        var v = drag.p0 - dy / H; if (v > 1) v = 1 + FX.rubber(v - 1, 0.6);
+        p.set(v);
+      });
+      var end = function (e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var was = drag.on; drag = null; if (!was) return;
+        var pv = -vel.get()[1] / H;
+        if (p.x + pv * 0.2 < 0.6) { p.v = pv; opt.close(el); } else p.to(1, { v: pv });
+      };
+      panel.addEventListener('pointerup', end); panel.addEventListener('pointercancel', end);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  };
+
   // Delete Collapse über ein Neuzeichnen hinweg (FLIP): Element ausblenden, mutate() ausführen (darf die Liste
   // neu rendern), danach rutschen die übrigen Einträge von ihrer alten an die neue Position.
   // items(): liefert [[schlüssel, element], …] der aktuellen Liste.
   FX.removeAndClose = function (el, items, mutate) {
     var go = function () {
+      FX.haptic(8); // Regel 10: Löschen ist eine wichtige Stelle
       var before = {}; items().forEach(function (it) { before[it[0]] = it[1].getBoundingClientRect().top; });
       var res = mutate();
       var after = function () {
@@ -72,7 +236,7 @@
     var set = function (v) { p = Math.min(1, Math.max(0, v)); fill.style.transform = 'scaleX(' + p + ')'; };
     var tick = function (t) {
       var dt = t - (last || t); last = t; set(p + dir * dt / (dir > 0 ? ms : ms / 2.5));
-      if (p >= 1 && dir > 0) { dir = 0; onConfirm(); setTimeout(function () { set(0); }, 450); return; }
+      if (p >= 1 && dir > 0) { dir = 0; FX.haptic(15); onConfirm(); setTimeout(function () { set(0); }, 450); return; }
       if (p <= 0 && dir < 0) { dir = 0; return; }
       raf = requestAnimationFrame(tick);
     };
@@ -113,11 +277,13 @@
     var box = { l: btn.offsetLeft, r: W - btn.offsetLeft - btn.offsetWidth, t: btn.offsetTop, b: H - btn.offsetTop - btn.offsetHeight };
     var clip = function (x) { return 'inset(' + x.t + 'px ' + x.r + 'px ' + x.b + 'px ' + x.l + 'px round ' + rad + ')'; };
     var prev = container._fxBox; container._fxBox = box;
+    var running = pill._fxAnim && pill._fxAnim.playState === 'running' ? getComputedStyle(pill).clipPath : null; // mittendrin? dort weitermachen
+    if (pill._fxAnim) pill._fxAnim.cancel();
     pill.style.clipPath = clip(box);
     if (!prev || RM() || (prev.l === box.l && prev.t === box.t) || prev.t !== box.t) return; // Zeilenwechsel: springen statt gleiten
     var right = box.l > prev.l;
     var mid = { t: box.t, b: box.b, l: prev.l + (box.l - prev.l) * (right ? .25 : .85), r: prev.r + (box.r - prev.r) * (right ? .85 : .25) };
-    pill.animate([{ clipPath: clip(prev) }, { clipPath: clip(mid), offset: .5 }, { clipPath: clip(box) }], { duration: 340, easing: 'cubic-bezier(.3,.7,.2,1)' });
+    pill._fxAnim = pill.animate(running ? [{ clipPath: running }, { clipPath: clip(box) }] : [{ clipPath: clip(prev) }, { clipPath: clip(mid), offset: .5 }, { clipPath: clip(box) }], { duration: 340, easing: 'cubic-bezier(.3,.7,.2,1)' });
   };
 
   // ===== Waagerechte Scroll-Leisten: Rand weich ausblenden, nur dort, wo noch Inhalt kommt =====
@@ -191,7 +357,7 @@
     '@media (prefers-color-scheme:dark){.appmenu,.appfab{--an-bg:oklch(27.5% 0.016 210);--an-item-on:oklch(33% 0.018 210);--an-ink:oklch(93.8% 0.007 185);--an-mut:oklch(69.9% 0.016 207);--an-rule:rgb(255 255 255 / 0.10);--an-edge:inset 0 1px 0 rgb(255 255 255 / 0.06);--an-fab:oklch(31% 0.018 210)}}' +
     ':root.g-dark .appmenu,:root.g-dark .appfab,:root[data-theme=dark] .appmenu,:root[data-theme=dark] .appfab{--an-bg:oklch(27.5% 0.016 210);--an-item-on:oklch(33% 0.018 210);--an-ink:oklch(93.8% 0.007 185);--an-mut:oklch(69.9% 0.016 207);--an-rule:rgb(255 255 255 / 0.10);--an-edge:inset 0 1px 0 rgb(255 255 255 / 0.06);--an-fab:oklch(31% 0.018 210)}' +
     '.appfab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:900;width:56px;height:56px;border-radius:50%;' +
-    'border:1px solid var(--an-fab-rule);background:var(--an-fab);color:var(--an-fab-ink);box-shadow:0 6px 20px rgb(0 0 0 / 0.30),inset 0 1px 0 rgb(255 255 255 / 0.08);display:grid;place-items:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .2s,top .2s}' +
+    'border:1px solid var(--an-fab-rule);background:var(--an-fab);color:var(--an-fab-ink);box-shadow:0 6px 20px rgb(0 0 0 / 0.30),inset 0 1px 0 rgb(255 255 255 / 0.08);display:grid;place-items:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .15s}' +
     '.appfab.drag{transition:none;transform:scale(1.08);box-shadow:0 10px 28px rgba(0,0,0,.5)}' +
     '.appfab .ico{width:24px;height:24px;vertical-align:0}.appfab:active{transform:scale(.94)}' +
     '.appmenu-bg{position:fixed;inset:0;z-index:901;background:rgb(0 0 0 / 0.45);display:none}' +
@@ -226,33 +392,49 @@
     var f = fab.getBoundingClientRect(), m = menu.getBoundingClientRect();
     return (f.left + f.width / 2 - m.left) + 'px ' + (f.top + f.height / 2 - m.top) + 'px';
   }
+  // Feder für das App-Menü: wächst aus dem Knopf, schrumpft dorthin zurück, mittendrin umkehrbar (Regeln 1, 7, 8)
+  var menuP = null;
+  function menuSpring() {
+    if (menuP) return menuP;
+    menuP = new Spring(0, { response: 0.38, damping: 0.78, eps: 0.002 });
+    menuP.on(function (v) {
+      menu.style.transform = 'scale(' + (0.15 + 0.85 * v).toFixed(4) + ')';
+      menu.style.opacity = Math.max(0, Math.min(1, v * 2.2));
+      bg.style.opacity = Math.max(0, Math.min(1, v));
+      pushBack(v, null);
+    });
+    return menuP;
+  }
   function setOpen(o) {
-    var was = menu.classList.contains('open');
-    if (!o && was && !RM()) {
-      menu.style.transformOrigin = menuOrigin();
-      var a = menu.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.15)' }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)' });
-      bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 });
-      a.onfinish = function () { if (fab.getAttribute('aria-expanded') === 'false') { menu.classList.remove('open'); bg.classList.remove('open'); } };
-    } else { menu.classList.toggle('open', o); bg.classList.toggle('open', o); }
+    var was = fab.getAttribute('aria-expanded') === 'true', sp = menuSpring();
     if (fab.getAttribute('aria-expanded') !== (o ? 'true' : 'false')) swapIcon(fab.querySelector('svg'), o ? 'x' : 'layout-grid'); // Menü ↔ Schließen
     fab.setAttribute('aria-expanded', o ? 'true' : 'false');
-    if (!o) return;
-    if (!was) requestAnimationFrame(function () {
-      if (RM()) { menu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 }); return; }
-      menu.style.transformOrigin = menuOrigin();
-      // deutlich sichtbar: Menü wächst mit leichtem Nachfedern aus dem Knopf, die App-Symbole folgen nacheinander
-      menu.animate([{ opacity: 0, transform: 'scale(.15)' }, { opacity: 1, offset: .35 }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.34,1.4,.64,1)' });
-      bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
-      Array.prototype.forEach.call(menu.querySelectorAll('.g a'), function (a, i) {
-        a.animate([{ opacity: 0, transform: 'scale(.6) translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 80 + i * 30, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
-      });
-    });
+    bg.style.pointerEvents = o ? '' : 'none'; // beim Schließen trifft ein Tippen wieder den Knopf: Menü kehrt um (Regel 1)
+    if (!o) {
+      if (!menu.classList.contains('open')) return;
+      if (RM()) { menu.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).onfinish = function () { if (fab.getAttribute('aria-expanded') === 'false') { sp.set(0); menu.classList.remove('open'); bg.classList.remove('open'); } }; return; }
+      sp.to(0, { done: function () { if (fab.getAttribute('aria-expanded') === 'false') { menu.classList.remove('open'); bg.classList.remove('open'); } } });
+      return;
+    }
     menu.classList.toggle('moved', !!loadPos());
     var r = fab.getBoundingClientRect();
     if (r.left + r.width / 2 < innerWidth / 2) { menu.style.left = '16px'; menu.style.right = 'auto'; }
     else { menu.style.right = '16px'; menu.style.left = 'auto'; }
     if (r.top + r.height / 2 > innerHeight / 2) { menu.style.bottom = (innerHeight - r.top + 12) + 'px'; menu.style.top = 'auto'; }
     else { menu.style.top = (r.bottom + 12) + 'px'; menu.style.bottom = 'auto'; }
+    var fresh = !menu.classList.contains('open');
+    menu.classList.add('open'); bg.classList.add('open');
+    if (RM()) { sp.set(1); menu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 }); return; }
+    var keep = menu.style.transform; menu.style.transform = 'none';
+    menu.style.transformOrigin = menuOrigin(); menu.style.transform = keep;
+    if (fresh) {
+      sp.set(0);
+      // die App-Symbole folgen nacheinander
+      Array.prototype.forEach.call(menu.querySelectorAll('.g a'), function (a, i) {
+        a.animate([{ opacity: 0, transform: 'scale(.6) translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 80 + i * 30, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      });
+    }
+    sp.to(1);
   }
 
   // Knopf verschieben: gedrückt halten und ziehen. Er rastet am linken oder rechten Rand ein;
@@ -273,7 +455,9 @@
     if (e.button > 0) return;
     var r = fab.getBoundingClientRect();
     drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top };
-    moved = false;
+    moved = false; fabVel.reset(); fabVel.add(e.clientX, e.clientY);
+    fabSpring().x.set(0); fabSpring().y.set(0); // Greifen hält ein Nachfedern sofort an
+
     try { fab.setPointerCapture(e.pointerId); } catch (err) {}
   });
   fab.addEventListener('pointermove', function (e) {
@@ -281,22 +465,40 @@
     if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8) return;
     if (!moved) { moved = true; fab.classList.add('drag'); setOpen(false); }
     fab.style.bottom = 'auto'; fab.style.right = 'auto';
-    fab.style.left = Math.max(0, Math.min(innerWidth - fab.offsetWidth, e.clientX - drag.dx)) + 'px';
-    fab.style.top = clampTop(e.clientY - drag.dy) + 'px';
+    fabVel.add(e.clientX, e.clientY);
+    // klebt am Griffpunkt (Regel 5); über den Rand hinaus mit Widerstand (Regel 6)
+    var x = e.clientX - drag.dx, maxX = innerWidth - fab.offsetWidth, y = e.clientY - drag.dy, minY = M + 20, maxY = innerHeight - fab.offsetHeight - M;
+    if (x < 0) x = FX.rubber(x, 120); else if (x > maxX) x = maxX + FX.rubber(x - maxX, 120);
+    if (y < minY) y = minY + FX.rubber(y - minY, 120); else if (y > maxY) y = maxY + FX.rubber(y - maxY, 120);
+    fab.style.left = x + 'px'; fab.style.top = y + 'px';
   });
   function endDrag(e) {
     if (!drag || e.pointerId !== drag.id) return;
     drag = null; fab.classList.remove('drag');
     if (!moved) return;
-    var r = fab.getBoundingClientRect();
-    var p = { side: r.left + r.width / 2 < innerWidth / 2 ? 'left' : 'right', y: r.top / innerHeight };
+    var r = fab.getBoundingClientRect(), v = fabVel.get();
+    // Ziel nach Schwung, nicht nur nach der Stelle beim Loslassen (Regel 2)
+    var px = r.left + r.width / 2 + v[0] * 0.2, py = clampTop(r.top + v[1] * 0.2);
+    var p = { side: px < innerWidth / 2 ? 'left' : 'right', y: py / innerHeight };
     savePos(p); applyPos(p);
+    // FLIP: Knopf steht schon am Ziel, eine Feder führt ihn per transform von der alten Stelle dorthin.
+    // Nachwippen nur mit Schwung (Regel 8).
+    var r2 = fab.getBoundingClientRect(), sp = fabSpring(), damp = Math.hypot(v[0], v[1]) > 300 ? 0.62 : 1;
+    sp.x.set(r.left - r2.left); sp.y.set(r.top - r2.top);
+    sp.x.to(0, { v: v[0], response: 0.5, damping: damp }); sp.y.to(0, { v: v[1], response: 0.5, damping: damp });
+  }
+  var fabVel = FX.velocity(), fabSp = null;
+  function fabSpring() {
+    if (fabSp) return fabSp;
+    var x = new Spring(0), y = new Spring(0), put = function () { fab.style.translate = x.x || y.x ? x.x.toFixed(1) + 'px ' + y.x.toFixed(1) + 'px' : ''; };
+    x.on(put); y.on(put);
+    return (fabSp = { x: x, y: y });
   }
   fab.addEventListener('pointerup', endDrag);
   fab.addEventListener('pointercancel', endDrag);
   fab.addEventListener('click', function (e) {
     if (moved) { moved = false; e.preventDefault(); return; } // nach dem Ziehen nicht öffnen
-    setOpen(!menu.classList.contains('open'));
+    setOpen(fab.getAttribute('aria-expanded') !== 'true'); // auch während des Schließens: Menü kehrt um
   });
   menu.querySelector('.rs').addEventListener('click', function () { savePos(null); location.reload(); });
   addEventListener('resize', function () { var p = loadPos(); if (p) applyPos(p); });
@@ -335,6 +537,10 @@
     '@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){[data-fx-tilt]:hover{box-shadow:0 8px 24px rgb(0 0 0 / 0.14)}}' +
     // 1 · Magnetic Button: Beschriftung als eigenes Element, damit sie stärker mitgeht
     '.fx-mag-label{display:inline-block}' +
+    // Dialog offen: schwebende Knöpfe verdecken ihn nicht
+    '.fx-ov-open .appfab,.fx-ov-open .fx-top{opacity:0!important;pointer-events:none!important;transition:opacity .15s}' +
+    // Regel 11: große Schrift enger, kleine Schrift luftiger
+    ':where(h1){letter-spacing:-0.015em}:where(.hint,.note,.sub,.ds,.tag,.kpi-sub,.muted,small){letter-spacing:0.01em}' +
     // 10 · Back-to-Top
     '.fx-top{position:fixed;left:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:899;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;padding:0;cursor:pointer;' +
     'border:1px solid rgb(255 255 255 / 0.12);background:oklch(24% 0.012 220);color:oklch(97% 0 0);box-shadow:0 6px 20px rgb(0 0 0 / 0.30),inset 0 1px 0 rgb(255 255 255 / 0.08);-webkit-tap-highlight-color:transparent;' +
@@ -467,6 +673,7 @@
     var lift = bttLift[fabLeft ? 'right' : 'left'];
     btt.style.bottom = lift ? 'calc(' + (lift + 12) + 'px + env(safe-area-inset-bottom))' : '';
   }
+
 
   function place() {
     document.body.appendChild(bg); document.body.appendChild(menu); document.body.appendChild(fab);

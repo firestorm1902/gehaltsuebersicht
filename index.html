@@ -26,7 +26,7 @@ a.app svg{width:64px;height:64px;flex:0 0 64px;border-radius:16px;box-shadow:0 2
 :root{--acc-l:oklch(43.7% 0.071 203);--acc-dk:oklch(70.6% 0.094 190);--bg:var(--g-bg);--card:var(--g-card);--text:var(--g-ink);--mut:var(--g-mut);--rule:var(--g-rule)}
 body{font:16px/1.55 var(--g-sans)}
 .wrap{max-width:760px}
-h1{font:400 clamp(32px,9vw,46px)/1.05 var(--g-serif);letter-spacing:0;margin:0 0 8px}
+h1{font:400 clamp(32px,9vw,46px)/1.05 var(--g-serif);letter-spacing:-0.01em;margin:0 0 8px}
 .sub{font-size:15px}
 input[type=search]{background:var(--g-bg);border:1px solid var(--g-rule);border-radius:8px;min-height:44px;font-size:16px}
 .grid{border-top:1px solid var(--g-ink);padding-top:14px;gap:10px}
@@ -46,7 +46,7 @@ a.app{--app-ico-r:16px;--app-pad:14px;border:0;border-radius:calc(var(--app-ico-
 </head>
 <body>
 <script src="apps-nav.js"></script>
-<script>const APP_VERSION = "1.8.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "1.9.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 <div class="wrap">
   <h1>Meine Apps <span id="appVersion" style="display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:4px 9px;border-radius:99px;vertical-align:middle;margin-left:8px;border:1px solid var(--rule);color:var(--mut)"></span></h1>

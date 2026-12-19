@@ -1016,8 +1016,10 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>APPFX.reveal('main.container > section', { stagger: '.kpi-grid, .main-grid' }); // Abschnitte blenden beim Scrollen weich ein</script>
-<script>const APP_VERSION = "14.7.0"; // bei jeder Änderung erhöhen
+<script>APPFX.reveal('main.container > section', { stagger: '.kpi-grid, .main-grid' }); // Abschnitte blenden beim Scrollen weich ein
+// Dialoge wachsen aus dem Knopf, der sie öffnet, und schrumpfen dorthin zurück (App-Feeling)
+['#modalBackdrop', '#moveBackdrop'].forEach(id => APPFX.overlay(id, { panel: '.modal', open: el => el.classList.contains('open'), close: el => el.classList.remove('open') }));</script>
+<script>const APP_VERSION = "14.8.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
