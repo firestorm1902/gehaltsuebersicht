@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>App-Feeling – 12 Regeln zum Ausprobieren</title>
+<!--
+  Demoseite zu Prompt 4 der Prompt-Sammlung („App-Feeling nach Apple-Design-Regeln“).
+  Eigenständig: keine Bibliotheken, keine externen Dateien. Jede Regel hat eine Karte, einen CSS-Block und
+  einen JS-Block mit der Überschrift „REGEL n – Name“.
+  Grundlage für fast alles ist die kleine Feder-Physik (Spring) unten: Sie merkt sich Position UND Geschwindigkeit,
+  deshalb lässt sich jede Bewegung mittendrin umlenken, und beim Loslassen geht der Schwung des Fingers weiter.
+  Bewegt wird nur transform und opacity. „Bewegung reduzieren“ (System oder Schalter in Karte 12): Federn springen
+  sofort ans Ziel, sichtbare Wechsel werden kurz überblendet.
+-->
+<style>
+/* ================= Basis: Farben (OKLCH), Flächen, Radien ================= */
+:root{
+  color-scheme:light;
+  --bg:oklch(98.2% 0.003 250);--card:oklch(100% 0 none);--raised:oklch(100% 0 none);--sunk:oklch(96% 0.004 250);
+  --ink:oklch(22% 0.012 260);--mut:oklch(50% 0.015 255);--rule:rgb(0 0 0 / 0.09);
+  --acc:oklch(52% 0.15 265);--acc-ink:oklch(100% 0 none);--soft:oklch(94% 0.03 265);
+  --pos:oklch(52% 0.12 155);--neg:oklch(52% 0.17 25);--warn:oklch(62% 0.14 75);
+  --shadow:0 1px 2px rgb(0 0 0 / 0.06),0 8px 24px rgb(0 0 0 / 0.06);
+  --float:0 2px 6px rgb(0 0 0 / 0.10),0 24px 60px rgb(0 0 0 / 0.28);
+  --r:16px;--r-ctl:10px;--pad:20px;
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --bg:oklch(17% 0.01 260);--card:oklch(21.5% 0.012 260);--raised:oklch(28% 0.014 260);--sunk:oklch(18.5% 0.01 260);
+  --ink:oklch(94% 0.005 260);--mut:oklch(72% 0.012 260);--rule:rgb(255 255 255 / 0.09);
+  --acc:oklch(72% 0.13 265);--acc-ink:oklch(17% 0.02 265);--soft:oklch(30% 0.05 265);
+  --pos:oklch(76% 0.12 155);--neg:oklch(74% 0.13 25);--warn:oklch(80% 0.13 75);
+  --shadow:inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --float:inset 0 1px 0 rgb(255 255 255 / 0.08),0 24px 60px rgb(0 0 0 / 0.6);
+}}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--font);min-height:100vh;min-height:100dvh}
+h1,h2,h3{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}
+.mut{color:var(--mut)}
+
+/* Seite – Regel 11: große Schrift eng, kleine Schrift luftig */
+.top{max-width:1200px;margin:0 auto;padding:40px 20px 8px}
+.top h1{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-0.025em;line-height:1.08}
+.top p{margin:10px 0 0;color:var(--mut);max-width:62ch;letter-spacing:0.005em}
+.top a{color:inherit}
+.grid{max-width:1200px;margin:0 auto;padding:20px 20px 80px;display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.card header{padding:18px var(--pad) 0;display:flex;align-items:baseline;gap:10px}
+.card header .n{font:600 12px/1 var(--font);color:var(--mut);font-variant-numeric:tabular-nums}
+.card h2{font-size:18px;font-weight:650;letter-spacing:-0.012em;line-height:1.25}
+.card .rule{margin:6px var(--pad) 0;font-size:13.5px;color:var(--mut);letter-spacing:0.01em;line-height:1.55}
+.card .how{margin:12px var(--pad) 18px;font-size:13px;color:var(--mut);letter-spacing:0.01em;line-height:1.55}
+.card .how b{color:var(--ink);font-weight:600}
+/* Innere Fläche: Radius innen = Radius außen − Abstand (16 − 12 = 4 → mind. 10 für die Optik der Bühne) */
+.stage{position:relative;margin:14px 12px 0;height:240px;border-radius:12px;background:var(--sunk);overflow:hidden;border:1px solid var(--rule)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px var(--pad) 0;font-size:13px}
+.btn{border:1px solid var(--rule);background:var(--raised);border-radius:var(--r-ctl);padding:9px 14px;font-weight:600;font-size:14px;min-height:40px;
+  transition:transform 380ms cubic-bezier(.34,1.56,.64,1),background-color .15s}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+/* Regel 4 gilt für alle Knöpfe der Seite: Rückmeldung schon beim Drücken (Klasse .down kommt per pointerdown) */
+.btn.down{transform:scale(.95);transition-duration:60ms}
+.seg{display:inline-flex;background:var(--sunk);border:1px solid var(--rule);border-radius:var(--r-ctl);padding:3px;gap:2px}
+.seg button{border:0;background:none;border-radius:calc(var(--r-ctl) - 3px);padding:6px 12px;font-size:13px;font-weight:600;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / 0.12)}
+.readout{font-variant-numeric:tabular-nums;color:var(--mut);font-size:12.5px}
+
+/* ================= REGEL 1 – Unterbrechen und umdrehen ================= */
+.r1 .track{position:absolute;left:24px;right:24px;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--rule)}
+.r1 .knob{position:absolute;left:24px;top:50%;width:64px;height:64px;margin-top:-32px;border-radius:50%;background:var(--acc);box-shadow:0 6px 18px rgb(0 0 0 / 0.2);will-change:transform}
+
+/* ================= REGEL 2 – Geschwindigkeit zählt ================= */
+.r2{touch-action:pan-y;cursor:grab}
+.r2:active{cursor:grabbing}
+.r2 .strip{display:flex;height:100%;will-change:transform}
+.r2 .page{flex:0 0 100%;display:grid;place-items:center;font:700 44px/1 var(--font);letter-spacing:-0.03em;color:oklch(100% 0 none);user-select:none}
+.r2 .page:nth-child(1){background:oklch(62% 0.14 265)}.r2 .page:nth-child(2){background:oklch(62% 0.14 200)}
+.r2 .page:nth-child(3){background:oklch(62% 0.14 155)}.r2 .page:nth-child(4){background:oklch(62% 0.14 30)}
+.dots{display:flex;gap:6px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--rule)}.dots i.on{background:var(--acc)}
+
+/* ================= REGEL 3 – Sheets schweben über dem Inhalt ================= */
+.r3{height:300px;background:oklch(30% 0.02 260)}
+.r3 .content{position:absolute;inset:0;background:var(--card);padding:16px;transform-origin:50% 0;will-change:transform}
+.r3 .content .l{height:12px;border-radius:6px;background:var(--rule);margin:0 0 12px}
+.r3 .dim{position:absolute;inset:0;background:rgb(0 0 0 / 0.4);opacity:0;pointer-events:none}
+.r3 .sheet{position:absolute;left:0;right:0;bottom:0;height:78%;background:var(--raised);border-radius:22px 22px 0 0;box-shadow:var(--float);padding:10px 18px 18px;will-change:transform;visibility:hidden;touch-action:none}
+.r3 .grab{width:40px;height:5px;border-radius:3px;background:var(--rule);margin:0 auto 14px;cursor:grab}
+.r3 .sheet h3{font-size:20px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px}
+.r3 .sheet p{margin:0 0 14px;font-size:13px;color:var(--mut);letter-spacing:0.01em}
+
+/* ================= REGEL 4 – Reaktion beim Drücken ================= */
+.r4{display:grid;grid-template-columns:1fr 1fr;place-items:center;gap:8px;padding:12px}
+.r4 .col{display:grid;gap:10px;justify-items:center;text-align:center}
+.r4 .big{width:120px;height:64px;border-radius:16px;border:0;font-weight:650;font-size:15px}
+.r4 .good{background:var(--acc);color:var(--acc-ink);transition:transform 380ms cubic-bezier(.34,1.56,.64,1)}
+.r4 .good.down{transform:scale(.93);transition-duration:60ms}
+.r4 .bad{background:var(--raised);border:1px solid var(--rule)}
+.r4 .bad:active{transform:none}
+
+/* ================= REGEL 5 – Klebt am Finger ================= */
+.r5 .item{position:absolute;left:0;top:0;width:120px;height:80px;border-radius:14px;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-weight:650;
+  box-shadow:0 6px 18px rgb(0 0 0 / 0.2);touch-action:none;cursor:grab;user-select:none;will-change:transform}
+.r5 .item.drag{cursor:grabbing;box-shadow:0 16px 36px rgb(0 0 0 / 0.3)}
+.r5 .item::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:currentColor;opacity:0;left:var(--gx,0);top:var(--gy,0);margin:-4px 0 0 -4px}
+.r5 .item.drag::after{opacity:.9}
+
+/* ================= REGEL 6 – Weiches Federn am Rand ================= */
+.r6{touch-action:none;cursor:grab}
+.r6 .list{will-change:transform}
+.r6 .it{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--rule);user-select:none}
+.r6 .it i{width:30px;height:30px;border-radius:8px;flex:none;background:oklch(70% 0.1 var(--h))}
+
+/* ================= REGEL 7 – Gleicher Weg rein und raus ================= */
+.r7 .trig{position:absolute;width:44px;height:44px;border-radius:50%;border:1px solid var(--rule);background:var(--raised);font-size:20px;line-height:1;display:grid;place-items:center}
+.r7 .trig.a{left:14px;top:14px}.r7 .trig.b{right:14px;bottom:14px}
+.r7 .menu{position:absolute;width:190px;padding:6px;border-radius:16px;background:var(--raised);box-shadow:var(--float);border:1px solid var(--rule);visibility:hidden;will-change:transform,opacity}
+.r7 .menu.a{left:14px;top:66px}.r7 .menu.b{right:14px;bottom:66px}
+.r7 .menu button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:10px;padding:9px 12px;font-size:14px}
+.r7 .menu button:hover,.r7 .menu button:focus-visible{background:var(--soft)}
+
+/* ================= REGEL 8 – Federn, Nachwippen nur mit Schwung ================= */
+.r8 .ball{position:absolute;left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--warn);box-shadow:0 6px 18px rgb(0 0 0 / 0.22);touch-action:none;cursor:grab;will-change:transform}
+.r8 .home{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:2px dashed var(--rule)}
+
+/* ================= REGEL 9 – Durchscheinende Leisten ================= */
+.r9{height:320px;display:grid;place-items:center;background:var(--sunk)}
+.phone{position:relative;width:230px;height:296px;border-radius:30px;overflow:hidden;border:6px solid oklch(25% 0.01 260);background:var(--card)}
+.phone .scroll{position:absolute;inset:0;overflow-y:auto;padding:58px 10px 64px;scrollbar-width:none}
+.phone .scroll::-webkit-scrollbar{display:none}
+.phone .tile{height:74px;border-radius:12px;margin-bottom:8px;background:linear-gradient(in oklch 120deg,oklch(70% 0.15 var(--h)),oklch(65% 0.15 calc(var(--h) + 60)))}
+.phone .bar{position:absolute;left:0;right:0;z-index:1;background:color-mix(in oklch,var(--card) 68%,transparent);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+.phone .bar.t{top:0;height:48px;display:grid;place-items:center;font-weight:650;font-size:15px;letter-spacing:-0.01em;border-bottom:1px solid var(--rule)}
+.phone .bar.b{bottom:0;height:54px;display:flex;justify-content:space-around;align-items:center;border-top:1px solid var(--rule);font-size:11px;color:var(--mut)}
+.phone .bar.b span{display:grid;justify-items:center;gap:2px}.phone .bar.b span::before{content:"";width:20px;height:20px;border-radius:6px;background:currentColor;opacity:.5}
+.phone .bar.b span.on{color:var(--acc)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.phone .bar{background:color-mix(in oklch,var(--card) 95%,transparent)}}
+.solid .phone .bar{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ================= REGEL 10 – Bild, Ton und Vibration zugleich ================= */
+.r10{display:grid;place-items:center}
+.r10 .fav{width:96px;height:96px;border-radius:50%;border:1px solid var(--rule);background:var(--raised);display:grid;place-items:center}
+.r10 svg{width:46px;height:46px;fill:none;stroke:var(--mut);stroke-width:1.8;stroke-linejoin:round;will-change:transform}
+.r10 .fav[aria-pressed=true] svg{fill:var(--warn);stroke:var(--warn)}
+.r10 .ring{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:3px solid var(--warn);opacity:0;pointer-events:none}
+
+/* ================= REGEL 11 – Schrift: groß eng, klein luftig ================= */
+.r11{height:auto;min-height:240px;padding:18px;background:var(--card)}
+.r11 .big{font-size:34px;font-weight:700;transition:letter-spacing .25s,line-height .25s}
+.r11 .small{font-size:13px;margin-top:10px;color:var(--mut);transition:letter-spacing .25s,line-height .25s}
+.r11.after .big{letter-spacing:-0.025em;line-height:1.08}
+.r11.after .small{letter-spacing:0.012em;line-height:1.6}
+.r11.before .big{letter-spacing:0.01em;line-height:1.5}
+.r11.before .small{letter-spacing:-0.01em;line-height:1.2}
+
+/* ================= REGEL 12 – Bewegung reduzieren ================= */
+.r12 .strip{display:flex;height:100%;will-change:transform}
+.r12 .slide{flex:0 0 100%;display:grid;place-items:center;align-content:center;gap:4px;color:oklch(100% 0 none);font:700 30px/1.1 var(--font);letter-spacing:-0.02em}
+.r12 .slide small{font:500 13px/1.4 var(--font);letter-spacing:.01em;opacity:.85}
+.r12 .slide:nth-child(1){background:oklch(58% 0.13 300)}.r12 .slide:nth-child(2){background:oklch(58% 0.13 230)}.r12 .slide:nth-child(3){background:oklch(58% 0.13 170)}
+.switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px}
+.switch input{appearance:none;width:44px;height:26px;border-radius:13px;background:var(--rule);position:relative;margin:0;cursor:pointer;transition:background-color .2s}
+.switch input::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:oklch(100% 0 none);box-shadow:0 1px 3px rgb(0 0 0 / 0.3);transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.switch input:checked{background:var(--pos)}.switch input:checked::after{transform:translateX(18px)}
+
+/* System-Einstellung „Bewegung reduzieren“: CSS-Übergänge ohne Bewegung, Farbwechsel bleiben */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-property:color,background-color,border-color,opacity!important}
+  .btn.down,.r4 .good.down{transform:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>App-Feeling</h1>
+  <p>12 Regeln, die eine Web-App wie eine native App wirken lassen. Jede Karte zeigt eine Regel live, mit Maus, Touch und Tastatur. Alles Bewegte ist eine Feder: Sie lässt sich jederzeit greifen, umlenken und übernimmt deinen Schwung. Zurück zu <a href="../">Meine Apps</a>.</p>
+</header>
+
+<main class="grid">
+
+<!-- REGEL 1 -->
+<section class="card" aria-labelledby="t1"><header><span class="n">01</span><h2 id="t1">Unterbrechen und umdrehen</h2></header>
+  <p class="rule">Jede Animation lässt sich mittendrin unterbrechen und umdrehen.</p>
+  <div class="stage r1"><div class="track"></div><div class="knob" id="r1k"></div></div>
+  <div class="row"><button class="btn pri" id="r1b">Umschalten</button><span class="readout" id="r1o">Noch nicht unterbrochen</span></div>
+  <p class="how"><b>Ausprobieren:</b> Schnell mehrmals tippen. Die Kugel dreht mitten im Weg um, ohne Sprung und ohne erst bis zum Ende zu laufen.</p>
+</section>
+
+<!-- REGEL 2 -->
+<section class="card" aria-labelledby="t2"><header><span class="n">02</span><h2 id="t2">Geschwindigkeit zählt</h2></header>
+  <p class="rule">Beim Wischen zählt die Geschwindigkeit, nicht nur die Stelle beim Loslassen.</p>
+  <div class="stage r2" id="r2" aria-roledescription="Karussell" aria-label="Seiten 1 bis 4"><div class="strip" id="r2s"><div class="page">1</div><div class="page">2</div><div class="page">3</div><div class="page">4</div></div></div>
+  <div class="row"><button class="btn" id="r2p" aria-label="Vorherige Seite">‹</button><div class="dots" id="r2d"></div><button class="btn" id="r2n" aria-label="Nächste Seite">›</button><span class="readout" id="r2o"></span></div>
+  <p class="how"><b>Ausprobieren:</b> Kurz und schnell wischen. Schon ein kleiner Schubs blättert weiter. Langsam ziehen bis kurz vor die Mitte: Die Seite federt zurück.</p>
+</section>
+
+<!-- REGEL 3 -->
+<section class="card" aria-labelledby="t3"><header><span class="n">03</span><h2 id="t3">Sheets schweben</h2></header>
+  <p class="rule">Menüs und Sheets schweben über dem Inhalt: größere Fläche, tieferer Schatten, Hintergrund dunkler und leicht nach hinten.</p>
+  <div class="stage r3" id="r3">
+    <div class="content" id="r3c"><div class="l" style="width:55%;height:18px"></div><div class="l"></div><div class="l" style="width:80%"></div><div class="l"></div><div class="l" style="width:70%"></div><div class="l"></div><div class="l" style="width:40%"></div><div class="l"></div><div class="l" style="width:85%"></div></div>
+    <div class="dim" id="r3d"></div>
+    <div class="sheet" id="r3s" role="dialog" aria-modal="false" aria-labelledby="r3h" inert>
+      <div class="grab" id="r3g" aria-hidden="true"></div>
+      <h3 id="r3h">Neue Buchung</h3><p>Zum Schließen nach unten ziehen oder werfen. Nach oben gibt es weich nach.</p>
+      <button class="btn pri" id="r3x">Fertig</button>
+    </div>
+  </div>
+  <div class="row"><button class="btn pri" id="r3b" aria-controls="r3s" aria-expanded="false">Sheet öffnen</button></div>
+  <p class="how"><b>Ausprobieren:</b> Öffnen, dann am Sheet nach unten ziehen. Ein schneller Wurf schließt es auch schon nach wenigen Millimetern. Esc schließt.</p>
+</section>
+
+<!-- REGEL 4 -->
+<section class="card" aria-labelledby="t4"><header><span class="n">04</span><h2 id="t4">Reaktion beim Drücken</h2></header>
+  <p class="rule">Buttons reagieren beim Drücken, nicht erst beim Loslassen.</p>
+  <div class="stage r4">
+    <div class="col"><button class="big good" id="r4g">So</button><span class="readout" id="r4go">reagiert sofort</span></div>
+    <div class="col"><button class="big bad" id="r4b">Nicht so</button><span class="readout" id="r4bo">reagiert beim Loslassen</span></div>
+  </div>
+  <p class="how"><b>Ausprobieren:</b> Beide Knöpfe gedrückt halten. Links sinkt der Knopf sofort ein, rechts passiert erst beim Loslassen etwas. Die Zahl zeigt die Verzögerung.</p>
+</section>
+
+<!-- REGEL 5 -->
+<section class="card" aria-labelledby="t5"><header><span class="n">05</span><h2 id="t5">Klebt am Finger</h2></header>
+  <p class="rule">Beim Ziehen klebt das Element genau da am Finger, wo man es angefasst hat.</p>
+  <div class="stage r5" id="r5"><div class="item" id="r5i" tabindex="0" role="button" aria-label="Karte, mit Pfeiltasten verschieben">Zieh mich</div></div>
+  <div class="row"><div class="seg" role="group" aria-label="Verhalten"><button aria-pressed="true" data-m="good">So</button><button aria-pressed="false" data-m="bad">Nicht so</button></div></div>
+  <p class="how"><b>Ausprobieren:</b> Die Karte an einer Ecke anfassen. Bei „So“ bleibt der Punkt unter dem Finger, bei „Nicht so“ springt die Karte mit der Mitte zum Finger. Tastatur: Pfeiltasten.</p>
+</section>
+
+<!-- REGEL 6 -->
+<section class="card" aria-labelledby="t6"><header><span class="n">06</span><h2 id="t6">Weich am Rand</h2></header>
+  <p class="rule">Am Rand federt es weich nach, statt hart zu stoppen.</p>
+  <div class="stage r6" id="r6" tabindex="0" aria-label="Liste, mit Pfeiltasten scrollen"><div class="list" id="r6l"></div></div>
+  <p class="how"><b>Ausprobieren:</b> Die Liste ziehen oder werfen, auch über Anfang und Ende hinaus. Je weiter, desto mehr Widerstand. Danach federt sie zurück.</p>
+</section>
+
+<!-- REGEL 7 -->
+<section class="card" aria-labelledby="t7"><header><span class="n">07</span><h2 id="t7">Gleicher Weg zurück</h2></header>
+  <p class="rule">Was reinkommt, geht auf demselben Weg wieder raus. Menüs wachsen aus dem Button, der sie öffnet.</p>
+  <div class="stage r7" id="r7">
+    <button class="trig a" id="r7a" aria-haspopup="menu" aria-expanded="false" aria-controls="r7ma" aria-label="Menü oben links">⋯</button>
+    <div class="menu a" id="r7ma" role="menu" aria-label="Aktionen" inert><button role="menuitem">Teilen</button><button role="menuitem">Kopieren</button><button role="menuitem">Löschen</button></div>
+    <button class="trig b" id="r7b" aria-haspopup="menu" aria-expanded="false" aria-controls="r7mb" aria-label="Menü unten rechts">＋</button>
+    <div class="menu b" id="r7mb" role="menu" aria-label="Neu" inert><button role="menuitem">Einnahme</button><button role="menuitem">Ausgabe</button><button role="menuitem">Umbuchung</button></div>
+  </div>
+  <p class="how"><b>Ausprobieren:</b> Beide Menüs öffnen und schließen. Jedes wächst aus seinem Knopf und schrumpft dorthin zurück, auch wenn du mittendrin wieder tippst. Esc schließt, Pfeiltasten wählen.</p>
+</section>
+
+<!-- REGEL 8 -->
+<section class="card" aria-labelledby="t8"><header><span class="n">08</span><h2 id="t8">Federn statt fester Dauer</h2></header>
+  <p class="rule">Federn statt fester Dauer. Nachwippen nur, wenn vorher Schwung da war.</p>
+  <div class="stage r8" id="r8"><div class="home" id="r8h"></div><div class="ball" id="r8b"></div></div>
+  <div class="row"><button class="btn" id="r8t">Ohne Schwung verschieben</button><span class="readout" id="r8o">Dämpfung –</span></div>
+  <p class="how"><b>Ausprobieren:</b> Den Ball wegwerfen: Er schwingt mit deinem Schwung zurück und wippt nach. Der Knopf bewegt ihn ohne Schwung, dann kommt er ruhig und ohne Nachwippen an.</p>
+</section>
+
+<!-- REGEL 9 -->
+<section class="card" aria-labelledby="t9"><header><span class="n">09</span><h2 id="t9">Durchscheinende Leisten</h2></header>
+  <p class="rule">Leisten über dem Inhalt sind durchscheinend, der Inhalt scrollt darunter durch.</p>
+  <div class="stage r9" id="r9"><div class="phone"><div class="bar t">Übersicht</div><div class="scroll" id="r9s" tabindex="0" aria-label="Beispielinhalt, scrollbar"></div><div class="bar b"><span class="on">Start</span><span>Konten</span><span>Mehr</span></div></div></div>
+  <div class="row"><div class="seg" role="group" aria-label="Leisten"><button aria-pressed="true" data-m="glass">So</button><button aria-pressed="false" data-m="solid">Nicht so</button></div></div>
+  <p class="how"><b>Ausprobieren:</b> Im Handy scrollen. Die bunten Kacheln schimmern unscharf durch die Leisten, so bleibt spürbar, dass mehr Inhalt da ist.</p>
+</section>
+
+<!-- REGEL 10 -->
+<section class="card" aria-labelledby="t10"><header><span class="n">10</span><h2 id="t10">Alles im selben Moment</h2></header>
+  <p class="rule">Bild, Ton und Vibration kommen im selben Moment, und nur an wichtigen Stellen.</p>
+  <div class="stage r10"><button class="fav" id="r10b" aria-pressed="false" aria-label="Als Favorit markieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.6l-5.8 3.1 1.1-6.5L2.6 9.6l6.5-.9z"/></svg></button><span class="ring" id="r10r"></span></div>
+  <div class="row"><label class="switch"><input type="checkbox" id="r10s"> Ton</label><span class="readout" id="r10o"></span></div>
+  <p class="how"><b>Ausprobieren:</b> Den Stern antippen. Aufploppen, Klick-Ton und kurzes Vibrieren starten im selben Frame. Es gibt nur eine Rückmeldung, keine Dauerbeschallung.</p>
+</section>
+
+<!-- REGEL 11 -->
+<section class="card" aria-labelledby="t11"><header><span class="n">11</span><h2 id="t11">Große Schrift eng, kleine luftig</h2></header>
+  <p class="rule">Große Schrift enger und mit wenig Zeilenabstand, kleine Schrift luftiger.</p>
+  <div class="stage r11 after" id="r11"><div class="big">Monatsbilanz November 2026</div><div class="small">Einnahmen und Ausgaben im Überblick. Kleine Schrift braucht etwas mehr Abstand zwischen Buchstaben und Zeilen, damit sie gut lesbar bleibt. Große Schrift wirkt mit engerem Abstand ruhiger und hochwertiger.</div></div>
+  <div class="row"><div class="seg" role="group" aria-label="Typografie"><button aria-pressed="true" data-m="after">So</button><button aria-pressed="false" data-m="before">Nicht so</button></div></div>
+  <p class="how"><b>Werte:</b> Überschrift −0,025em und Zeilenhöhe 1,08. Fließtext +0,012em und Zeilenhöhe 1,6.</p>
+</section>
+
+<!-- REGEL 12 -->
+<section class="card" aria-labelledby="t12"><header><span class="n">12</span><h2 id="t12">Bewegung reduzieren</h2></header>
+  <p class="rule">Ist „Bewegung reduzieren“ an, wird sanft überblendet statt geschoben.</p>
+  <div class="stage r12" id="r12" aria-live="polite"><div class="strip" id="r12s"><div class="slide">Januar<small>Bild 1 von 3</small></div><div class="slide">Februar<small>Bild 2 von 3</small></div><div class="slide">März<small>Bild 3 von 3</small></div></div></div>
+  <div class="row"><button class="btn" id="r12p" aria-label="Vorheriges Bild">‹</button><button class="btn" id="r12n" aria-label="Nächstes Bild">›</button><label class="switch"><input type="checkbox" id="rmSwitch"> Bewegung reduzieren</label></div>
+  <p class="how"><b>Ausprobieren:</b> Blättern, dann den Schalter einschalten und wieder blättern. Der Schalter gilt für alle Karten. Ist die Einstellung im System an, ist er schon eingeschaltet.</p>
+</section>
+
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+/* ================= Basis: „Bewegung reduzieren“ (System oder Schalter in Karte 12) ================= */
+const RMQ = matchMedia('(prefers-reduced-motion: reduce)');
+let rmSim = false;
+const RM = () => RMQ.matches || rmSim;
+/** Sanftes Überblenden statt Bewegung (Regel 12) */
+function fadeIn(el, ms = 200) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: 'ease-out' }); }
+
+/* ================= Basis: Feder-Physik (Regeln 1, 2, 3, 6, 7, 8, 12) =================
+   Wie SwiftUI .spring(response:dampingFraction:): response = Dauer einer Schwingung in s, damping 1 = kein Nachwippen.
+   Die Feder hat Position x UND Geschwindigkeit v. Ein neues Ziel (to) behält v, deshalb kann jede Bewegung
+   mittendrin umdrehen (Regel 1). Startgeschwindigkeit v = Schwung des Fingers (Regeln 2, 8).            */
+class Spring {
+  constructor(x = 0, { response = 0.42, damping = 0.86, eps = 0.5 } = {}) {
+    this.x = x; this.v = 0; this.t = x; this.eps = eps; this.fns = []; this.done = null;
+    this.tune(response, damping);
+  }
+  tune(response, damping) { this.k = (2 * Math.PI / response) ** 2; this.c = 4 * Math.PI * damping / response; return this; }
+  on(fn) { this.fns.push(fn); fn(this.x); return this; }
+  emit() { for (const fn of this.fns) fn(this.x); }
+  get moving() { return LOOP.has(this); }
+  /** Neues Ziel. opts.v setzt die Startgeschwindigkeit, opts.response/damping die Federhärte. */
+  to(t, opts = {}) {
+    if (opts.response) this.tune(opts.response, opts.damping ?? 0.86);
+    if (opts.v !== undefined) this.v = opts.v;
+    this.t = t; this.done = opts.done || null;
+    if (RM()) { this.set(t); const d = this.done; this.done = null; d && d(); return this; }
+    LOOP.add(this); kick(); return this;
+  }
+  /** Sofort an Position x (z. B. beim Ziehen: das Element folgt direkt dem Finger) */
+  set(x) { LOOP.delete(this); this.x = this.t = x; this.v = 0; this.emit(); return this; }
+  step(dt) {
+    const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; // feste kleine Schritte: stabil auch bei 30 fps
+    for (let i = 0; i < n; i++) { const a = -this.k * (this.x - this.t) - this.c * this.v; this.v += a * h; this.x += this.v * h; }
+    if (Math.abs(this.v) < this.eps * 4 && Math.abs(this.x - this.t) < this.eps) { this.x = this.t; this.v = 0; this.emit(); return true; }
+    this.emit(); return false;
+  }
+}
+const LOOP = new Set(); let rafId = 0, lastT = 0;
+function kick() { if (!rafId) { lastT = performance.now(); rafId = requestAnimationFrame(tick); } }
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  for (const s of [...LOOP]) if (s.step(dt)) { LOOP.delete(s); const d = s.done; s.done = null; d && d(); }
+  rafId = LOOP.size ? requestAnimationFrame(tick) : 0;
+}
+
+/* Geschwindigkeit messen: Punkte der letzten 100 ms, Ergebnis in px/s (Regeln 2, 3, 6, 8) */
+function velocity() {
+  let pts = [];
+  return {
+    add(x, y) { const t = performance.now(); pts.push([t, x, y]); while (pts.length > 2 && t - pts[0][0] > 100) pts.shift(); },
+    get() {
+      if (pts.length < 2) return [0, 0];
+      const a = pts[0], b = pts[pts.length - 1], dt = Math.max(0.008, (b[0] - a[0]) / 1000);
+      if (performance.now() - b[0] > 80) return [0, 0]; // Finger stand still vor dem Loslassen: kein Schwung
+      return [(b[1] - a[1]) / dt, (b[2] - a[2]) / dt];
+    },
+    reset() { pts = []; }
+  };
+}
+/* Gummiband am Rand (Regel 6): je weiter drüber, desto mehr Widerstand. d = Überstand, dim = Größe des Bereichs */
+const rubber = (d, dim, c = 0.55) => Math.sign(d) * (1 - 1 / (Math.abs(d) * c / dim + 1)) * dim;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* Regel 4 für alle Knöpfe der Seite: .down sofort bei pointerdown (bzw. Leertaste/Enter) */
+document.addEventListener('pointerdown', e => { const b = e.target.closest('.btn,.r4 .good'); if (b) b.classList.add('down'); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, () => document.querySelectorAll('.down').forEach(b => b.classList.remove('down')), true));
+document.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && e.target.matches('.btn,.r4 .good')) e.target.classList.add('down'); });
+document.addEventListener('keyup', e => { if (e.target.classList && e.target.classList.contains('down')) e.target.classList.remove('down'); });
+
+/* Segment-Schalter (So / Nicht so) */
+function seg(group, fn) {
+  group.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    group.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    fn(b.dataset.m);
+  });
+}
+
+/* ================= REGEL 1 – Unterbrechen und umdrehen ================= */
+(() => {
+  const k = $('r1k'), stage = k.parentElement, s = new Spring(0, { response: 0.7, damping: 0.82, eps: 0.002 });
+  let on = false, n = 0;
+  s.on(p => { k.style.transform = `translateX(${p * (stage.clientWidth - 48 - 64)}px)`; });
+  addEventListener('resize', () => s.emit());
+  $('r1b').addEventListener('click', () => {
+    if (s.moving) { n++; $('r1o').textContent = `${n}× mittendrin umgedreht`; }
+    on = !on; s.to(on ? 1 : 0); // behält die aktuelle Geschwindigkeit, kein Neustart von vorn
+  });
+})();
+
+/* ================= REGEL 2 – Geschwindigkeit zählt ================= */
+(() => {
+  const vp = $('r2'), strip = $('r2s'), N = 4, s = new Spring(0, { response: 0.45, damping: 0.9 });
+  const dots = $('r2d'); dots.innerHTML = '<i></i>'.repeat(N);
+  let idx = 0, drag = null; const vel = velocity();
+  const W = () => vp.clientWidth;
+  s.on(x => { strip.style.transform = `translateX(${x}px)`; });
+  function show(i, v = 0) {
+    idx = clamp(i, 0, N - 1);
+    [...dots.children].forEach((d, j) => d.classList.toggle('on', j === idx));
+    vp.setAttribute('aria-label', `Seite ${idx + 1} von ${N}`);
+    if (RM()) { s.set(-idx * W()); fadeIn(strip); } else s.to(-idx * W(), { v });
+  }
+  vp.addEventListener('pointerdown', e => {
+    s.set(s.x); // Greifen hält die Bewegung sofort an (Regel 1)
+    drag = { x0: e.clientX, y0: e.clientY, s0: s.x, id: e.pointerId, axis: null }; vel.reset(); vel.add(e.clientX, 0);
+  });
+  vp.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.axis) { if (Math.hypot(dx, dy) < 6) return; drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; if (drag.axis === 'x') vp.setPointerCapture(e.pointerId); }
+    if (drag.axis !== 'x') return;
+    vel.add(e.clientX, 0);
+    let x = drag.s0 + dx; const min = -(N - 1) * W();
+    if (x > 0) x = rubber(x, W()); else if (x < min) x = min + rubber(x - min, W()); // Regel 6 gleich mit
+    s.set(x);
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const was = drag.axis === 'x'; drag = null; if (!was) { show(idx); return; } // nur getippt: weiter zur alten Seite
+    const v = vel.get()[0];
+    const projected = s.x + v * 0.22; // wohin der Schwung trägt – nicht nur, wo losgelassen wurde
+    $('r2o').textContent = `Schwung ${Math.round(Math.abs(v))} px/s`;
+    show(Math.round(-projected / W()), v);
+  };
+  vp.addEventListener('pointerup', end); vp.addEventListener('pointercancel', end);
+  $('r2p').addEventListener('click', () => show(idx - 1)); $('r2n').addEventListener('click', () => show(idx + 1));
+  addEventListener('resize', () => s.set(-idx * W()));
+  show(0);
+})();
+
+/* ================= REGEL 3 – Sheets schweben über dem Inhalt ================= */
+(() => {
+  const st = $('r3'), c = $('r3c'), d = $('r3d'), sh = $('r3s'), btn = $('r3b');
+  const p = new Spring(0, { response: 0.42, damping: 0.88, eps: 0.001 });
+  const H = () => sh.offsetHeight + 24;
+  p.on(v => {
+    const q = clamp(v, 0, 1.2);
+    sh.style.transform = `translateY(${(1 - v) * H()}px)`;
+    c.style.transform = `translateY(${q * 10}px) scale(${1 - q * 0.06})`; // Hintergrund leicht nach hinten
+    c.style.borderRadius = `${q * 14}px`;
+    d.style.opacity = clamp(v, 0, 1) * 0.9;                                 // und dunkler
+    sh.style.visibility = v > 0.001 ? 'visible' : 'hidden';
+  });
+  function open(v = 0) {
+    btn.setAttribute('aria-expanded', 'true'); sh.inert = false;
+    p.to(1, { v }); if (RM()) fadeIn(sh);
+    setTimeout(() => $('r3x').focus({ preventScroll: true }), RM() ? 0 : 150);
+  }
+  function close(v = 0) {
+    btn.setAttribute('aria-expanded', 'false'); sh.inert = true;
+    if (RM()) { sh.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }).onfinish = () => p.set(0); }
+    else p.to(0, { v });
+    btn.focus({ preventScroll: true });
+  }
+  btn.addEventListener('click', () => btn.getAttribute('aria-expanded') === 'true' ? close() : open());
+  $('r3x').addEventListener('click', () => close());
+  d.style.pointerEvents = 'auto'; d.addEventListener('click', () => { if (btn.getAttribute('aria-expanded') === 'true') close(); });
+  st.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  // Am Sheet ziehen: klebt am Finger (Regel 5), nach oben Gummiband (Regel 6), Schwung entscheidet (Regel 2)
+  let drag = null; const vel = velocity();
+  sh.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    drag = { y0: e.clientY, p0: p.x, id: e.pointerId }; vel.reset(); vel.add(0, e.clientY); sh.setPointerCapture(e.pointerId); p.set(p.x);
+  });
+  sh.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return; vel.add(0, e.clientY);
+    let v = drag.p0 - (e.clientY - drag.y0) / H();
+    if (v > 1) v = 1 + rubber(v - 1, 1, 2);
+    p.set(v);
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return; drag = null;
+    const vy = vel.get()[1], pv = -vy / H();           // Geschwindigkeit in „Sheet-Höhen pro Sekunde“
+    (p.x + pv * 0.2 < 0.5) ? close(pv) : open(pv);
+  };
+  sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end);
+})();
+
+/* ================= REGEL 4 – Reaktion beim Drücken ================= */
+(() => {
+  let tDown = 0;
+  $('r4b').addEventListener('pointerdown', () => { tDown = performance.now(); });
+  $('r4b').addEventListener('click', e => {
+    const ms = tDown ? Math.round(performance.now() - tDown) : 0; tDown = 0;
+    e.currentTarget.animate([{ transform: 'scale(.95)' }, { transform: 'none' }], { duration: RM() ? 1 : 300, easing: 'ease-out' });
+    $('r4bo').textContent = `reagiert erst nach ${ms} ms`;
+  });
+  $('r4g').addEventListener('pointerdown', () => { $('r4go').textContent = 'reagiert nach 0 ms'; });
+})();
+
+/* ================= REGEL 5 – Klebt am Finger ================= */
+(() => {
+  const st = $('r5'), it = $('r5i'); let mode = 'good', pos = { x: 0, y: 0 }, drag = null;
+  const place = () => { it.style.transform = `translate(${pos.x}px,${pos.y}px)`; };
+  const fit = () => { pos.x = clamp(pos.x, 0, st.clientWidth - it.offsetWidth); pos.y = clamp(pos.y, 0, st.clientHeight - it.offsetHeight); };
+  pos = { x: (st.clientWidth - 120) / 2, y: (240 - 80) / 2 }; place();
+  seg(st.parentElement.querySelector('.seg'), m => { mode = m; });
+  it.addEventListener('pointerdown', e => {
+    const r = it.getBoundingClientRect();
+    drag = { id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top }; // Griffpunkt merken
+    if (mode === 'bad') { drag.ox = r.width / 2; drag.oy = r.height / 2; }
+    it.style.setProperty('--gx', drag.ox + 'px'); it.style.setProperty('--gy', drag.oy + 'px');
+    it.classList.add('drag'); it.setPointerCapture(e.pointerId); move(e);
+  });
+  function move(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const s = st.getBoundingClientRect();
+    pos.x = e.clientX - s.left - drag.ox; pos.y = e.clientY - s.top - drag.oy; fit(); place();
+  }
+  it.addEventListener('pointermove', move);
+  const end = () => { drag = null; it.classList.remove('drag'); };
+  it.addEventListener('pointerup', end); it.addEventListener('pointercancel', end);
+  it.addEventListener('keydown', e => {
+    const d = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key]; if (!d) return;
+    e.preventDefault(); pos.x += d[0]; pos.y += d[1]; fit(); place();
+  });
+  addEventListener('resize', () => { fit(); place(); });
+})();
+
+/* ================= REGEL 6 – Weiches Federn am Rand ================= */
+(() => {
+  const vp = $('r6'), list = $('r6l');
+  const names = ['Miete', 'Supermarkt', 'Gehalt', 'Strom', 'Tanken', 'Fitnessstudio', 'Streaming', 'Versicherung', 'Restaurant', 'Apotheke', 'Bahn', 'Buchhandlung', 'Handy', 'Sparplan', 'Bäcker', 'Kino', 'Drogerie', 'Geschenk'];
+  list.innerHTML = names.map((n, i) => `<div class="it"><i style="--h:${(i * 47) % 360}"></i>${n}</div>`).join('');
+  const s = new Spring(0, { response: 0.5, damping: 1 });
+  s.on(y => { list.style.transform = `translateY(${y}px)`; });
+  const min = () => Math.min(0, vp.clientHeight - list.offsetHeight);
+  const show = raw => raw > 0 ? rubber(raw, vp.clientHeight) : raw < min() ? min() + rubber(raw - min(), vp.clientHeight) : raw;
+  let drag = null, raw = 0, glide = 0; const vel = velocity();
+  vp.addEventListener('pointerdown', e => {
+    cancelAnimationFrame(glide); s.set(s.x); raw = s.x; // Greifen stoppt alles sofort (Regel 1)
+    drag = { y0: e.clientY, r0: raw, id: e.pointerId }; vel.reset(); vel.add(0, e.clientY); vp.setPointerCapture(e.pointerId);
+  });
+  vp.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return; vel.add(0, e.clientY);
+    raw = drag.r0 + (e.clientY - drag.y0); s.set(show(raw));
+  });
+  function release(v) {
+    const lo = min();
+    if (s.x > 0 || s.x < lo) { s.to(s.x > 0 ? 0 : lo, { v }); return; } // über den Rand: zurückfedern
+    if (RM()) { s.set(clamp(s.x + v * 0.3, lo, 0)); return; }
+    let y = s.x, last = performance.now();
+    const step = now => {                         // Ausrollen mit Reibung wie beim nativen Scrollen
+      const dt = (now - last) / 1000; last = now;
+      y += v * dt; v *= Math.pow(0.0025, dt);
+      if (y > 0 || y < lo) { s.set(y); s.to(y > 0 ? 0 : lo, { v }); return; } // am Rand: Schwung geht in die Feder
+      s.set(y);
+      if (Math.abs(v) > 15) glide = requestAnimationFrame(step);
+    };
+    glide = requestAnimationFrame(step);
+  }
+  const end = e => { if (!drag || e.pointerId !== drag.id) return; drag = null; release(vel.get()[1]); };
+  vp.addEventListener('pointerup', end); vp.addEventListener('pointercancel', end);
+  vp.addEventListener('wheel', e => {
+    const nx = clamp(s.x - e.deltaY, min(), 0); if (nx === s.x) return; // am Ende: Seite darf weiterscrollen
+    e.preventDefault(); cancelAnimationFrame(glide); s.set(nx);
+  }, { passive: false });
+  vp.addEventListener('keydown', e => {
+    const d = { ArrowDown: -48, ArrowUp: 48, PageDown: -vp.clientHeight, PageUp: vp.clientHeight, Home: 1e6, End: -1e6 }[e.key]; if (d === undefined) return;
+    e.preventDefault(); cancelAnimationFrame(glide); s.to(clamp(s.t + d, min(), 0));
+  });
+})();
+
+/* ================= REGEL 7 – Gleicher Weg rein und raus ================= */
+(() => {
+  const st = $('r7');
+  function menu(trig, m) {
+    const p = new Spring(0, { response: 0.36, damping: 0.8, eps: 0.002 });
+    // Ursprung = Mitte des Knopfs, relativ zum Menü: Das Menü wächst aus ihm heraus und schrumpft dorthin zurück
+    const origin = () => {
+      const t = trig.getBoundingClientRect(), r = m.getBoundingClientRect();
+      m.style.transformOrigin = `${t.left + t.width / 2 - r.left}px ${t.top + t.height / 2 - r.top}px`;
+    };
+    p.on(v => {
+      m.style.transform = `scale(${0.15 + 0.85 * v})`;
+      m.style.opacity = clamp(v * 1.6, 0, 1);
+      m.style.visibility = v > 0.01 || p.t > 0 ? 'visible' : 'hidden'; // beim Öffnen sofort fokussierbar
+    });
+    const isOpen = () => trig.getAttribute('aria-expanded') === 'true';
+    function set(o, focus = true) {
+      trig.setAttribute('aria-expanded', o); m.inert = !o;
+      if (RM()) { p.set(o ? 1 : 0); if (o) fadeIn(m, 150); }
+      else { m.style.transform = 'none'; origin(); p.to(o ? 1 : 0); p.emit(); } // gleicher Weg in beide Richtungen
+      if (o && focus) m.querySelector('[role=menuitem]').focus({ preventScroll: true });
+      if (!o && focus && m.contains(document.activeElement)) trig.focus({ preventScroll: true });
+    }
+    trig.addEventListener('click', () => set(!isOpen(), true));
+    m.addEventListener('click', e => { if (e.target.closest('[role=menuitem]')) set(false); });
+    m.addEventListener('keydown', e => {
+      const items = [...m.querySelectorAll('[role=menuitem]')], i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      if (e.key === 'Escape') { e.stopPropagation(); set(false); }
+    });
+    document.addEventListener('pointerdown', e => { if (isOpen() && !m.contains(e.target) && !trig.contains(e.target)) set(false, false); });
+  }
+  menu($('r7a'), $('r7ma')); menu($('r7b'), $('r7mb'));
+})();
+
+/* ================= REGEL 8 – Federn, Nachwippen nur mit Schwung ================= */
+(() => {
+  const st = $('r8'), b = $('r8b'), h = $('r8h');
+  const X = new Spring(0), Y = new Spring(0);
+  let home = 0; // 0 = links, 1 = rechts
+  const spot = i => ({ x: st.clientWidth * (i ? 0.72 : 0.28), y: 120 });
+  const draw = () => { b.style.transform = `translate(${X.x}px,${Y.x}px)`; };
+  X.on(draw); Y.on(draw);
+  function homeAt(i) { home = i; const p = spot(i); h.style.left = p.x + 'px'; h.style.top = p.y + 'px'; return p; }
+  const p0 = homeAt(0); X.set(p0.x); Y.set(p0.y);
+  function settle(vx, vy) {
+    const speed = Math.hypot(vx, vy), damping = speed > 300 ? 0.5 : 1; // ohne Schwung: kritisch gedämpft, kein Wippen
+    const p = spot(home);
+    X.to(p.x, { v: vx, response: 0.5, damping }); Y.to(p.y, { v: vy, response: 0.5, damping });
+    $('r8o').textContent = `Schwung ${Math.round(speed)} px/s → Dämpfung ${damping}`;
+  }
+  let drag = null; const vel = velocity();
+  b.addEventListener('pointerdown', e => {
+    X.set(X.x); Y.set(Y.x); drag = { id: e.pointerId, ox: e.clientX - X.x, oy: e.clientY - Y.x };
+    vel.reset(); vel.add(e.clientX, e.clientY); b.setPointerCapture(e.pointerId);
+  });
+  b.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return; vel.add(e.clientX, e.clientY);
+    X.set(e.clientX - drag.ox); Y.set(e.clientY - drag.oy);
+  });
+  const end = e => { if (!drag || e.pointerId !== drag.id) return; drag = null; const [vx, vy] = vel.get(); settle(vx, vy); };
+  b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+  $('r8t').addEventListener('click', () => { homeAt(1 - home); settle(0, 0); });
+  addEventListener('resize', () => { const p = homeAt(home); X.set(p.x); Y.set(p.y); });
+})();
+
+/* ================= REGEL 9 – Durchscheinende Leisten ================= */
+(() => {
+  $('r9s').innerHTML = Array.from({ length: 12 }, (_, i) => `<div class="tile" style="--h:${(i * 38) % 360}"></div>`).join('');
+  seg($('r9').parentElement.querySelector('.seg'), m => { $('r9').classList.toggle('solid', m === 'solid'); });
+})();
+
+/* ================= REGEL 10 – Bild, Ton und Vibration zugleich ================= */
+(() => {
+  const b = $('r10b'), svg = b.querySelector('svg'), ring = $('r10r'); let ac = null;
+  $('r10o').textContent = 'vibrate' in navigator ? 'Vibration: auf diesem Gerät möglich' : 'Vibration: auf diesem Gerät nicht verfügbar';
+  function click() { // sehr kurzer, leiser Klick (Web Audio, keine Datei)
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(600, t + 0.04);
+    g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.07);
+  }
+  b.addEventListener('click', () => {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', on);
+    if (!on) return;                                  // nur das Markieren ist „wichtig“, Entfernen bleibt still
+    // alles im selben Event-Handler, also im selben Frame:
+    if (RM()) fadeIn(svg, 150);
+    else {
+      svg.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18)', offset: .55 }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      ring.animate([{ opacity: .7, transform: 'scale(.8)' }, { opacity: 0, transform: 'scale(1.5)' }], { duration: 450, easing: 'ease-out' });
+    }
+    if ($('r10s').checked) click();
+    if (navigator.vibrate) navigator.vibrate(12);
+  });
+})();
+
+/* ================= REGEL 11 – Schrift: groß eng, klein luftig ================= */
+(() => {
+  const st = $('r11');
+  seg(st.parentElement.querySelector('.seg'), m => { st.classList.toggle('after', m === 'after'); st.classList.toggle('before', m === 'before'); });
+})();
+
+/* ================= REGEL 12 – Bewegung reduzieren ================= */
+(() => {
+  const vp = $('r12'), strip = $('r12s'), N = 3, s = new Spring(0, { response: 0.45, damping: 0.9 });
+  let idx = 0;
+  s.on(x => { strip.style.transform = `translateX(${x}px)`; });
+  function show(i) {
+    idx = clamp(i, 0, N - 1);
+    if (RM()) { s.set(-idx * vp.clientWidth); fadeIn(strip, 220); } // überblenden statt schieben
+    else s.to(-idx * vp.clientWidth);
+  }
+  $('r12p').addEventListener('click', () => show(idx - 1)); $('r12n').addEventListener('click', () => show(idx + 1));
+  addEventListener('resize', () => s.set(-idx * vp.clientWidth));
+  const sw = $('rmSwitch');
+  const sync = () => { sw.checked = RM(); sw.disabled = RMQ.matches; };
+  sw.addEventListener('change', () => { rmSim = sw.checked; });
+  RMQ.addEventListener('change', sync); sync();
+})();
+</script>
+</body>
+</html>
