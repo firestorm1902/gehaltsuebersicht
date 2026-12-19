@@ -112,7 +112,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "6.11.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "6.12.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">
@@ -327,13 +327,13 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         render();
     }
 
-    function deleteInterestItem(i) {
+    async function deleteInterestItem(i) {
         const e = state.interest[i];
-        if (!confirm('Zinsbuchung löschen?')) return;
+        if (!await APPFX.confirm({ title: 'Zinsbuchung löschen?', text: `${eur(e.amount)} · Du kannst das danach noch 5 Sekunden rückgängig machen.` })) return;
         const snap = JSON.stringify({ interest: state.interest, pockets: state.pockets }); // für Rückgängig
         if (e.type === 'entnahme' && e.pocketId) {
             const p = state.pockets.find(p => p.id === e.pocketId);
-            if (p && confirm(`Betrag auch wieder vom Pocket „${p.name}“ abziehen?`)) p.balance = round2(p.balance - e.amount);
+            if (p && await APPFX.confirm({ title: 'Auch vom Pocket abziehen?', text: `Die Entnahme von ${eur(e.amount)} wieder vom Pocket „${p.name}“ abziehen?`, ok: 'Abziehen', cancel: 'Nicht abziehen', danger: false })) p.balance = round2(p.balance - e.amount);
         }
         state.interest.splice(i, 1);
         render();
@@ -420,9 +420,9 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
 
     // Delete Collapse: Karte gleitet weg, die übrigen rücken nach (Schlüssel = Pocket-Name)
     const pocketEls = () => [...document.querySelectorAll('#pocketsList > .item')].map(c => [c.querySelector('.name').textContent, c]);
-    function removePocket(index) {
+    async function removePocket(index) {
         // Rückfrage, danach zusätzlich 5 s lang „Rückgängig“
-        if (!confirm(`Pocket „${state.pockets[index].name}“ löschen?`)) return;
+        if (!await APPFX.confirm({ title: `„${state.pockets[index].name}“ löschen?`, text: 'Das Pocket und sein Saldo verschwinden aus der Liste. Du kannst das danach noch 5 Sekunden rückgängig machen.' })) return;
         const btn = document.querySelectorAll('#pocketsList > .item')[index];
         const snap = JSON.stringify(state.pockets), name = state.pockets[index].name;
         APPFX.removeAndClose(btn, pocketEls, () => { state.pockets.splice(index, 1); render(); });
@@ -430,8 +430,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     }
     function updateBalance(i, v) { state.pockets[i].balance = parseFloat(v) || 0; render(); }
     function updateMonthly(i, v) { state.pockets[i].monthly = parseFloat(v) || 0; render(); }
-    function deleteHistoryItem(i) {
-        if (!confirm('Eintrag aus dem Verlauf löschen?')) return;
+    async function deleteHistoryItem(i) {
+        if (!await APPFX.confirm({ title: 'Eintrag aus dem Verlauf löschen?', text: 'Du kannst das danach noch 5 Sekunden rückgängig machen.' })) return;
         const rows = () => [...document.querySelectorAll('#historyList > .item')].map((r, j) => [r.textContent.trim() + '#' + j, r]);
         const all = document.querySelectorAll('#historyList > .item'), el = all[all.length - 1 - i]; // Liste ist umgekehrt sortiert
         const snap = JSON.stringify(state.history);

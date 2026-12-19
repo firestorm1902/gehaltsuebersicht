@@ -177,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.21.0";
+const VERSION = "1.22.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1108,7 +1108,7 @@ $("#fileIn").addEventListener("change", async e => {
   }catch(err){ alert("Import fehlgeschlagen (v" + VERSION + "): " + err.message + (err.stack ? "\n\n" + String(err.stack).split("\n").slice(0,3).join("\n") : "")); }
 });
 $("#clearBtn").addEventListener("click", () => { replaceNext = !replaceNext; $("#clearBtn").textContent = replaceNext ? "✓ Nächster Import ersetzt alles" : "Daten ersetzen beim nächsten Import"; });
-async function wipe(){ if(!confirm("Alle gespeicherten Daten auf diesem Gerät endgültig löschen?")) return; try{ localStorage.removeItem(STORE_KEY); }catch(e){} await idbDel(); location.reload(); }
+async function wipe(){ if(!await APPFX.confirm({ title: "Alle Daten löschen?", text: "Alle gespeicherten Buchungen und Einstellungen dieser App auf diesem Gerät werden endgültig gelöscht. Das lässt sich nicht rückgängig machen." , ok: "Alles löschen" })) return; try{ localStorage.removeItem(STORE_KEY); }catch(e){} await idbDel(); location.reload(); }
 $("#wipeBtn").addEventListener("click", wipe);
 $("#resetBtn").addEventListener("click", wipe);
 

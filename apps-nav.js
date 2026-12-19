@@ -31,6 +31,8 @@
   LUCIDE['circle-check'] = '<circle cx="12" cy="12" r="10"/> <path d="m9 12 2 2 4-4"/>';
   LUCIDE['globe'] = '<circle cx="12" cy="12" r="10"/> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/> <path d="M2 12h20"/>';
   LUCIDE['lightbulb'] = '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/> <path d="M9 18h6"/> <path d="M10 22h4"/>';
+  LUCIDE['trash-2'] = '<path d="M10 11v6"/> <path d="M14 11v6"/> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/> <path d="M3 6h18"/> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>';
+  LUCIDE['circle-help'] = '<circle cx="12" cy="12" r="10"/> <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/> <path d="M12 17h.01"/>';
   LUCIDE['arrow-up'] = '<path d="m5 12 7-7 7 7"/> <path d="M12 19V5"/>';
   var sprite = '<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">';
   Object.keys(LUCIDE).forEach(function (n) { sprite += '<symbol id="lu-' + n + '" viewBox="0 0 24 24">' + LUCIDE[n] + '</symbol>'; });
@@ -547,6 +549,21 @@
     '@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){[data-fx-tilt]:hover{box-shadow:0 8px 24px rgb(0 0 0 / 0.14)}}' +
     // 1 · Magnetic Button: Beschriftung als eigenes Element, damit sie stärker mitgeht
     '.fx-mag-label{display:inline-block}' +
+    // Rückfrage-Dialog (APPFX.confirm)
+    '.fx-cf{position:fixed;inset:0;z-index:1100;background:rgb(0 0 0 / 0.45);display:none;align-items:flex-end;justify-content:center}.fx-cf.open{display:flex}' +
+    '.fx-cf-box{--cf-bg:oklch(100% 0 0);--cf-ink:oklch(20% 0.009 264);--cf-mut:oklch(50% 0.014 248);--cf-btn:oklch(95% 0.004 250);--cf-neg:oklch(55% 0.2 27);--cf-soft:oklch(95% 0.03 27);' +
+    'width:100%;max-width:440px;background:var(--cf-bg);color:var(--cf-ink);border-radius:24px 24px 0 0;padding:24px 20px calc(16px + env(safe-area-inset-bottom));text-align:center;' +
+    'box-shadow:0 -10px 40px rgb(0 0 0 / 0.25);font:400 15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none}' +
+    '@media (prefers-color-scheme:dark){.fx-cf-box{--cf-bg:oklch(27.5% 0.016 210);--cf-ink:oklch(93.8% 0.007 185);--cf-mut:oklch(72% 0.016 207);--cf-btn:oklch(33% 0.018 210);--cf-neg:oklch(64% 0.19 27);--cf-soft:oklch(35% 0.08 27);box-shadow:inset 0 1px 0 rgb(255 255 255 / 0.06),0 -10px 40px rgb(0 0 0 / 0.5)}}' +
+    ':root.g-dark .fx-cf-box,:root[data-theme=dark] .fx-cf-box{--cf-bg:oklch(27.5% 0.016 210);--cf-ink:oklch(93.8% 0.007 185);--cf-mut:oklch(72% 0.016 207);--cf-btn:oklch(33% 0.018 210);--cf-neg:oklch(64% 0.19 27);--cf-soft:oklch(35% 0.08 27)}' +
+    '.fx-cf-ico{width:52px;height:52px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:var(--cf-soft);color:var(--cf-neg)}.fx-cf-ico.n{background:var(--cf-btn);color:var(--cf-ink)}' +
+    '.fx-cf-ico .ico{width:24px;height:24px;vertical-align:0}' +
+    '.fx-cf-box b{display:block;font-size:19px;font-weight:650;letter-spacing:-0.015em;line-height:1.25}' +
+    '.fx-cf-box p{margin:6px 0 0;color:var(--cf-mut);font-size:14px;letter-spacing:0.01em;line-height:1.5}' +
+    '.fx-cf-btns{display:grid;gap:8px;margin-top:20px}' +
+    '.fx-cf-btns button{min-height:50px;border:0;border-radius:14px;font:inherit;font-size:16px;font-weight:650;cursor:pointer}' +
+    '.fx-cf-ok{background:var(--cf-neg);color:#fff}.fx-cf-ok.n{background:var(--g-acc,oklch(45% 0.07 203));color:var(--g-on-acc,#fff)}.fx-cf-no{background:var(--cf-btn);color:var(--cf-ink)}' +
+    '@media (min-width:600px){.fx-cf{align-items:center}.fx-cf-box{border-radius:22px;max-width:380px;padding-bottom:20px}}' +
     // Prompt 5: Meldung mit Rückgängig, Runterziehen zum Neuladen, Wischen vom Rand
     '.fx-toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 32px);padding:4px 4px 4px 16px;border-radius:14px;' +
     'background:oklch(24% 0.012 220);color:oklch(97% 0 0);font:500 14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 10px 30px rgb(0 0 0 / 0.3);' +
@@ -725,6 +742,45 @@
   FX.undoable = function (text, snapshot, restore) {
     var s = snapshot();
     FX.toast(text, { action: 'Rückgängig', onAction: function () { restore(s); FX.toast('Wiederhergestellt'); } });
+  };
+
+  // Rückfrage im Stil der Apps statt des Browser-Fensters (confirm). Liefert ein Promise<boolean>.
+  // await APPFX.confirm({ title: '„Urlaub“ löschen?', text: '…', ok: 'Löschen', cancel: 'Abbrechen', danger: true })
+  // Handy: Sheet von unten (nach unten wegziehbar = Abbrechen), Desktop: mittig, wächst aus dem Knopf. Esc = Abbrechen.
+  FX.confirm = function (o) {
+    o = o || {};
+    return new Promise(function (resolve) {
+      var back = document.activeElement, done = false;
+      var el = document.createElement('div'); el.className = 'fx-cf';
+      el.innerHTML = '<div class="fx-cf-box" role="alertdialog" aria-modal="true" aria-labelledby="fxcfT" aria-describedby="fxcfX">' +
+        '<div class="fx-cf-ico' + (o.danger === false ? ' n' : '') + '">' + luIcon(o.icon || (o.danger === false ? 'circle-help' : 'trash-2'), 'ico-b') + '</div>' +
+        '<b id="fxcfT"></b><p id="fxcfX"></p>' +
+        '<div class="fx-cf-btns"><button type="button" class="fx-cf-ok' + (o.danger === false ? ' n' : '') + '"></button><button type="button" class="fx-cf-no"></button></div></div>';
+      el.querySelector('#fxcfT').textContent = o.title || 'Wirklich löschen?';
+      var x = el.querySelector('#fxcfX'); if (o.text) x.textContent = o.text; else x.remove();
+      var ok = el.querySelector('.fx-cf-ok'), no = el.querySelector('.fx-cf-no');
+      ok.textContent = o.ok || 'Löschen'; no.textContent = o.cancel || 'Abbrechen';
+      function finish(v) {
+        if (done) return; done = true;
+        el.classList.remove('open'); document.removeEventListener('keydown', key, true);
+        setTimeout(function () { el.remove(); }, 800);
+        if (back && back.focus && back.isConnected) back.focus({ preventScroll: true });
+        resolve(v);
+      }
+      function key(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+        if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok ? no : ok).focus(); } // Fokus bleibt im Dialog
+      }
+      ok.addEventListener('click', function () { finish(true); });
+      no.addEventListener('click', function () { finish(false); });
+      el.addEventListener('click', function (e) { if (e.target === el) finish(false); });
+      document.addEventListener('keydown', key, true);
+      document.body.appendChild(el);
+      FX.overlay(el, { panel: '.fx-cf-box', open: function (n) { return n.classList.contains('open'); }, close: function () { finish(false); } });
+      el.classList.add('open');
+      // bei Löschen ist „Abbrechen“ die sichere Vorauswahl; Fokusrahmen nur bei Tastaturbedienung
+      no.focus({ preventScroll: true, focusVisible: !!(window.event && window.event.type === 'keydown') });
+    });
   };
 
   // Runterziehen lädt neu (Regel 1): APPFX.pullToRefresh(async () => …). Nur ganz oben, nur mit Finger.

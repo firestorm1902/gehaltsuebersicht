@@ -1026,7 +1026,7 @@
 ['#modalBackdrop', '#moveBackdrop'].forEach(id => APPFX.overlay(id, { panel: '.modal', open: el => el.classList.contains('open'), close: el => el.classList.remove('open') }));
 // Esc schließt den offenen Dialog (auch für „vom Rand wischen“)
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop.open').forEach(b => b.classList.remove('open')); });</script>
-<script>const APP_VERSION = "14.10.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "14.11.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
@@ -3029,9 +3029,9 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     };
 
     // Rückfrage, danach zusätzlich 5 s lang „Rückgängig“
-    window.deleteOrder = function(id) {
+    window.deleteOrder = async function(id) {
       const snap = JSON.stringify(state.orders), o = state.orders.find(x => x.id === id);
-      if (!confirm(`„${o ? orderLabel(o) : 'Auftrag'}“ wirklich löschen?`)) return;
+      if (!await APPFX.confirm({ title: `„${o ? orderLabel(o) : 'Auftrag'}“ löschen?`, text: 'Der Freistellungsauftrag wird entfernt. Du kannst das danach noch 5 Sekunden rückgängig machen.' })) return;
       state.orders = state.orders.filter(o => o.id !== id);
       saveState();
       render();
