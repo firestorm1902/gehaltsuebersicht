@@ -177,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.22.0";
+const VERSION = "1.23.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1009,7 +1009,7 @@ async function importShots(ev){
       const h = matchHolding(r, H);
       if(!price || !h){ bad.push(`${f.name}: ${!h ? "keine passende Position gefunden" + (r.name ? " („" + r.name + "“)" : "") : "Gesamtwert oder Stückzahl nicht erkannt"}`); continue; }
       const qInfo = r.qty && Math.abs(r.qty / h.qty - 1) > 0.0005 ? `\nHinweis: Stückzahl im Screenshot ${fmtN(r.qty, 6)}, in deiner CSV ${fmtN(h.qty, 6)}.` : "";
-      if(confirm(`Kurs für „${h.name}“ übernehmen?\n\n${fmtE(price, price < 10 ? 4 : 2)}${r.ts ? " (Stand " + new Date(r.ts).toLocaleString("de-DE", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) + ")" : ""}${r.wert && r.qty ? `  (= ${fmtE(r.wert)} ÷ ${fmtN(r.qty, 6)} Stück)` : ""}\nbisher: ${fmtE(h.price, h.price < 10 ? 4 : 2)}${qInfo}`)){
+      if(await APPFX.confirm({title:`Kurs für „${h.name}“ übernehmen?`, ok:'Übernehmen', danger:false, icon:'camera', text:`${fmtE(price, price < 10 ? 4 : 2)}${r.ts ? " (Stand " + new Date(r.ts).toLocaleString("de-DE", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) + ")" : ""}${r.wert && r.qty ? `  (= ${fmtE(r.wert)} ÷ ${fmtN(r.qty, 6)} Stück)` : ""}\nbisher: ${fmtE(h.price, h.price < 10 ? 4 : 2)}${qInfo}`})){
         STATE.shots = STATE.shots || {}; STATE.shots[h.key] = { price, ts: r.ts || Date.now(), src: "Trade Republic (Screenshot)" }; ok.push(h.name);
       }
     }
@@ -1069,7 +1069,7 @@ $("#backupBtn").addEventListener("click", async () => {
   await saveFile(blob, backupName("Depot")); // Speicherort wählbar, sonst normaler Download
 });
 $("#restoreBtn").addEventListener("click", () => $("#restoreIn").click());
-$("#restoreBtn2").addEventListener("click", () => { if(confirm("Backup laden? Die aktuellen Daten in der App werden dabei ersetzt.")) $("#restoreIn").click(); });
+$("#restoreBtn2").addEventListener("click", async () => { if(await APPFX.confirm({title:"Backup laden?", text:"Die aktuellen Daten in der App werden dabei ersetzt.", ok:"Backup wählen", danger:false, icon:"upload"})) $("#restoreIn").click(); });
 $("#restoreIn").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; if(!f) return;
   try{
@@ -1159,7 +1159,7 @@ async function unlock(){
 }
 $("#pwToggle").addEventListener("click", async () => {
   if(LOCKMODE === "pw"){
-    if(!confirm("Passwort-Sperre ausschalten? Die App öffnet dann ohne Passwort; geschützt ist sie nur noch über die Sperre deines Handys.")) return;
+    if(!await APPFX.confirm({title:"Passwort-Sperre ausschalten?", text:"Die App öffnet dann ohne Passwort; geschützt ist sie nur noch über die Sperre deines Handys.", ok:"Ausschalten", danger:false, icon:"lock-open"})) return;
     await newOpenKey(); await saveState(); updateLockUi(); clearTimeout(idleT); alert("Passwort-Sperre ist aus.");
   } else {
     const pw = prompt("Neues Passwort für die App (mindestens 8 Zeichen)"); if(pw == null) return;

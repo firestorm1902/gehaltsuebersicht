@@ -73,7 +73,7 @@
 <body>
 <script src="../apps-nav.js"></script>
 <script src="../kurse-shared.js"></script>
-<script>const APP_VERSION = "8.9.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "8.10.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="container">
@@ -452,7 +452,7 @@ async function importScreenshots(ev){
       const qEl = document.getElementById("q-" + r.coin.id), bEl = document.getElementById("b-" + r.coin.id);
       const fmt = (n, d) => n.toLocaleString("de-DE", { maximumFractionDigits: d });
       const check = r.wert ? `\nGesamtwert laut Screenshot: ${fmt(r.wert, 2)} €` : "";
-      if(confirm(`${r.coin.sym} aus Screenshot übernehmen?\n\nMenge: ${fmt(r.q, 8)}  (bisher ${qEl.innerText})\nBuy-In: ${fmt(r.b, 6)} €  (bisher ${bEl.innerText} €)${check}`)){
+      if(await APPFX.confirm({title:`${r.coin.sym} aus Screenshot übernehmen?`, ok:'Übernehmen', danger:false, icon:'camera', text:`Menge: ${fmt(r.q, 8)}  (bisher ${qEl.innerText})\nBuy-In: ${fmt(r.b, 6)} €  (bisher ${bEl.innerText} €)${check}`})){
         qEl.innerText = String(r.q); bEl.innerText = String(r.b); done.push(r.coin.sym);
         if(r.wert > 0 && window.SharedKurse) SharedKurse.set({symbol: r.coin.sym, price: r.wert / r.q, ts: Date.now(), src: "Krypto (Screenshot)", app: "Krypto"});
       }

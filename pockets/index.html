@@ -112,7 +112,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "6.12.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "6.13.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">
@@ -287,12 +287,12 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         render();
     }
 
-    function bookWithdrawal() {
+    async function bookWithdrawal() {
         const el = document.getElementById('intWdAmount');
         const v = round2(parseFloat(el.value) || 0);
         if (v <= 0) return;
         const t = interestTotals();
-        if (v > t.available && !confirm(`Entnahme (${eur(v)}) ist größer als verfügbar (${eur(t.available)}). Trotzdem buchen?`)) return;
+        if (v > t.available && !await APPFX.confirm({title:'Mehr als verfügbar entnehmen?', text:`Die Entnahme (${eur(v)}) ist größer als verfügbar (${eur(t.available)}).`, ok:'Trotzdem buchen', danger:false, icon:'triangle-alert'})) return;
         const targetId = document.getElementById('intWdTarget').value;
         const pocket = targetId ? state.pockets.find(p => String(p.id) === targetId) : null;
         if (pocket) pocket.balance = round2(pocket.balance + v);
@@ -313,14 +313,14 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             `Abzüglich Entnahmen (${eur(t.withdrawn)}) verfügbar danach: <b>${eur(round2(v - t.withdrawn))}</b>`;
     }
 
-    function applyNewTotal() {
+    async function applyNewTotal() {
         const el = document.getElementById('intNewTotal');
         const v = parseFloat(el.value);
         if (isNaN(v)) return;
         const t = interestTotals();
         const diff = round2(v - t.earned);
         if (diff === 0) { alert('Kein neuer Ertrag – Stand ist bereits erfasst.'); return; }
-        if (diff < 0 && !confirm(`Neuer Stand liegt ${eur(-diff)} unter dem bisher erfassten Ertrag. Als Korrektur buchen?`)) return;
+        if (diff < 0 && !await APPFX.confirm({title:'Als Korrektur buchen?', text:`Der neue Stand liegt ${eur(-diff)} unter dem bisher erfassten Ertrag.`, ok:'Als Korrektur buchen', danger:false, icon:'triangle-alert'})) return;
         state.interest.push({ id: Date.now(), type: 'ertrag', amount: diff, date: today(), note: `Stand ${eur(v)}` });
         el.value = '';
         previewNewTotal();

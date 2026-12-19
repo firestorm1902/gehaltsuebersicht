@@ -251,8 +251,9 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.29.0';
+const VERSION='1.30.0';
 const CHANGELOG=[
+  ['1.30.0','19.12.2026','Rückfrage beim Ausschalten der PIN-Sperre im neuen App-Dialog statt im Browser-Fenster.'],
   ['1.29.0','19.12.2026','Rückfrage beim Löschen als eigenes Fenster im App-Design statt Browser-Meldung.'],
   ['1.28.0','19.12.2026','Löschen fragt wieder nach; „Rückgängig“ bleibt zusätzlich.'],
   ['1.27.0','19.12.2026','Aktiven Analyse-Tab nochmal antippen springt zum Anfang der Analyse.'],
@@ -1743,8 +1744,8 @@ $('pinBtn').addEventListener('click',async()=>{
   const wasOn=pinOn();
   try{await wrapPin(a);delete vault.open;vault.pinPref='on';vStore();$('np1').value='';$('np2').value='';$('secMsg').textContent=wasOn?'PIN geändert.':'PIN-Sperre ist jetzt an.';secInfo()}catch(e){$('secMsg').textContent='PIN speichern fehlgeschlagen.'}
 });
-$('pinOff').addEventListener('click',()=>{
-  if(!confirm('PIN-Sperre ausschalten? Die App öffnet dann ohne PIN.'))return;
+$('pinOff').addEventListener('click',async()=>{
+  if(!await APPFX.confirm({title:'PIN-Sperre ausschalten?',text:'Die App öffnet dann ohne PIN.',ok:'Ausschalten',danger:false,icon:'lock-open'}))return;
   try{setPin(false);$('secMsg').textContent='PIN-Sperre ist jetzt aus.';secInfo();$('status').textContent='Auf diesem Gerät gespeichert (ohne PIN-Sperre).'}catch(e){$('secMsg').textContent='Ausschalten fehlgeschlagen.'}
 });
 let wipeArm=0;

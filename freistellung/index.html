@@ -1026,7 +1026,7 @@
 ['#modalBackdrop', '#moveBackdrop'].forEach(id => APPFX.overlay(id, { panel: '.modal', open: el => el.classList.contains('open'), close: el => el.classList.remove('open') }));
 // Esc schließt den offenen Dialog (auch für „vom Rand wischen“)
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop.open').forEach(b => b.classList.remove('open')); });</script>
-<script>const APP_VERSION = "14.11.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "14.12.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
@@ -2621,7 +2621,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     const rolloverBtn = document.getElementById("rolloverYearBtn");
     if (rolloverBtn && !rolloverBtn.dataset.bound) {
       rolloverBtn.dataset.bound = "1";
-      rolloverBtn.addEventListener("click", () => {
+      rolloverBtn.addEventListener("click", async () => {
         const sourceYear = state.selectedYear;
         const targetYear = sourceYear + 1;
         const sourceOrders = getOrdersForYear(sourceYear);
@@ -2629,7 +2629,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
           alert(`Für ${sourceYear} liegen keine Einträge zum Übernehmen vor.`);
           return;
         }
-        const ok = confirm(`Alle ${sourceOrders.length} Einträge aus ${sourceYear} ins Steuerjahr ${targetYear} übernehmen?\n\n• Aufgelaufene Zinsen werden auf 0,00 € gesetzt\n• Ausgeschöpft wird auf 0,00 € gesetzt\n• Stichtag wird auf 01.01.${targetYear} gesetzt`);
+        const ok = await APPFX.confirm({title:`Alle ${sourceOrders.length} Einträge aus ${sourceYear} ins Steuerjahr ${targetYear} übernehmen?`, ok:'Übernehmen', danger:false, icon:'repeat', text:`• Aufgelaufene Zinsen werden auf 0,00 € gesetzt\n• Ausgeschöpft wird auf 0,00 € gesetzt\n• Stichtag wird auf 01.01.${targetYear} gesetzt`});
         if (!ok) return;
 
         let created = 0;
@@ -2991,7 +2991,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       render();
     });
     window.openMoveModal = openMoveModal;
-    window.undoMovement = function(orderId, movId) {
+    window.undoMovement = async function(orderId, movId) {
       const order = state.orders.find(o => o.id === orderId);
       if (!order || !order.movements || !order.movements.length) return;
       const last = order.movements[order.movements.length - 1];
@@ -3003,7 +3003,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         const pl = partner && partner.movements && partner.movements[partner.movements.length - 1];
         if (!pl || pl.id !== last.pair || !pl.prev) { alert(`Diese Umbuchung kann nicht rückgängig gemacht werden, weil bei „${partner ? orderLabel(partner) : "dem anderen Konto"}“ danach noch gebucht wurde. Mache dort zuerst die neueren Buchungen rückgängig.`); return; }
       }
-      if (!confirm(`Buchung vom ${new Date(last.date).toLocaleDateString("de-DE")} über ${formatEUR(last.amount)} rückgängig machen?` + (partner ? `\nDie Gegenbuchung bei „${orderLabel(partner)}“ wird ebenfalls entfernt.` : ""))) return;
+      if (!await APPFX.confirm({title:`Buchung vom ${new Date(last.date).toLocaleDateString("de-DE")} über ${formatEUR(last.amount)} rückgängig machen?`, text: partner ? `Die Gegenbuchung bei „${orderLabel(partner)}“ wird ebenfalls entfernt.` : "", ok:"Rückgängig machen", danger:false, icon:"undo-2"})) return;
       const restore = (o) => { const m = o.movements.pop(); Object.assign(o, m.prev); };
       restore(order); if (partner) restore(partner);
       saveState(); render();

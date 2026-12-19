@@ -34,6 +34,7 @@
   LUCIDE['trash-2'] = '<path d="M10 11v6"/> <path d="M14 11v6"/> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/> <path d="M3 6h18"/> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>';
   LUCIDE['circle-help'] = '<circle cx="12" cy="12" r="10"/> <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/> <path d="M12 17h.01"/>';
   LUCIDE['arrow-up'] = '<path d="m5 12 7-7 7 7"/> <path d="M12 19V5"/>';
+  LUCIDE['lock-open'] = '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/> <path d="M7 11V7a5 5 0 0 1 9.9-1"/>';
   var sprite = '<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">';
   Object.keys(LUCIDE).forEach(function (n) { sprite += '<symbol id="lu-' + n + '" viewBox="0 0 24 24">' + LUCIDE[n] + '</symbol>'; });
   document.body.insertAdjacentHTML('afterbegin', sprite + '</svg>');
@@ -559,7 +560,7 @@
     '.fx-cf-ico{width:52px;height:52px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:var(--cf-soft);color:var(--cf-neg)}.fx-cf-ico.n{background:var(--cf-btn);color:var(--cf-ink)}' +
     '.fx-cf-ico .ico{width:24px;height:24px;vertical-align:0}' +
     '.fx-cf-box b{display:block;font-size:19px;font-weight:650;letter-spacing:-0.015em;line-height:1.25}' +
-    '.fx-cf-box p{margin:6px 0 0;color:var(--cf-mut);font-size:14px;letter-spacing:0.01em;line-height:1.5}' +
+    '.fx-cf-box p{white-space:pre-line;margin:6px 0 0;color:var(--cf-mut);font-size:14px;letter-spacing:0.01em;line-height:1.5}' +
     '.fx-cf-btns{display:grid;gap:8px;margin-top:20px}' +
     '.fx-cf-btns button{min-height:50px;border:0;border-radius:14px;font:inherit;font-size:16px;font-weight:650;cursor:pointer}' +
     '.fx-cf-ok{background:var(--cf-neg);color:#fff}.fx-cf-ok.n{background:var(--g-acc,oklch(45% 0.07 203));color:var(--g-on-acc,#fff)}.fx-cf-no{background:var(--cf-btn);color:var(--cf-ink)}' +
