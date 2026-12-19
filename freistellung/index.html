@@ -531,6 +531,7 @@
     }
 
     .modal {
+      position: relative;
       background: #fff;
       width: 100%;
       max-width: 540px;
@@ -990,6 +991,10 @@
     .filter-sort-bar{background:transparent!important;border-color:var(--g-rule)!important}
     .filter-sort-bar input,.filter-sort-bar select,.form-group input,.form-group select,.form-group textarea{background:var(--g-bg)!important;color:var(--g-ink)!important;border-color:var(--g-rule)!important;border-radius:8px}
     .order-mobile-card,.omc-stats,.tax-box,.tax-note-item,.calc-result-card,.hopping-timeline,.hopping-phase-card{background:var(--g-bg)!important;border-color:var(--g-rule)!important}
+    /* X oben rechts schließt den Dialog (UX-Regel 6); Filterfelder mind. 44 px hoch (Regel 9) */
+    .modal-x{position:absolute;top:10px;right:10px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--g-card);color:var(--g-mut);cursor:pointer}
+    .modal h3{padding-right:48px}
+    .filter-sort-bar input,.filter-sort-bar select{min-height:44px}
     .modal{background:var(--g-raised)!important;box-shadow:var(--g-edge),0 20px 50px rgb(0 0 0 / 0.25)!important;border-radius:16px}
     .modal-backdrop{background:color-mix(in srgb,#000 45%,transparent)!important}
     .calc-toggle-box,.hopping-box{background:var(--g-soft)!important;border-color:var(--g-rule)!important}
@@ -1018,8 +1023,10 @@
 <script src="../apps-nav.js"></script>
 <script>APPFX.reveal('main.container > section', { stagger: '.kpi-grid, .main-grid' }); // Abschnitte blenden beim Scrollen weich ein
 // Dialoge wachsen aus dem Knopf, der sie öffnet, und schrumpfen dorthin zurück (App-Feeling)
-['#modalBackdrop', '#moveBackdrop'].forEach(id => APPFX.overlay(id, { panel: '.modal', open: el => el.classList.contains('open'), close: el => el.classList.remove('open') }));</script>
-<script>const APP_VERSION = "14.8.0"; // bei jeder Änderung erhöhen
+['#modalBackdrop', '#moveBackdrop'].forEach(id => APPFX.overlay(id, { panel: '.modal', open: el => el.classList.contains('open'), close: el => el.classList.remove('open') }));
+// Esc schließt den offenen Dialog (auch für „vom Rand wischen“)
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop.open').forEach(b => b.classList.remove('open')); });</script>
+<script>const APP_VERSION = "14.9.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
@@ -1048,7 +1055,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
 
   <main class="container">
     <div id="overLimitAlert" class="alert danger">
-      <span>⚠️</span>
+      <svg class="ico ico-b" aria-hidden="true"><use href="#lu-triangle-alert"/></svg>
       <span>Achtung: Deine erteilten Freistellungsaufträge überschreiten deinen zulässigen Sparer-Pauschbetrag! Bitte passe die Beträge an.</span>
     </div>
 
@@ -1179,7 +1186,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     <section class="card tax-assistant-card" id="taxAssistantSection">
       <div class="section-header">
         <div>
-          <h2>🧾 Hilfen für die Steuererklärung (<span id="taxYearTitle">2026</span>)</h2>
+          <h2><svg class="ico" aria-hidden="true"><use href="#lu-receipt"/></svg> Hilfen für die Steuererklärung (<span id="taxYearTitle">2026</span>)</h2>
           <div style="font-size:0.82rem;color:var(--muted);margin-top:2px;">
             Orientierungshilfe für Sparer-Pauschbetrag, Überhang &amp; Anlage KAP (keine Rechts- oder Steuerberatung)
           </div>
@@ -1199,6 +1206,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
   <!-- Modal / Mobile Bottom Sheet -->
   <div class="modal-backdrop" id="modalBackdrop">
     <div class="modal">
+      <button type="button" class="modal-x" aria-label="Schließen" onclick="this.closest('.modal-backdrop').classList.remove('open')"><svg class="ico ico-b" aria-hidden="true"><use href="#lu-x"/></svg></button>
       <h3 id="modalTitle">Neuer Freistellungsauftrag</h3>
       <form id="orderForm">
         <input type="hidden" id="orderId" />
@@ -1242,7 +1250,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
           <div class="calc-toggle-header">
             <label class="calc-toggle-label" for="useInterestCalc">
               <input type="checkbox" id="useInterestCalc" />
-              <span>🧮 Optional: Zinsrechner bis Jahresende aktivieren</span>
+              <span><svg class="ico ico-b" aria-hidden="true"><use href="#lu-calculator"/></svg> Optional: Zinsrechner bis Jahresende aktivieren</span>
             </label>
           </div>
 
@@ -1322,7 +1330,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
 
             <div class="hopping-box">
               <div class="hopping-title">
-                <span>🔄 Tagesgeld-Hopping (zeitlich begrenztes Parken)</span>
+                <span><svg class="ico ico-b" aria-hidden="true"><use href="#lu-repeat"/></svg> Tagesgeld-Hopping (zeitlich begrenztes Parken)</span>
               </div>
               <div class="form-row">
                 <div class="form-group">
@@ -1418,6 +1426,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
 
   <div class="modal-backdrop" id="moveBackdrop">
     <div class="modal">
+      <button type="button" class="modal-x" aria-label="Schließen" onclick="this.closest('.modal-backdrop').classList.remove('open')"><svg class="ico ico-b" aria-hidden="true"><use href="#lu-x"/></svg></button>
       <h3 id="moveTitle">Ein- / Auszahlung</h3>
       <form id="moveForm">
         <input type="hidden" id="moveOrderId" />
@@ -1976,7 +1985,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             calcMobileHTML = `
               <div style="background:var(--soft-bg);border:1px solid var(--soft-border);border-radius:10px;padding:9px 10px;margin-bottom:10px;font-size:0.82rem;">
                 <div style="display:flex;justify-content:space-between;font-weight:700;color:var(--navy);">
-                  <span>🧮 Zins-Prognose 31.12. (${freqLabel}):</span>
+                  <span><svg class="ico ico-b" aria-hidden="true"><use href="#lu-calculator"/></svg> Zins-Prognose 31.12. (${freqLabel}):</span>
                   <span>${formatEUR(calc.totalYearEndInterest)}</span>
                 </div>
                 <div style="color:var(--muted);font-size:0.77rem;margin-top:2px;">
@@ -2481,13 +2490,13 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       if (data.overhangTotal > 0) {
         notes.push({
           cls: "danger-soft",
-          icon: "⚠️",
+          icon: "triangle-alert",
           text: `<strong>Pauschbetrag überschritten (${formatEUR(data.overhangTotal)}):</strong> Bei steuereinfachen Konten fällt auf den Überhang Abgeltungsteuer inkl. Soli (ca. 26,375 %, ggf. zzgl. Kirchensteuer) an. Prüfe Jahressteuerbescheinigungen und ob du einen Antrag auf Günstigerprüfung (Anlage KAP) stellen möchtest.`
         });
       } else {
         notes.push({
           cls: "ok",
-          icon: "✅",
+          icon: "circle-check",
           text: `<strong>Innerhalb des Sparer-Pauschbetrags:</strong> Nach aktuellem Stand (gebucht/aufgelaufen + Prognose) bleibt noch ein Puffer von <strong>${formatEUR(data.remainingAllowanceVsForecast)}</strong> bis zum Pauschbetrag von ${formatEUR(limit)}.`
         });
       }
@@ -2496,7 +2505,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         const names = data.foreignOrders.map(o => escapeHTML(o.bankName)).join(", ");
         notes.push({
           cls: "warn",
-          icon: "🌍",
+          icon: "globe",
           text: `<strong>Ausland / Anlage KAP prüfen (${names}):</strong> Erträge ohne vollständigen deutschen Steuerabzug oder ausländische Quellensteuern müssen bei der Steuererklärung (Anlage KAP / KAP-INV) besonders sorgfältig abgeglichen werden.`
         });
       }
@@ -2505,7 +2514,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         const names = data.lossOrders.map(o => escapeHTML(o.bankName)).join(", ");
         notes.push({
           cls: "warn",
-          icon: "📉",
+          icon: "trending-down",
           text: `<strong>Verlusttopf / Besonderheit (${names}):</strong> Verlustverrechnungen oder bankübergreifende Verlustbescheinigungen können die tatsächliche Steuerlast verändern.`
         });
       }
@@ -2514,7 +2523,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         const itemsTxt = data.unusedFsaOrders.map(x => `${escapeHTML(x.order.bankName)} (${formatEUR(x.used)} von ${formatEUR(x.fsa)})`).join(", ");
         notes.push({
           cls: "warn",
-          icon: "💡",
+          icon: "lightbulb",
           text: `<strong>Gering genutzte Freistellungsaufträge:</strong> Bei ${itemsTxt} wird der erteilte Betrag bisher kaum ausgeschöpft – vor Jahresende ggf. umschichten.`
         });
       }
@@ -2527,7 +2536,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
 
       listEl.innerHTML = notes.map(n => `
         <div class="tax-note-item ${n.cls}">
-          <span>${n.icon}</span>
+          <span>${luIcon(n.icon)}</span>
           <div>${n.text}</div>
         </div>
       `).join("");
@@ -2781,7 +2790,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       if (hopHintEl) {
         if (res.hasHopping) {
           const targetSuffix = hopTargetOrder ? ` → Zielkonto: <strong>${escapeHTML(hopTargetOrder.bankName)}</strong>` : "";
-          hopHintEl.innerHTML = `🔄 <strong>Hopping aktiv:</strong> ${res.hopDays} Tage hier (bis ca. <strong>${res.hopExitDateStr}</strong>, Zins: <strong>${formatEUR(res.hopInterest)}</strong>) + ${res.postDays} Tage Folgephase @ ${formatPct(Number(postHopRate) || 0)} (Zins: <strong>${formatEUR(res.postInterest)}</strong>)${targetSuffix}.`;
+          hopHintEl.innerHTML = `<svg class="ico ico-b" aria-hidden="true"><use href="#lu-repeat"/></svg> <strong>Hopping aktiv:</strong> ${res.hopDays} Tage hier (bis ca. <strong>${res.hopExitDateStr}</strong>, Zins: <strong>${formatEUR(res.hopInterest)}</strong>) + ${res.postDays} Tage Folgephase @ ${formatPct(Number(postHopRate) || 0)} (Zins: <strong>${formatEUR(res.postInterest)}</strong>)${targetSuffix}.`;
           if (timelineBox && barSeg1 && barSeg2 && phasesGrid) {
             const totalD = Math.max(1, res.daysLeft);
             const pct1 = Math.min(100, Math.max(0, (res.hopDays / totalD) * 100));
@@ -3019,12 +3028,13 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       if (order) openModal(order, isInherited);
     };
 
+    // Löschen ohne Rückfrage, danach 5 s lang „Rückgängig“ (UX-Regel 13)
     window.deleteOrder = function(id) {
-      if (confirm("Diesen Freistellungsauftrag wirklich löschen?")) {
-        state.orders = state.orders.filter(o => o.id !== id);
-        saveState();
-        render();
-      }
+      const snap = JSON.stringify(state.orders), o = state.orders.find(x => x.id === id);
+      state.orders = state.orders.filter(o => o.id !== id);
+      saveState();
+      render();
+      APPFX.toast(`„${o ? orderLabel(o) : 'Auftrag'}“ gelöscht`, { action: 'Rückgängig', onAction: () => { state.orders = JSON.parse(snap); saveState(); render(); } });
     };
 
     orderForm.addEventListener("submit", (e) => {

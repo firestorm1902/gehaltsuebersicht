@@ -85,7 +85,8 @@
         .g-title{font:400 clamp(32px,9vw,46px)/1.05 var(--g-serif);margin:0 0 14px}
         .total-amount{font:400 clamp(32px,9vw,42px)/1.15 var(--g-serif);letter-spacing:0}
         .backup-tray{justify-content:flex-start}
-        .btn-mini{background:transparent;border:1px solid var(--g-rule);color:var(--g-mut);border-radius:8px;min-height:36px;padding:0 12px;font:500 13px var(--g-sans);backdrop-filter:none}
+        .btn-mini{background:transparent;border:1px solid var(--g-rule);color:var(--g-mut);border-radius:8px;min-height:44px;padding:0 14px;font:500 13px var(--g-sans);backdrop-filter:none}
+.empty-hint{margin:0;padding:18px 4px;color:var(--g-mut);font-size:14px;letter-spacing:.01em;line-height:1.55}
         .section-title{font:400 22px/1.25 var(--g-serif);color:var(--g-ink);text-transform:none;letter-spacing:0;border-top:1px solid var(--g-ink);padding-top:14px;margin:28px 16px 12px}
         .pocket-card,.add-form{border:0;border-radius:10px;box-shadow:var(--g-edge)}
         .item,.interest-stats,.interest-block,.log-item{border-bottom-color:var(--g-rule)}
@@ -111,7 +112,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "6.9.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "6.10.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">
@@ -328,13 +329,14 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
 
     function deleteInterestItem(i) {
         const e = state.interest[i];
-        if (!confirm('Zinsbuchung löschen?')) return;
+        const snap = JSON.stringify({ interest: state.interest, pockets: state.pockets }); // für Rückgängig
         if (e.type === 'entnahme' && e.pocketId) {
             const p = state.pockets.find(p => p.id === e.pocketId);
             if (p && confirm(`Betrag auch wieder vom Pocket „${p.name}“ abziehen?`)) p.balance = round2(p.balance - e.amount);
         }
         state.interest.splice(i, 1);
         render();
+        APPFX.toast('Zinsbuchung gelöscht', { action: 'Rückgängig', onAction: () => { Object.assign(state, JSON.parse(snap)); render(); } });
     }
 
     function render() {
@@ -368,6 +370,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
                 </div>
             `;
         }).join('');
+        // Leerer Zustand: sagen, was als Nächstes zu tun ist
+        if (!state.pockets.length) pList.innerHTML = '<p class="empty-hint">Noch keine Pockets. Leg unten unter „Pocket hinzufügen“ dein erstes an, z. B. „Urlaub“ mit einer Monatsrate.</p>';
 
         hList.innerHTML = state.history.length === 0 ? 
             `<div style="padding: 25px; text-align: center; color: var(--dim); font-size: 0.85rem;">Noch keine Monate abgeschlossen.</div>` :
@@ -416,16 +420,20 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     // Delete Collapse: Karte gleitet weg, die übrigen rücken nach (Schlüssel = Pocket-Name)
     const pocketEls = () => [...document.querySelectorAll('#pocketsList > .item')].map(c => [c.querySelector('.name').textContent, c]);
     function removePocket(index) {
-        if (!confirm(`Pocket löschen?`)) return;
+        // Rot = Löschen; statt Rückfrage gibt es danach 5 s lang „Rückgängig“
         const btn = document.querySelectorAll('#pocketsList > .item')[index];
+        const snap = JSON.stringify(state.pockets), name = state.pockets[index].name;
         APPFX.removeAndClose(btn, pocketEls, () => { state.pockets.splice(index, 1); render(); });
+        APPFX.toast(`„${name}“ gelöscht`, { action: 'Rückgängig', onAction: () => { state.pockets = JSON.parse(snap); render(); } });
     }
     function updateBalance(i, v) { state.pockets[i].balance = parseFloat(v) || 0; render(); }
     function updateMonthly(i, v) { state.pockets[i].monthly = parseFloat(v) || 0; render(); }
     function deleteHistoryItem(i) {
         const rows = () => [...document.querySelectorAll('#historyList > .item')].map((r, j) => [r.textContent.trim() + '#' + j, r]);
         const all = document.querySelectorAll('#historyList > .item'), el = all[all.length - 1 - i]; // Liste ist umgekehrt sortiert
+        const snap = JSON.stringify(state.history);
         APPFX.removeAndClose(el, rows, () => { state.history.splice(i, 1); render(); });
+        APPFX.toast('Eintrag gelöscht', { action: 'Rückgängig', onAction: () => { state.history = JSON.parse(snap); render(); } });
     }
 
     // Hold to Confirm statt Klick: verhindert versehentliches doppeltes Buchen

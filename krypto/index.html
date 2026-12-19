@@ -50,7 +50,10 @@
         h2{font:400 22px/1.25 var(--g-serif);color:var(--g-ink);border:0;padding:14px 0 0;margin:26px 0 12px;text-transform:none;border-top:1px solid var(--g-ink)}
         .card,.asset-card,.news-container{border:0;border-radius:10px;box-shadow:var(--g-edge)}
         .total-val{font:400 clamp(30px,8vw,40px)/1.2 var(--g-serif);color:var(--g-ink)}
-        .btn-backup{background:transparent;color:var(--g-mut);border:1px solid var(--g-rule);border-radius:8px;min-height:36px;padding:0 10px;font:500 13px var(--g-sans)}
+        .btn-backup{background:transparent;color:var(--g-mut);border:1px solid var(--g-rule);border-radius:8px;min-height:44px;padding:0 10px;font:500 13px var(--g-sans)}
+        /* Tippflächen mind. 44 px (UX-Regel 9) */
+        .mini-input,#budgetInput,.news-tab-btn{min-height:44px}.editable{min-height:44px;display:flex;align-items:center}
+        .empty-hint{margin:10px 0 0;text-align:center;color:var(--g-mut);font-size:13px;letter-spacing:.01em;line-height:1.55}
         .btn-save{color:var(--g-on-acc);border-radius:8px;min-height:48px;font:600 15px var(--g-sans)}
         .news-tab-btn{background:transparent;border-color:var(--g-rule);border-radius:8px;min-height:40px;font:500 13px var(--g-sans);color:var(--g-mut)}
         .news-tab-btn.active{color:var(--g-on-acc)}
@@ -70,7 +73,7 @@
 <body>
 <script src="../apps-nav.js"></script>
 <script src="../kurse-shared.js"></script>
-<script>const APP_VERSION = "8.8.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "8.9.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="container">
@@ -93,6 +96,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     <div class="card">
         <div id="totalPortfolioValue" class="total-val">0,00 €</div>
         <div id="totalChange" style="text-align:center; font-weight:bold; font-size: 0.8rem;">...</div>
+        <p id="emptyHint" class="empty-hint" hidden>Noch kein Bestand. Trag unten bei einem Coin unter „Menge“ ein, wie viel du hast – oder lade oben einen Trade-Republic-Screenshot.</p>
         <div style="height: 120px;"><canvas id="distChart"></canvas></div>
         <div id="refreshProgress" class="refresh-bar"></div>
     </div>
@@ -264,6 +268,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             }
         });
         document.getElementById('totalPortfolioValue').innerText = totalVal.toLocaleString('de-DE', {style:'currency', currency:'EUR'});
+        document.getElementById('emptyHint').hidden = totalVal > 0 || totalInv > 0; // leerer Zustand erklärt den nächsten Schritt
         const diff = totalInv > 0 ? ((totalVal / totalInv - 1) * 100).toFixed(1) : 0;
         const tc = document.getElementById('totalChange');
         tc.innerText = (diff >= 0 ? '+' : '') + diff + "%";
@@ -284,7 +289,9 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             localStorage.setItem(`conf-${c.id}`, JSON.stringify({w: c.w, target: c.target}));
         });
         localStorage.setItem('cryptoBudget', document.getElementById('budgetInput').value);
-        alert("💾 Daten lokal gesichert!");
+        // sofortige, nicht blockierende Rückmeldung: Symbol wird zum Haken, kurze Meldung (UX-Regel 12)
+        const ico = document.querySelector('#saveBtn svg'); swapIcon(ico, 'check'); setTimeout(() => swapIcon(ico, 'save'), 1600);
+        APPFX.haptic(10); APPFX.toast('Gespeichert');
     }
 
     // Dateiname: Krypto_Backup_JJJJMMTTHHMM.json (lokale Zeit)
@@ -455,6 +462,9 @@ async function importScreenshots(ev){
   if(done.length){ updateUI(); saveData(); }
   if(failed.length) alert("Nicht übernommen:\n" + failed.join("\n") + "\n\nTipp: Screenshot der Positionsansicht in Trade Republic (mit „Assets“ und „Einstandskurs“), nicht zugeschnitten.");
 }
+
+    // Runterziehen lädt die Live-Kurse neu (UX-Regel 1)
+    APPFX.pullToRefresh(() => fetchPrices());
 </script>
 </body>
 </html>

@@ -251,8 +251,9 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.26.0';
+const VERSION='1.27.0';
 const CHANGELOG=[
+  ['1.27.0','19.12.2026','Aktiven Analyse-Tab nochmal antippen springt zum Anfang der Analyse.'],
   ['1.26.0','19.12.2026','App-Feeling: Info-Fenster gleitet mit Feder herein und lässt sich nach unten wegziehen, Knöpfe reagieren schon beim Drücken.'],
   ['1.25.0','19.12.2026','Bewegung: Abschnitte blenden beim Scrollen ein, Knöpfe reagieren beim Darüberfahren, „Nach oben“-Knopf.'],
   ['1.24.1','19.12.2026','App-Menü: Aufklappen aus dem Knopf deutlicher sichtbar.'],
@@ -771,6 +772,7 @@ function analysis(){
   ({jahre:tJahre,monate:tMonate,muster:tMuster,rekorde:tRekorde,brutto:tBrutto,bn:tBN,steuer:tSteuer,extras:tExtras,vorsorge:tVorsorge,rechner:tRechner,abs:tAbsicherung,wasw:tWasWaere,ein:tEinordnung,tarif:tTarif,plan:tPlanung,daten:tDaten,abg:tAbgaben,vgl:tVergleiche,prog:tPrognosen,kaufkraft:tKaufkraft,ziele:tZiele,check:tCheck})[aTab]($('anl'),ks);
   for(const f of Object.values(charts))f();
 }
+APPFX.tapActiveToTop($('anlTabs'),b=>b.getAttribute('aria-selected')==='true',$('anlBand')); // aktiven Tab nochmal = nach oben
 $('anlTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;aTab=b.dataset.t;analysis()});
 $('anl').addEventListener('change',e=>{
   const t=e.target;if(!['wH','wV','wF'].includes(t.id))return;

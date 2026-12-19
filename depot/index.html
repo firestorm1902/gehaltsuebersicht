@@ -107,7 +107,7 @@ button{color:var(--g-on-acc);min-height:44px;padding:0 16px;font-weight:500}
 button.ghost,button.danger,a.navlink{min-height:44px}
 input[type=password],input[type=text],input[type=search],input[type=number],select{min-height:44px;padding:8px 12px}
 .card{background:transparent;border:0;border-top:1px solid var(--g-ink);border-radius:0;padding:16px 0 8px;margin-bottom:22px}
-nav button{min-height:40px}
+nav button{min-height:44px}
 nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g-acc)}
 /* App-Feeling, Regel 9: Ansichten-Leiste bleibt oben, durchscheinend – der Inhalt scrollt darunter durch */
 #nav{position:sticky;top:env(safe-area-inset-top);z-index:5;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px;margin:0 -6px 14px;border-radius:14px;background:color-mix(in oklch,var(--g-bg) 70%,transparent);-webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%)}
@@ -125,7 +125,12 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>APPFX.reveal('#views > .card'); // Karten blenden beim Scrollen weich ein</script>
+<script>APPFX.reveal('#views > .card'); // Karten blenden beim Scrollen weich ein
+// Aktive Ansicht nochmal antippen = nach oben (UX-Regel 10); Runterziehen lädt die Kurse neu (Regel 1)
+document.addEventListener('DOMContentLoaded', () => {
+  APPFX.tapActiveToTop(document.getElementById('nav'), b => b.classList.contains('on'), () => document.getElementById('app'));
+  APPFX.pullToRefresh(() => fetchLivePrices(true));
+});</script>
 <script src="../kurse-shared.js"></script>
 <div id="tip"></div>
 
@@ -172,7 +177,7 @@ nav button.on{background:var(--g-acc);color:var(--g-on-acc);border-color:var(--g
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.20.0";
+const VERSION = "1.21.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

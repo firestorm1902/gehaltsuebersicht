@@ -21,6 +21,16 @@
   // Verwendung im HTML: <svg class="ico"><use href="#lu-download"/></svg>, in JS: luIcon('download').
   // Strichstärke passt zum Text daneben: 1,75 bei normalem/mittlerem Text, 2 bei fettem (Klasse .ico-b oder --ico-stroke).
   var LUCIDE = {"download": "<path d=\"M12 15V3\"/> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/> <path d=\"m7 10 5 5 5-5\"/>", "upload": "<path d=\"M12 3v12\"/> <path d=\"m17 8-5-5-5 5\"/> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/>", "camera": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/> <circle cx=\"12\" cy=\"13\" r=\"3\"/>", "search": "<path d=\"m21 21-4.34-4.34\"/> <circle cx=\"11\" cy=\"11\" r=\"8\"/>", "save": "<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/> <path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\"/> <path d=\"M7 3v4a1 1 0 0 0 1 1h7\"/>", "refresh-cw": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/> <path d=\"M21 3v5h-5\"/> <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/> <path d=\"M8 16H3v5\"/>", "arrow-right-left": "<path d=\"m16 3 4 4-4 4\"/> <path d=\"M20 7H4\"/> <path d=\"m8 21-4-4 4-4\"/> <path d=\"M4 17h16\"/>", "undo-2": "<path d=\"M9 14 4 9l5-5\"/> <path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\"/>", "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/> <path d=\"m15 5 4 4\"/>", "x": "<path d=\"M18 6 6 18\"/> <path d=\"m6 6 12 12\"/>", "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>", "check": "<path d=\"M20 6 9 17l-5-5\"/>", "file-text": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/> <path d=\"M10 9H8\"/> <path d=\"M16 13H8\"/> <path d=\"M16 17H8\"/>", "redo-2": "<path d=\"m15 14 5-5-5-5\"/> <path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13\"/>", "coins": "<path d=\"M13.744 17.736a6 6 0 1 1-7.48-7.48\"/> <path d=\"M15 6h1v4\"/> <path d=\"m6.134 14.768.866-.5 2 3.464\"/> <circle cx=\"16\" cy=\"8\" r=\"6\"/>", "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>", "layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/> <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/> <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/> <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>"};
+  LUCIDE['arrow-left'] = '<path d="m12 19-7-7 7-7"/> <path d="M19 12H5"/>';
+  LUCIDE['trending-up'] = '<path d="M16 7h6v6"/> <path d="m22 7-8.5 8.5-5-5L2 17"/>';
+  LUCIDE['trending-down'] = '<path d="M16 17h6v-6"/> <path d="m22 17-8.5-8.5-5 5L2 7"/>';
+  LUCIDE['calculator'] = '<rect width="16" height="20" x="4" y="2" rx="2"/> <line x1="8" x2="16" y1="6" y2="6"/> <line x1="16" x2="16" y1="14" y2="18"/> <path d="M16 10h.01"/> <path d="M12 10h.01"/> <path d="M8 10h.01"/> <path d="M12 14h.01"/> <path d="M8 14h.01"/> <path d="M12 18h.01"/> <path d="M8 18h.01"/>';
+  LUCIDE['triangle-alert'] = '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/> <path d="M12 9v4"/> <path d="M12 17h.01"/>';
+  LUCIDE['receipt'] = '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/> <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/> <path d="M12 17.5v-11"/>';
+  LUCIDE['repeat'] = '<path d="m17 2 4 4-4 4"/> <path d="M3 11v-1a4 4 0 0 1 4-4h14"/> <path d="m7 22-4-4 4-4"/> <path d="M21 13v1a4 4 0 0 1-4 4H3"/>';
+  LUCIDE['circle-check'] = '<circle cx="12" cy="12" r="10"/> <path d="m9 12 2 2 4-4"/>';
+  LUCIDE['globe'] = '<circle cx="12" cy="12" r="10"/> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/> <path d="M2 12h20"/>';
+  LUCIDE['lightbulb'] = '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/> <path d="M9 18h6"/> <path d="M10 22h4"/>';
   LUCIDE['arrow-up'] = '<path d="m5 12 7-7 7 7"/> <path d="M12 19V5"/>';
   var sprite = '<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">';
   Object.keys(LUCIDE).forEach(function (n) { sprite += '<symbol id="lu-' + n + '" viewBox="0 0 24 24">' + LUCIDE[n] + '</symbol>'; });
@@ -537,6 +547,18 @@
     '@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){[data-fx-tilt]:hover{box-shadow:0 8px 24px rgb(0 0 0 / 0.14)}}' +
     // 1 · Magnetic Button: Beschriftung als eigenes Element, damit sie stärker mitgeht
     '.fx-mag-label{display:inline-block}' +
+    // Prompt 5: Meldung mit Rückgängig, Runterziehen zum Neuladen, Wischen vom Rand
+    '.fx-toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 32px);padding:4px 4px 4px 16px;border-radius:14px;' +
+    'background:oklch(24% 0.012 220);color:oklch(97% 0 0);font:500 14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 10px 30px rgb(0 0 0 / 0.3);' +
+    'opacity:0;transform:translate(-50%,12px);pointer-events:none;transition:opacity .2s var(--ease-out),transform .3s var(--ease-spring)}' +
+    '.fx-toast{border:1px solid rgb(255 255 255 / 0.12)}@media (prefers-color-scheme:dark){.fx-toast{background:oklch(34% 0.018 210)}}:root.g-dark .fx-toast{background:oklch(34% 0.018 210)}' +
+    '.fx-toast>span{padding:10px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fx-toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}' +
+    '.fx-toast button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:rgb(255 255 255 / 0.12);color:inherit;font:inherit;font-weight:650;cursor:pointer}' +
+    '.fx-ptr,.fx-edge{position:fixed;z-index:960;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;pointer-events:none;opacity:0;' +
+    'background:oklch(24% 0.012 220);color:oklch(97% 0 0);box-shadow:0 6px 18px rgb(0 0 0 / 0.3)}' +
+    '.fx-ptr{left:50%;top:calc(8px + env(safe-area-inset-top))}.fx-edge{left:8px;top:50%}' +
+    '.fx-ptr .ico,.fx-edge .ico{width:20px;height:20px;vertical-align:0}.fx-ptr.ready,.fx-edge.ready{background:var(--g-acc,oklch(45% 0.07 203));color:var(--g-on-acc,#fff)}' +
+    '.fx-ptr.spin .ico{animation:fx-spin .8s linear infinite}@keyframes fx-spin{to{transform:rotate(360deg)}}' +
     // Dialog offen: schwebende Knöpfe verdecken ihn nicht
     '.fx-ov-open .appfab,.fx-ov-open .fx-top{opacity:0!important;pointer-events:none!important;transition:opacity .15s}' +
     // Regel 11: große Schrift enger, kleine Schrift luftiger
@@ -674,6 +696,115 @@
     btt.style.bottom = lift ? 'calc(' + (lift + 12) + 'px + env(safe-area-inset-bottom))' : '';
   }
 
+
+
+  // ===== UX-Regeln (Prompt 5) =====
+  // Kurze Meldung unten, optional mit Aktion (z. B. „Rückgängig“ nach dem Löschen, Regel 13).
+  // APPFX.toast('Pocket gelöscht', { action: 'Rückgängig', onAction: fn, ms: 5000 })
+  var toastEl = null, toastT = 0;
+  FX.toast = function (text, opt) {
+    opt = opt || {};
+    if (!toastEl) {
+      toastEl = document.createElement('div'); toastEl.className = 'fx-toast'; toastEl.setAttribute('role', 'status'); toastEl.setAttribute('aria-live', 'polite');
+      document.body.appendChild(toastEl);
+    }
+    clearTimeout(toastT);
+    toastEl.innerHTML = '<span></span>' + (opt.action ? '<button type="button"></button>' : '');
+    toastEl.firstChild.textContent = text;
+    var hide = function () { toastEl.classList.remove('on'); };
+    if (opt.action) {
+      var b = toastEl.querySelector('button'); b.textContent = opt.action;
+      b.onclick = function () { hide(); clearTimeout(toastT); if (opt.onAction) opt.onAction(); };
+    }
+    toastEl.classList.remove('on'); void toastEl.offsetWidth; toastEl.classList.add('on');
+    toastT = setTimeout(hide, opt.ms || (opt.action ? 5000 : 2200));
+  };
+  // Löschen mit Rückgängig statt Rückfrage: snapshot() merkt sich den Stand, restore(stand) stellt ihn wieder her
+  FX.undoable = function (text, snapshot, restore) {
+    var s = snapshot();
+    FX.toast(text, { action: 'Rückgängig', onAction: function () { restore(s); FX.toast('Wiederhergestellt'); } });
+  };
+
+  // Runterziehen lädt neu (Regel 1): APPFX.pullToRefresh(async () => …). Nur ganz oben, nur mit Finger.
+  // Der Inhalt klebt am Finger mit Widerstand (Regeln 5, 6); ab 70px wird geladen, danach federt alles zurück.
+  FX.pullToRefresh = function (fn) {
+    var ind = document.createElement('div'); ind.className = 'fx-ptr'; ind.setAttribute('aria-hidden', 'true');
+    ind.innerHTML = luIcon('refresh-cw', 'ico-b');
+    document.body.appendChild(ind);
+    document.documentElement.style.overscrollBehaviorY = 'contain'; // eingebautes Neuladen der Seite aus
+    var sp = new Spring(0, { response: 0.4, damping: 1 }), busy = false, t = null, TH = 70;
+    sp.on(function (y) {
+      ind.style.transform = 'translate(-50%,' + (y - 50).toFixed(1) + 'px) rotate(' + (y * 3).toFixed(0) + 'deg)';
+      ind.style.opacity = Math.min(1, y / TH);
+      ind.classList.toggle('ready', y >= TH);
+    });
+    sp.set(0);
+    addEventListener('touchstart', function (e) {
+      if (busy || scrollY > 0 || e.touches.length > 1 || document.documentElement.classList.contains('fx-ov-open')) return;
+      t = { y0: e.touches[0].clientY, x0: e.touches[0].clientX, on: false };
+    }, { passive: true });
+    addEventListener('touchmove', function (e) {
+      if (!t) return;
+      var dy = e.touches[0].clientY - t.y0, dx = e.touches[0].clientX - t.x0;
+      if (!t.on) { if (dy < 8 || Math.abs(dx) > dy || scrollY > 0) { if (Math.abs(dx) > 8 || dy < -8) t = null; return; } t.on = true; }
+      sp.set(FX.rubber(dy, 260));
+    }, { passive: true });
+    var end = function () {
+      if (!t) return; var on = t.on; t = null; if (!on) return;
+      if (sp.x < TH) { sp.to(0); return; }
+      busy = true; FX.haptic(10); sp.to(TH); ind.classList.add('spin');
+      Promise.resolve().then(fn).catch(function () {}).then(function () { busy = false; ind.classList.remove('spin'); sp.to(0); });
+    };
+    addEventListener('touchend', end); addEventListener('touchcancel', end);
+  };
+
+  // Aktiven Tab nochmal antippen = nach oben (Regel 10). container: Tab-Leiste, isActive(btn), target: wohin scrollen
+  FX.tapActiveToTop = function (container, isActive, target) {
+    if (!container) return;
+    container.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || !isActive(b)) return;
+      var el = typeof target === 'function' ? target() : target;
+      var top = el ? Math.max(0, el.getBoundingClientRect().top + scrollY - 12) : 0;
+      if (Math.abs(scrollY - top) > 4) scrollTo({ top: top, behavior: RM() ? 'auto' : 'smooth' });
+    }, true); // vor dem eigenen Klick-Handler der App, solange der Knopf noch als aktiv markiert ist
+  };
+
+  // Vom linken Rand wischen = zurück (Regel 2). Nur als installierte App – im Browser hat Safari/Chrome eigene Gesten.
+  // Reihenfolge: offenes App-Menü schließen → offenen Dialog schließen (Esc) → zur Startseite.
+  (function () {
+    var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    if (!standalone) return;
+    var ind = document.createElement('div'); ind.className = 'fx-edge'; ind.setAttribute('aria-hidden', 'true');
+    ind.innerHTML = '<svg class="ico ico-b" aria-hidden="true"><use href="#lu-arrow-left"/></svg>';
+    var sp = new Spring(0, { response: 0.35, damping: 1 }), t = null, vel = FX.velocity(), TH = 90;
+    sp.on(function (x) {
+      ind.style.transform = 'translate(' + (Math.min(x, 120) - 56).toFixed(1) + 'px,-50%)';
+      ind.style.opacity = Math.min(1, x / TH); ind.classList.toggle('ready', x >= TH);
+    });
+    var attach = function () { document.body.appendChild(ind); sp.set(0); };
+    if (document.body) attach(); else document.addEventListener('DOMContentLoaded', attach);
+    addEventListener('touchstart', function (e) {
+      var p = e.touches[0]; if (e.touches.length > 1 || p.clientX > 24) return;
+      t = { x0: p.clientX, y0: p.clientY, on: false }; vel.reset(); vel.add(p.clientX, p.clientY);
+    }, { passive: true });
+    addEventListener('touchmove', function (e) {
+      if (!t) return; var p = e.touches[0], dx = p.clientX - t.x0, dy = p.clientY - t.y0;
+      if (!t.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > dx) { t = null; return; } if (dx < 10) return; t.on = true; }
+      vel.add(p.clientX, p.clientY); sp.set(FX.rubber(dx, 300) * 1.4);
+    }, { passive: true });
+    var end = function () {
+      if (!t) return; var on = t.on; t = null; if (!on) return;
+      var go = sp.x + vel.get()[0] * 0.15 >= TH; // Schwung zählt (Regel 2)
+      sp.to(0);
+      if (!go) return;
+      FX.haptic(10);
+      if (fab.getAttribute('aria-expanded') === 'true') { setOpen(false); return; }
+      if (document.documentElement.classList.contains('fx-ov-open')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
+      var start = new URL('.', root).pathname;
+      if (location.pathname !== start && location.pathname !== start + 'index.html') location.href = start;
+    };
+    addEventListener('touchend', end); addEventListener('touchcancel', end);
+  })();
 
   function place() {
     document.body.appendChild(bg); document.body.appendChild(menu); document.body.appendChild(fab);

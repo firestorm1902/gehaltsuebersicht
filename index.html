@@ -35,6 +35,8 @@ a.app{--app-ico-r:16px;--app-pad:14px;border:0;border-radius:calc(var(--app-ico-
 .nm{font:400 20px/1.2 var(--g-serif)}
 .ds{font-size:14px}
 .tag{border:0;background:var(--g-soft);color:var(--g-acc);font-size:12px}
+/* Textlinks: Tippfläche mind. 44 px hoch (UX-Regel 9), Text bleibt an seiner Stelle */
+.sub a{display:inline-block;padding:14px 0;margin:-14px 0}
 #installBtn{background:var(--g-acc)!important;color:var(--g-on-acc)!important;border-radius:8px!important}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -46,7 +48,7 @@ a.app{--app-ico-r:16px;--app-pad:14px;border:0;border-radius:calc(var(--app-ico-
 </head>
 <body>
 <script src="apps-nav.js"></script>
-<script>const APP_VERSION = "1.9.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "1.10.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 <div class="wrap">
   <h1>Meine Apps <span id="appVersion" style="display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:4px 9px;border-radius:99px;vertical-align:middle;margin-left:8px;border:1px solid var(--rule);color:var(--mut)"></span></h1>

@@ -63,7 +63,7 @@ input[type=text],select{border-radius:8px;min-height:44px}
 /* Ecken in Ecken: innen = außen − (Innenabstand + Rahmen) = 8 − (3 + 1) */
 .seg.fx-glide button.on{background:transparent;transition:color .2s}
 .seg{--seg-r:var(--g-r-ctl);--seg-pad:3px;border-radius:var(--seg-r)}.seg button{border-radius:max(0px,calc(var(--seg-r) - var(--seg-pad) - 1px))}
-.chip{border-radius:99px;background:var(--g-bg)}
+.chip{border-radius:99px;background:var(--g-bg);min-height:44px} /* Tippfläche mind. 44 px */
 .r{border-radius:10px}
 .r.base{border:0;border-top:1px solid var(--g-ink);border-radius:0;padding-left:0;padding-right:0}
 .r .ek{font:400 24px/1.2 var(--g-serif)}
@@ -80,7 +80,7 @@ input[type=text],select{border-radius:8px;min-height:44px}
 <body>
 <script src="../apps-nav.js"></script>
 <script src="../kurse-shared.js"></script>
-<script>const APP_VERSION = "1.5.0"; // bei jeder Änderung erhöhen</script>
+<script>const APP_VERSION = "1.6.0"; // bei jeder Änderung erhöhen</script>
 <div class="wrap">
   <h1>Nachkauf <span class="ver" id="appVersion"></span></h1>
   <p class="sub">Screenshot einer Trade-Republic-Position hochladen und sehen, wie sich der Einstandskurs durch einen Nachkauf ändert.</p>
@@ -90,12 +90,12 @@ input[type=text],select{border-radius:8px;min-height:44px}
     <div class="ups">
       <label class="upload">
         <input type="file" class="shot" accept="image/*" multiple>
-        <strong>📷 Position</strong>
+        <strong><svg class="ico ico-b" aria-hidden="true"><use href="#lu-camera"/></svg> Position</strong>
         <span>Gesamtwert, Aktien und Einstandskurs</span>
       </label>
       <label class="upload">
         <input type="file" class="shot" accept="image/*" multiple>
-        <strong>📈 Aktueller Kurs</strong>
+        <strong><svg class="ico ico-b" aria-hidden="true"><use href="#lu-trending-up"/></svg> Aktueller Kurs</strong>
         <span>Aktienseite mit dem Kurs (optional)</span>
       </label>
     </div>
