@@ -251,8 +251,9 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.30.0';
+const VERSION='1.31.0';
 const CHANGELOG=[
+  ['1.31.0','19.12.2026','Falsche PIN: Feld wackelt kurz. „JSON kopieren“ zeigt im Button „Kopiert“. Häkchen im Netto-Rechner und bei der Sparquote sind jetzt Schalter.'],
   ['1.30.0','19.12.2026','Rückfrage beim Ausschalten der PIN-Sperre im neuen App-Dialog statt im Browser-Fenster.'],
   ['1.29.0','19.12.2026','Rückfrage beim Löschen als eigenes Fenster im App-Design statt Browser-Meldung.'],
   ['1.28.0','19.12.2026','Löschen fragt wieder nach; „Rückgängig“ bleibt zusätzlich.'],
@@ -427,7 +428,7 @@ $('list').addEventListener('click',async e=>{
 });
 $('undoBtn').addEventListener('click',async()=>{if(!lastDel)return;const d=lastDel;lastDel=null;$('toast').style.display='none';try{await put(d.k,d.v)}catch(x){err(x)}});
 const backup=()=>{const m={};for(const k of sorted())m[k]=data[k];return{v:2,months:m,slips}};
-$('copyBtn').addEventListener('click',async()=>{const t=JSON.stringify(backup());$('io').value=t;try{await navigator.clipboard.writeText(t);toast('JSON kopiert')}catch(x){$('io').select();toast('Text markiert – bitte manuell kopieren')}});
+$('copyBtn').addEventListener('click',async()=>{const t=JSON.stringify(backup());$('io').value=t;try{await navigator.clipboard.writeText(t);APPFX.copied($('copyBtn'))}catch(x){$('io').select();toast('Text markiert – bitte manuell kopieren')}});
 function importText(t){
   let o;try{o=JSON.parse(t)}catch(x){toast('Kein gültiges JSON');return}
   let ns=0;if(o&&o.v===2){for(const[k,v]of Object.entries(o.slips||{}))if(KEY.test(k)&&v&&typeof v==='object'){slips[k]=v;ns++}o=o.months}
@@ -1126,7 +1127,7 @@ function tRechner(el,ks){
   <b style="display:block;margin-top:8px">ETF-Sparplan</b>
   <div class="wt">${oIn('etfRate','Rate €/Monat',fh(opts.etfRate||0),0,100000)}${oIn('etfStart','Depot heute €',fh(opts.etfStart||0),0,10000000)}${oIn('etfR','Rendite % p. a.',fh(opts.etfR),-5,15)}</div>
   <div class="wt">${oIn('etfDyn','Rate +% pro Jahr',fh(opts.etfDyn||0),0,20)}${oIn('etfPayR','Rendite Entnahme %',fh(opts.etfPayR),-5,10)}${oIn('etfYrs','Entnahme Jahre',fh(opts.etfYrs),1,50)}</div>
-  <div class="choice"><label><input type="checkbox" data-o="rPriv" ${opts.rPriv?'checked':''}><span>Zusätzlich Sparquote aus „Ziele & Sparen“ einrechnen ${infoBtn('rPriv')}<br><small style="color:var(--mut)">nur, wenn das Sparen nicht schon im ETF-Sparplan steckt</small></span></label></div>
+  <div class="choice"><label><input type="checkbox" role="switch" data-o="rPriv" ${opts.rPriv?'checked':''}><span>Zusätzlich Sparquote aus „Ziele & Sparen“ einrechnen ${infoBtn('rPriv')}<br><small style="color:var(--mut)">nur, wenn das Sparen nicht schon im ETF-Sparplan steckt</small></span></label></div>
   <p class="hint" style="margin:0">„Punkte vorher“: Entgeltpunkte vor deinen hochgeladenen Abrechnungen – stehen in deiner Renteninformation der Deutschen Rentenversicherung. „Punkte/Jahr“ ist mit deinem aktuellen Wert vorbelegt (${fh(Math.round(rv.perYear*100)/100)}); 1,0 = Durchschnittsverdienst.</p></div>`;
   if(!opts.rGj){el.innerHTML=`<p class="hint" style="margin:0 0 12px">Ein Gedankenspiel: Was käme heraus, wenn alles so weiterläuft wie jetzt? Trage dein Geburtsjahr ein, um zu starten.</p>${inputs}`;return}
   const retY=opts.rGj+opts.rRa,n=Math.max(0,retY-nowY);
@@ -1207,8 +1208,8 @@ function tBN(el){
   <div class="prev"><b>Eingaben</b>
    <div class="wt">${oIn('bnGross','Brutto €/Monat',fh(Math.round(gross*100)/100),0,100000)}${oIn('bnRaise','Erhöhung %',fh(opts.bnRaise||0),-50,100)}<span></span></div>
    <div class="choice" style="margin-top:4px">
-    <label><input type="checkbox" data-o="bnJob" ${opts.bnJob!==false?'checked':''} ${jUmw>0?'':'disabled'}><span>Jobrad<br><small style="color:var(--mut)">${jUmw>0?`Leasingrate ${E(jUmw)} per Entgeltumwandlung + geldwerter Vorteil ${E(jSach0)}`:'nicht in deiner Abrechnung'}</small></span></label>
-    <label><input type="checkbox" data-o="bnBav" ${opts.bnBav!==false?'checked':''} ${bav>0?'':'disabled'}><span>Betriebliche Altersvorsorge (bAV)<br><small style="color:var(--mut)">${bav>0?`${E(bav)} Gehaltsumwandlung pro Monat`:'nicht in deiner Abrechnung'}</small></span></label>
+    <label><input type="checkbox" role="switch" data-o="bnJob" ${opts.bnJob!==false?'checked':''} ${jUmw>0?'':'disabled'}><span>Jobrad<br><small style="color:var(--mut)">${jUmw>0?`Leasingrate ${E(jUmw)} per Entgeltumwandlung + geldwerter Vorteil ${E(jSach0)}`:'nicht in deiner Abrechnung'}</small></span></label>
+    <label><input type="checkbox" role="switch" data-o="bnBav" ${opts.bnBav!==false?'checked':''} ${bav>0?'':'disabled'}><span>Betriebliche Altersvorsorge (bAV)<br><small style="color:var(--mut)">${bav>0?`${E(bav)} Gehaltsumwandlung pro Monat`:'nicht in deiner Abrechnung'}</small></span></label>
    </div>
    <div class="wt">${oIn('bnJobAmt','Jobrad-Rate €',fh(jUmw),0,1000)}${oIn('bnBavAmt','bAV-Beitrag €',fh(bav),0,5000)}<span></span></div>
    <p class="hint" style="margin:0">Brutto ist mit deinem aktuellen laufenden Gehalt vorbelegt (${esc(it.filter(i=>i.kind==='lfd'&&i.amount>0&&!/sachbez|rufber|bereitsch|zuschl|überstund|mehrarb/i.test(i.name)).map(i=>i.name).join(' + '))}). Die Erhöhung wirkt auf das Tarifentgelt (${E(tarif)}).</p></div>
@@ -1722,7 +1723,7 @@ function lockView(auto){
     if(w>0){gerr(`Zu viele Versuche – bitte ${w} s warten.`);return}
     $('lGo').disabled=true;$('lGo').textContent='Prüfe …';
     try{const k=await pinKey($('lPin').value,unb64(vault.pin.salt),vault.pin.iter);await useDek(await unseal(k,vault.pin));fails=0;if(!vault.pinPref){setPin(false);toast('PIN-Sperre ausgeschaltet – unter „Sicherheit“ wieder einschaltbar')}showApp()}
-    catch(x){fails++;if(fails>=5)blockUntil=Date.now()+30000*(fails-4);gerr(fails>=5?'Falsche PIN – kurz gesperrt.':'Falsche PIN.');$('lPin').value=''}
+    catch(x){fails++;if(fails>=5)blockUntil=Date.now()+30000*(fails-4);gerr(fails>=5?'Falsche PIN – kurz gesperrt.':'Falsche PIN.');$('lPin').value='';if(window.APPFX)APPFX.shake($('lPin'))}
     $('lGo').disabled=false;$('lGo').textContent='Mit PIN entsperren';
   };
 }

@@ -54,6 +54,7 @@
         /* Tippflächen mind. 44 px (UX-Regel 9) */
         .mini-input,#budgetInput,.news-tab-btn{min-height:44px}.editable{min-height:44px;display:flex;align-items:center}
         .empty-hint{margin:10px 0 0;text-align:center;color:var(--g-mut);font-size:13px;letter-spacing:.01em;line-height:1.55}
+        .btn-save[aria-disabled=true]{opacity:.45;box-shadow:none}
         .btn-save{color:var(--g-on-acc);border-radius:8px;min-height:48px;font:600 15px var(--g-sans)}
         .news-tab-btn{background:transparent;border-color:var(--g-rule);border-radius:8px;min-height:40px;font:500 13px var(--g-sans);color:var(--g-mut)}
         .news-tab-btn.active{color:var(--g-on-acc)}
@@ -73,7 +74,7 @@
 <body>
 <script src="../apps-nav.js"></script>
 <script src="../kurse-shared.js"></script>
-<script>const APP_VERSION = "8.10.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "8.11.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="container">
@@ -158,8 +159,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
 </div>
 
 <div class="action-grid">
-    <button id="saveBtn" class="btn-save" onclick="saveData()"><svg class="ico ico-b"><use href="#lu-save"/></svg> Speichern</button>
-    <button class="btn-save" style="background:var(--blue)" onclick="fetchPrices()"><svg class="ico ico-b"><use href="#lu-refresh-cw"/></svg> Refresh</button>
+    <button id="saveBtn" class="btn-save" onclick="saveData(true)"><svg class="ico ico-b"><use href="#lu-save"/></svg> Speichern</button>
+    <button class="btn-save" style="background:var(--blue)" onclick="refreshClick(this)"><svg class="ico ico-b"><use href="#lu-refresh-cw"/></svg> Refresh</button>
 </div>
 
 <script>
@@ -212,10 +213,17 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         const w = document.getElementById('percentWarn');
         w.innerText = `Summe: ${total}% (Ziel: 100%)`;
         w.style.color = (total === 100 ? "var(--green)" : "var(--red)");
-        document.getElementById('saveBtn').disabled = (total !== 100);
+        // Muster 8: Button wirkt grau, bleibt aber antippbar und erklärt dann, was fehlt
+        window.weightTotal = Math.round(total * 100) / 100;
+        document.getElementById('saveBtn').setAttribute('aria-disabled', String(total !== 100));
         updateUI();
     }
 
+    // Muster 1: Ladekreis im Button, danach Haken; klappt es nicht, wackelt er und eine Meldung erscheint
+    function refreshClick(btn) {
+        APPFX.busy(btn, async () => { if (!await fetchPrices()) throw new Error('offline'); })
+            .catch(() => APPFX.toast('Kurse konnten nicht geladen werden'));
+    }
     async function fetchPrices() {
         try {
             const ids = coinConfigs.map(c => c.id).join(',');
@@ -234,7 +242,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             if(window.SharedKurse) SharedKurse.set(shared); // Kurse für die anderen Apps
             updateUI();
             if(!window.chartsLoaded) { renderTradingView(); window.chartsLoaded = true; }
-        } catch (e) { console.error("Price Fetch Error"); }
+            return true;
+        } catch (e) { console.error("Price Fetch Error"); return false; }
     }
 
     function renderTradingView() {
@@ -282,7 +291,14 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         myChart = new Chart(ctx, { type: 'doughnut', data: { labels: labels, datasets: [{ data: data, backgroundColor: colors, borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '80%', plugins: { legend: { display: false } } } });
     }
 
-    function saveData() {
+    function saveData(fromBtn) {
+        const tot = window.weightTotal;
+        if (fromBtn && tot !== undefined && tot !== 100) {
+            const diff = Math.round(Math.abs(100 - tot) * 100) / 100;
+            APPFX.shake(document.getElementById('saveBtn'));
+            APPFX.toast(`Aufteilung ergibt ${tot.toLocaleString('de-DE')} % – ${tot < 100 ? 'es fehlen' : 'zu viel:'} ${diff.toLocaleString('de-DE')} %`);
+            return;
+        }
         coinConfigs.forEach(c => {
             localStorage.setItem(`q-${c.id}`, document.getElementById(`q-${c.id}`).innerText);
             localStorage.setItem(`b-${c.id}`, document.getElementById(`b-${c.id}`).innerText);

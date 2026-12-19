@@ -112,7 +112,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "6.13.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "6.14.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">
@@ -281,7 +281,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     function bookEarning() {
         const el = document.getElementById('intEarnAmount');
         const v = round2(parseFloat(el.value) || 0);
-        if (v <= 0) return;
+        if (v <= 0) { APPFX.shake(el, 'Bitte einen Betrag über 0 € eingeben.', {after: el.parentElement}); return; }
         state.interest.push({ id: Date.now(), type: 'ertrag', amount: v, date: today(), note: '' });
         el.value = '';
         render();
@@ -290,7 +290,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     async function bookWithdrawal() {
         const el = document.getElementById('intWdAmount');
         const v = round2(parseFloat(el.value) || 0);
-        if (v <= 0) return;
+        if (v <= 0) { APPFX.shake(el, 'Bitte einen Betrag über 0 € eingeben.', {after: el.parentElement}); return; }
         const t = interestTotals();
         if (v > t.available && !await APPFX.confirm({title:'Mehr als verfügbar entnehmen?', text:`Die Entnahme (${eur(v)}) ist größer als verfügbar (${eur(t.available)}).`, ok:'Trotzdem buchen', danger:false, icon:'triangle-alert'})) return;
         const targetId = document.getElementById('intWdTarget').value;
@@ -316,10 +316,10 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     async function applyNewTotal() {
         const el = document.getElementById('intNewTotal');
         const v = parseFloat(el.value);
-        if (isNaN(v)) return;
+        if (isNaN(v)) { APPFX.shake(el, 'Bitte den aktuellen Gesamtstand eingeben.', {after: el.parentElement}); return; }
         const t = interestTotals();
         const diff = round2(v - t.earned);
-        if (diff === 0) { alert('Kein neuer Ertrag – Stand ist bereits erfasst.'); return; }
+        if (diff === 0) { APPFX.shake(el, 'Kein neuer Ertrag – dieser Stand ist bereits erfasst.', {after: el.parentElement}); return; }
         if (diff < 0 && !await APPFX.confirm({title:'Als Korrektur buchen?', text:`Der neue Stand liegt ${eur(-diff)} unter dem bisher erfassten Ertrag.`, ok:'Als Korrektur buchen', danger:false, icon:'triangle-alert'})) return;
         state.interest.push({ id: Date.now(), type: 'ertrag', amount: diff, date: today(), note: `Stand ${eur(v)}` });
         el.value = '';
@@ -396,6 +396,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         const name = document.getElementById('newName').value;
         const icon = document.getElementById('newIcon').value || '💰';
         const monthly = parseFloat(document.getElementById('newMonthly').value) || 0;
+        if (!name) { const n = document.getElementById('newName'); APPFX.shake(n, 'Bitte einen Namen eingeben.', {after: n.closest('.form-row') || n}); return; }
         if (name) {
             state.pockets.push({ id: Date.now(), name, icon, balance: 0, monthly });
             ['newName', 'newIcon', 'newMonthly'].forEach(id => document.getElementById(id).value = '');

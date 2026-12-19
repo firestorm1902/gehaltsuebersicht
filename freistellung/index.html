@@ -1026,7 +1026,7 @@
 ['#modalBackdrop', '#moveBackdrop'].forEach(id => APPFX.overlay(id, { panel: '.modal', open: el => el.classList.contains('open'), close: el => el.classList.remove('open') }));
 // Esc schließt den offenen Dialog (auch für „vom Rand wischen“)
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop.open').forEach(b => b.classList.remove('open')); });</script>
-<script>const APP_VERSION = "14.12.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "14.13.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
@@ -1249,14 +1249,14 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         <div class="calc-toggle-box">
           <div class="calc-toggle-header">
             <label class="calc-toggle-label" for="useInterestCalc">
-              <input type="checkbox" id="useInterestCalc" />
+              <input type="checkbox" role="switch" id="useInterestCalc" />
               <span><svg class="ico ico-b" aria-hidden="true"><use href="#lu-calculator"/></svg> Optional: Zinsrechner bis Jahresende aktivieren</span>
             </label>
           </div>
 
           <div class="calc-fields" id="calcFields">
             <label class="calc-toggle-label" for="linkPockets" style="margin:0 0 4px">
-              <input type="checkbox" id="linkPockets" />
+              <input type="checkbox" role="switch" id="linkPockets" />
               <span>Mit der Pockets-App koppeln (Kontostand und Zinsen von dort)</span>
             </label>
             <p class="hint" id="linkPocketsInfo" style="margin:0 0 12px;font-size:12px;color:var(--g-mut)"></p>

@@ -565,6 +565,24 @@
     '.fx-cf-btns button{min-height:50px;border:0;border-radius:14px;font:inherit;font-size:16px;font-weight:650;cursor:pointer}' +
     '.fx-cf-ok{background:var(--cf-neg);color:#fff}.fx-cf-ok.n{background:var(--g-acc,oklch(45% 0.07 203));color:var(--g-on-acc,#fff)}.fx-cf-no{background:var(--cf-btn);color:var(--cf-ink)}' +
     '@media (min-width:600px){.fx-cf{align-items:center}.fx-cf-box{border-radius:22px;max-width:380px;padding-bottom:20px}}' +
+    // Prompt 6: Button-Muster (Ladekreis/Haken, Wackeln, federnder Schalter)
+    '.fx-busy{display:inline-flex;align-items:center;justify-content:center;gap:6px}.fx-busy[aria-busy=true]{cursor:progress}' +
+    '.fx-spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:fxspin .7s linear infinite;flex:none}' +
+    '@keyframes fxspin{to{transform:rotate(360deg)}}' +
+    '.fx-pop{animation:fxpop .35s cubic-bezier(0.34,1.56,0.64,1)}@keyframes fxpop{from{transform:scale(.6);opacity:0}}' +
+    '.fx-shake{animation:fxshake .4s cubic-bezier(0.36,0.07,0.19,0.97)}' +
+    '@keyframes fxshake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}' +
+    '.fx-bad{outline:2px solid oklch(58% 0.2 27) !important;outline-offset:1px}' +
+    '.fx-msg{display:block;margin-top:6px;color:oklch(55% 0.2 27);font-size:13px;line-height:1.4}' +
+    '@media (prefers-color-scheme:dark){.fx-msg{color:oklch(72% 0.16 27)}}:root.g-dark .fx-msg{color:oklch(72% 0.16 27)}' +
+    'input[type=checkbox][role=switch]{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:44px;height:26px;margin:0;padding:0;border:0;border-radius:13px;background:rgb(120 120 128 / 0.32);cursor:pointer;vertical-align:middle;accent-color:auto;transition:background-color .25s ease}' +
+    'input[type=checkbox][role=switch]::before{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:11px;background:#fff;box-shadow:0 2px 4px rgb(0 0 0 / 0.25);transition:transform .38s cubic-bezier(0.34,1.56,0.64,1),width .18s ease}' +
+    'input[type=checkbox][role=switch]:checked{background:var(--g-acc,var(--acc,var(--primary,oklch(55% 0.15 150))))}' +
+    'input[type=checkbox][role=switch]:checked::before{transform:translateX(18px)}' +
+    'input[type=checkbox][role=switch]:active:not(:disabled)::before{width:28px}input[type=checkbox][role=switch]:checked:active:not(:disabled)::before{transform:translateX(12px)}' +
+    'input[type=checkbox][role=switch]:disabled{opacity:.45;cursor:not-allowed}' +
+    'input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--g-acc,#257de0);outline-offset:2px}' +
+    '@media (prefers-reduced-motion:reduce){.fx-shake{animation:none}.fx-pop{animation:none}input[type=checkbox][role=switch]::before{transition:none}}' +
     // Prompt 5: Meldung mit Rückgängig, Runterziehen zum Neuladen, Wischen vom Rand
     '.fx-toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 32px);padding:4px 4px 4px 16px;border-radius:14px;' +
     'background:oklch(24% 0.012 220);color:oklch(97% 0 0);font:500 14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 10px 30px rgb(0 0 0 / 0.3);' +
@@ -783,6 +801,72 @@
       no.focus({ preventScroll: true, focusVisible: !!(window.event && window.event.type === 'keydown') });
     });
   };
+
+  // ===== Prompt 6: Button-Muster =====
+  // Muster 1: Ladekreis, dann Haken. APPFX.busy(btn, async () => …). Breite bleibt, doppeltes Tippen ist gesperrt.
+  // Wirft die Funktion einen Fehler, wackelt der Button statt Haken. Rückgabe: Ergebnis der Funktion.
+  FX.busy = function (btn, fn, opt) {
+    opt = opt || {};
+    if (!btn || btn.getAttribute('aria-busy') === 'true') return Promise.resolve();
+    var html = btn.innerHTML, w = btn.style.minWidth, lbl = btn.getAttribute('aria-label');
+    btn.style.minWidth = btn.offsetWidth + 'px';
+    btn.classList.add('fx-busy'); btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
+    btn.innerHTML = '<span class="fx-spin" aria-hidden="true"></span>' + (opt.label ? '<span>' + opt.label + '</span>' : '');
+    if (!lbl) btn.setAttribute('aria-label', opt.label || 'Lädt …');
+    function reset() {
+      btn.innerHTML = html; btn.style.minWidth = w; btn.classList.remove('fx-busy');
+      btn.removeAttribute('aria-busy'); btn.disabled = false;
+      if (lbl) btn.setAttribute('aria-label', lbl); else btn.removeAttribute('aria-label');
+    }
+    return Promise.resolve().then(fn).then(function (r) {
+      if (r === false) { reset(); return r; }
+      btn.innerHTML = luIcon('check', 'fx-pop') + (opt.done ? '<span>' + opt.done + '</span>' : '');
+      FX.haptic(12);
+      setTimeout(reset, 1200);
+      return r;
+    }, function (e) { reset(); FX.shake(btn); throw e; });
+  };
+
+  // Muster 4: Wackeln bei Fehler. APPFX.shake(el, 'Meldung') – kurz seitlich, rot, Fehler-Vibration, Meldung darunter.
+  // Die Meldung verschwindet, sobald das Feld geändert wird. Bei „Bewegung reduzieren“ nur der rote Rahmen.
+  FX.shake = function (el, msg, opt) {
+    if (!el) return;
+    opt = opt || {};
+    el.classList.remove('fx-shake'); void el.offsetWidth; el.classList.add('fx-shake');
+    el.addEventListener('animationend', function f() { el.classList.remove('fx-shake'); el.removeEventListener('animationend', f); });
+    FX.haptic([30, 40, 30]);
+    var field = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
+    if (field) {
+      el.classList.add('fx-bad'); el.setAttribute('aria-invalid', 'true');
+      var clear = function () { el.classList.remove('fx-bad'); el.removeAttribute('aria-invalid'); if (m) m.remove(); el.removeEventListener('input', clear); };
+      el.addEventListener('input', clear);
+      if (!opt.noFocus) el.focus({ preventScroll: true });
+    }
+    var m = null;
+    if (msg) {
+      var after = opt.after || el;
+      m = after.nextElementSibling && after.nextElementSibling.classList.contains('fx-msg') ? after.nextElementSibling : null;
+      if (!m) { m = document.createElement('span'); m.className = 'fx-msg'; m.setAttribute('role', 'alert'); after.insertAdjacentElement('afterend', m); }
+      m.textContent = msg;
+      if (!field) setTimeout(function () { if (m && m.isConnected) m.remove(); }, 4000);
+    }
+  };
+
+  // Muster 7: „Kopiert“. APPFX.copied(btn) – Text wird kurz „Kopiert“ mit Haken, dann wieder der alte.
+  FX.copied = function (btn, text) {
+    if (!btn || btn._fxCopied) return;
+    var html = btn.innerHTML, w = btn.style.minWidth; btn._fxCopied = 1;
+    btn.style.minWidth = btn.offsetWidth + 'px';
+    btn.innerHTML = '<span class="fx-busy">' + luIcon('check', 'fx-pop') + '<span>' + (text || 'Kopiert') + '</span></span>';
+    FX.haptic(12);
+    setTimeout(function () { btn.innerHTML = html; btn.style.minWidth = w; btn._fxCopied = 0; }, 1600);
+  };
+
+  // Muster 10: federnder Schalter – Checkboxen mit role="switch" bekommen eine kurze Vibration beim Umschalten.
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t && t.matches && t.matches('input[type=checkbox][role=switch]')) FX.haptic(8);
+  }, true);
 
   // Runterziehen lädt neu (Regel 1): APPFX.pullToRefresh(async () => …). Nur ganz oben, nur mit Finger.
   // Der Inhalt klebt am Finger mit Widerstand (Regeln 5, 6); ab 70px wird geladen, danach federt alles zurück.

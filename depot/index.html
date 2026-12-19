@@ -177,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.23.0";
+const VERSION = "1.24.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -812,7 +812,7 @@ function vDepot(v){
   const H = A.holdings;
   const byClass = {}; H.forEach(h => { const k = h.assetClass || "Unbekannt"; byClass[k] = (byClass[k]||0) + h.value; });
   v.innerHTML = `<div class="tiles">${tile("Positionen", H.length)}${tile("Wert (geschätzt)", fmtE(A.value))}${tile("Einstand", fmtE(A.costOpen))}${tile("Nicht realisiert", fmtE(A.value-A.costOpen), cls(A.value-A.costOpen))}</div>
-  <div class="card"><div class="row"><h2 style="margin:0">Positionen</h2><span class="spacer"></span><button class="ghost" id="shotBtn">${luIcon("camera")} Screenshot</button><button class="ghost" id="liveBtn">Kurse aktualisieren</button></div>
+  <div class="card"><div class="row"><h2 style="margin:0">Positionen</h2><span class="spacer"></span><button class="ghost" id="shotBtn">${luIcon("camera")} Screenshot</button><button class="ghost" id="liveBtn"${fetching ? ' disabled aria-busy="true"' : ""}>${fetching ? '<span class="fx-busy"><span class="fx-spin" aria-hidden="true"></span>Lädt …</span>' : "Kurse aktualisieren"}</button></div>
   <input type="file" id="shotIn" accept="image/*" multiple class="hidden"><p class="muted hidden" id="shotStatus"></p>
   <p class="note">Kurse: ETFs und Aktien von Eulerpool (stündlich werktags über GitHub geholt), Krypto live von CoinGecko, oder per „📷 Screenshot“ direkt aus Trade Republic; Quelle und Uhrzeit stehen unter dem Kurs. Ohne Kurs: letzter Kurs aus deinen Buchungen (Datum) oder dein eigener Eintrag („manuell“). Ein eigener Eintrag hat Vorrang; Feld leeren, um wieder Live-/Buchungskurs zu nutzen.</p>
   <div class="tablewrap fade-x"><table><tr><th>Wertpapier</th><th class="n">Stück</th><th class="n">Einstand</th><th class="n">Ø Kaufkurs</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th></tr>
@@ -873,7 +873,7 @@ const COINGECKO_IDS = {BTC:"bitcoin",ETH:"ethereum",SOL:"solana",XRP:"ripple",AD
 let fetching = false;
 async function fetchLivePrices(showResult){
   if(fetching || !KEY) return; fetching = true;
-  const btn = $("#liveBtn"); if(btn){ btn.disabled = true; btn.textContent = "Lade Kurse …"; }
+  const btn = $("#liveBtn"); if(btn){ btn.style.minWidth = btn.offsetWidth + "px"; btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.innerHTML = '<span class="fx-busy"><span class="fx-spin" aria-hidden="true"></span>Lädt …</span>'; }
   const msgs = []; let nCrypto = 0, nFonds = 0;
   STATE.live = STATE.live || {};
   const AA = analyse(STATE.rows, "alle"), H = AA.holdings;
@@ -930,9 +930,17 @@ async function fetchLivePrices(showResult){
     }
   }catch(e){ msgs.push("Krypto: " + e.message); }
   try{ await saveState(); render(); }catch(e){}
-  if(showResult) alert(`${nFonds} ETF-/Aktienkurse und ${nCrypto} Krypto-Kurse aktualisiert.` + (msgs.length ? "\n\n" + msgs.join("\n") : ""));
+  fetching = false;
+  // Muster 1: kurz Haken im Button, Ergebnis als Meldung unten; Fehler weiter ausführlich
+  const b2 = $("#liveBtn");
+  if(b2){
+    b2.removeAttribute("aria-busy"); b2.disabled = false;
+    if(showResult && !msgs.length){ b2.innerHTML = '<span class="fx-busy">' + luIcon("check", "fx-pop") + 'Aktuell</span>'; APPFX.haptic(12); setTimeout(() => { if(!fetching && b2.isConnected){ b2.textContent = "Kurse aktualisieren"; b2.style.minWidth = ""; } }, 1200); }
+    else { b2.textContent = "Kurse aktualisieren"; b2.style.minWidth = ""; if(showResult) APPFX.shake(b2); }
+  }
+  if(showResult && !msgs.length) APPFX.toast(`${nFonds} ETF-/Aktienkurse und ${nCrypto} Krypto-Kurse aktualisiert`);
+  else if(showResult) alert(`${nFonds} ETF-/Aktienkurse und ${nCrypto} Krypto-Kurse aktualisiert.\n\n` + msgs.join("\n"));
   else if(msgs.length) console.warn(msgs.join("\n"));
-  fetching = false; if(btn){ btn.disabled = false; btn.textContent = "Kurse aktualisieren"; }
 }
 
 /* ================= Kurse aus Trade-Republic-Screenshots ================= */
@@ -1151,7 +1159,7 @@ async function unlock(){
   try{
     SALT = unb64(s.salt); const k = await deriveKey(pw, SALT);
     try{ const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(s.iv)}, k, unb64(s.ct)); STATE = JSON.parse(dec.decode(pt)); KEY = k; LOCKMODE = "pw"; }
-    catch(e){ err.textContent = "Falsches Passwort."; await new Promise(r => setTimeout(r, 800)); return; }
+    catch(e){ err.textContent = "Falsches Passwort."; APPFX.shake($("#pw1")); await new Promise(r => setTimeout(r, 800)); return; }
     // Noch keine Wahl getroffen (ältere Version): Standard ist „ohne Passwort“
     if(!s.mode){ await newOpenKey(); await saveState(); setTimeout(() => alert("Die Passwort-Sperre ist jetzt aus. Du kannst sie unten unter „Passwort-Sperre einschalten“ wieder aktivieren."), 300); }
     openApp();
