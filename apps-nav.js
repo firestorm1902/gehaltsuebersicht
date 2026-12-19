@@ -552,6 +552,7 @@
     'background:oklch(24% 0.012 220);color:oklch(97% 0 0);font:500 14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 10px 30px rgb(0 0 0 / 0.3);' +
     'opacity:0;transform:translate(-50%,12px);pointer-events:none;transition:opacity .2s var(--ease-out),transform .3s var(--ease-spring)}' +
     '.fx-toast{border:1px solid rgb(255 255 255 / 0.12)}@media (prefers-color-scheme:dark){.fx-toast{background:oklch(34% 0.018 210)}}:root.g-dark .fx-toast{background:oklch(34% 0.018 210)}' +
+    '.fx-toast.plain{padding:4px 18px;justify-content:center;text-align:center}' +
     '.fx-toast>span{padding:10px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fx-toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}' +
     '.fx-toast button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:rgb(255 255 255 / 0.12);color:inherit;font:inherit;font-weight:650;cursor:pointer}' +
     '.fx-ptr,.fx-edge{position:fixed;z-index:960;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;pointer-events:none;opacity:0;' +
@@ -710,6 +711,7 @@
     }
     clearTimeout(toastT);
     toastEl.innerHTML = '<span></span>' + (opt.action ? '<button type="button"></button>' : '');
+    toastEl.classList.toggle('plain', !opt.action); // ohne Knopf: Text mittig, gleicher Abstand links und rechts
     toastEl.firstChild.textContent = text;
     var hide = function () { toastEl.classList.remove('on'); };
     if (opt.action) {
