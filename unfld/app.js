@@ -238,6 +238,8 @@ function addSheet() {
   sheet("Teile hinzufügen", `<div>${[["swipe","tee","weiß","Basics wischen","Schnellster Weg, ganz ohne Fotos"],["scan","blazer","navy","Produktpass scannen","QR-Code am Etikett, alle Infos sofort da"],["photo","dress","terrakotta","Foto aufnehmen","Für Einzelstücke, Hintergrund wird entfernt"]].map(([a, t, c, n, d]) => `<button class="li" data-a="${a}"><span class="th">${garment(t, c)}</span><span class="tx"><h3>${n}</h3><span class="mut sm">${d}</span></span></button>`).join("")}</div>`);
 }
 let sw = null;
+const allCols = first => [...new Set([...first, ...Object.keys(COLORS)])];
+const swatches = (act, cols, on) => `<div class="sw${cols.length > 6 ? " all" : ""}" role="group" aria-label="Farben, mehrere möglich">${cols.map(k => `<button type="button" data-a="${act}" data-v="${k}" aria-pressed="${on.includes(k)}" aria-label="${k}"><i style="background:${COLORS[k].x}"></i></button>`).join("")}</div>`;
 function swipe(first) {
   sw = {n:0, first, log:[], cols:null};
   sheet("Hast du das?", `<div id="sw" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>`, {full:true, onClose() { sw = null; if (S.items.length) S.ready = true; save(); render(); }});
@@ -253,7 +255,7 @@ function drawCard() {
   const nx = DECK[sw.n + 1];
   el.innerHTML = `<p class="mut sm">${sw.n + 1} von ${DECK.length}. Marke und Alter sind egal.</p>
   <div class="deck">${nx ? `<div class="card next"></div>` : ""}<div class="card cur"><span class="stamp y">Hab ich</span><span class="stamp n">Hab ich nicht</span><div class="art">${garment(c[0], sw.cols[sw.cols.length - 1] || c[1][0])}</div><h1>${TYPES[c[0]].n}</h1>
-  <div class="sw" role="group" aria-label="Farben, mehrere möglich">${c[1].map(k => `<button data-a="swcol" data-v="${k}" aria-pressed="${sw.cols.includes(k)}" aria-label="${k}"><i style="background:${COLORS[k].x}"></i></button>`).join("")}</div><p class="sm mut">${sw.cols.join(", ")}</p></div></div>
+  ${swatches("swcol", sw.all ? allCols(c[1]) : c[1], sw.cols)}${sw.all ? "" : `<button class="link more" data-a="swall">Mehr Farben</button>`}<p class="sm mut">${sw.cols.join(", ")}</p></div></div>
   <div class="row"><button class="btn" data-a="swno">Hab ich nicht</button><button class="btn main" data-a="swyes">Hab ich</button></div>
   <div class="row" style="justify-content:space-between"><button class="link" data-a="swundo"${sw.n ? "" : " style=visibility:hidden"}>Zurück</button><button class="link" data-a="swdone">Fertig</button></div>`;
   drag(el.querySelector(".cur"));
@@ -283,7 +285,7 @@ function decide(yes, v = 0) {
 function commit(yes) {
   const c = DECK[sw.n], ids = [];
   if (yes) for (const color of sw.cols.length ? sw.cols : [c[1][0]]) if (!S.items.some(i => i.type === c[0] && i.color === color && !i.name)) ids.push(addItem({type:c[0], color}).id);
-  sw.log.push(ids); save(); sw.n++; sw.cols = null;
+  sw.log.push(ids); save(); sw.n++; sw.cols = null; sw.all = false;
   const f = document.activeElement?.closest("#sw") && document.activeElement.dataset.a; drawCard(); if (f) $(`#sw [data-a="${f}"]`)?.focus();
 }
 
@@ -390,8 +392,21 @@ function itemSheet(id) {
   ${i.material ? factsHtml(i) : ""}
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
   <button class="btn main" data-a="restyle" data-id="${i.id}">Outfit damit zeigen</button>
+  <button class="btn" data-a="more" data-id="${i.id}">In weiterer Farbe hinzufügen</button>
   <div class="row"><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button><button class="btn" data-a="itemphoto" data-id="${i.id}">${i.photo ? "Foto ersetzen" : "Foto ergänzen"}</button></div>
   <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`);
+}
+// Dasselbe Teil in weiteren Farben. Das Foto bleibt weg, es zeigt ja die alte Farbe.
+let mc = null;
+function moreSheet(id) {
+  const i = byId(id); if (!i) return; mc = {id, cols:[]};
+  sheet("Weitere Farben", `<div class="stack" id="mc" style="gap:16px"></div>`, {onClose() { mc = null; }}); mc = {id, cols:[]}; drawMore();
+}
+function drawMore() {
+  const i = byId(mc.id), same = x => x.type === i.type && (x.name || "") === (i.name || ""), have = new Set(S.items.filter(same).map(x => x.color)), n = mc.cols.length, dup = mc.cols.filter(c => have.has(c));
+  $("#mc").innerHTML = `<div class="hero">${garment(i.type, mc.cols[n - 1] || i.color)}</div><p>${esc(i.name || TYPES[i.type].n)} hast du schon in: ${[...have].join(", ")}.</p>
+  ${swatches("mccol", Object.keys(COLORS), mc.cols)}<p class="sm mut" role="status">${n ? `Gewählt: ${mc.cols.join(", ")}` : "Tippe alle Farben an, die du noch hast."}${dup.length ? `. Doppelt hast du dann: ${dup.join(", ")}` : ""}</p>
+  <button class="btn main" data-a="mcadd"${n ? "" : " disabled"}>${n > 1 ? `${n} Teile hinzufügen` : "Hinzufügen"}</button>`;
 }
 function pieceSheet(id) {
   const i = byId(id), date = addDays(today(), U.day), cur = lookFor(date).p, c = TYPES[i.type].c;
@@ -531,6 +546,13 @@ const A = {
   wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(i => { i.last = d; i.wears++; }); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
   piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id),
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
+  more:b => moreSheet(b.dataset.id),
+  mccol(b) { const k = b.dataset.v, x = mc.cols.indexOf(k); if (x >= 0) mc.cols.splice(x, 1); else mc.cols.push(k); drawMore(); $(`#mc [data-v="${k}"]`).focus(); },
+  mcadd() {
+    if (!mc || !mc.cols.length) return; const i = byId(mc.id), cols = mc.cols, base = {type:i.type};
+    for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (i[k]) base[k] = i[k];
+    closeSheet(); change(cols.length > 1 ? `${cols.length} Teile hängen jetzt im Schrank` : `${i.name || TYPES[i.type].n} in ${cols[0]} hängt jetzt im Schrank`, () => { for (const color of cols) addItem({...base, color}); }); U.cat = "alle"; U.tab === "schrank" ? flip(render) : go("schrank");
+  },
   restyle:b => restyle(b.dataset.id), sell:b => sellSheet(b.dataset.id), itemphoto:b => photo(b.dataset.id, !!b.closest("#lsimg")),
   del(b) { const id = b.dataset.id; change("Teil entfernt", () => { S.items = S.items.filter(i => i.id !== id); }); closeSheet(); flip(render); },
   cat(b) { U.cat = b.dataset.v; render(); }, add:addSheet, swipe:() => swipe(false), scan, photo:() => photo(),
@@ -555,8 +577,9 @@ const A = {
   weather() { const w = U.sim || {temp:Math.round(dayWeather(addDays(today(), U.day)).temp), wet:dayWeather(addDays(today(), U.day)).wet}; sheet("Wetter ausprobieren", `<form data-f="sim" class="stack" style="gap:18px"><p>Stell ein Wetter ein und sieh, wie sich dein Outfit ändert.</p><label class="field"><span>Gefühlt <output id="simt">${w.temp}</output> °C</span><input type="range" name="temp" min="-8" max="34" value="${w.temp}" data-c="simt"></label><label class="chk"><input type="checkbox" name="wet"${w.wet ? " checked" : ""}><span style="text-decoration:none;color:inherit">Es regnet</span></label><button class="btn main">Outfit anpassen</button><button type="button" class="btn" data-a="real">Echtes Wetter nutzen</button></form>`); },
   real() { U.sim = null; closeSheet(); clearOpen(); if (S.profile.lat === null) { toast("Trag im Profil deinen Ort ein."); render(); } else { U.unfold = true; render(); loadWeather(); } },
   swcol(b) { if (sw.m.fly) return; const k = b.dataset.v, i = sw.cols.indexOf(k); if (i >= 0) sw.cols.splice(i, 1); else sw.cols.push(k); if (!sw.cols.length) sw.cols = [k]; drawCard(); $(`#sw [data-v="${k}"]`).focus(); },
+  swall() { if (sw.m.fly) return; sw.all = true; drawCard(); $("#sw .sw button").focus(); },
   swyes:() => decide(true), swno:() => decide(false),
-  swundo() { if (sw.m && sw.m.fly) sw.m.fly(); if (!sw.n) return; const ids = sw.log.pop(); S.items = S.items.filter(i => !ids.includes(i.id)); sw.n--; sw.cols = null; drawCard(); },
+  swundo() { if (sw.m && sw.m.fly) sw.m.fly(); if (!sw.n) return; const ids = sw.log.pop(); S.items = S.items.filter(i => !ids.includes(i.id)); sw.n--; sw.cols = null; sw.all = false; drawCard(); },
   swdone() { if (sw && sw.m && sw.m.fly) sw.m.fly(); S.ready = true; save(); keep(); go("heute"); },
   dpp:b => showDpp(b.dataset.v),
   dppadd(b) { const {impact, ...d} = DPP[b.dataset.v]; addItem({...d, impact}); save(); closeSheet(); if (S.ready) go("schrank"); toast(`${d.name} hängt jetzt in deinem Schrank`); },
