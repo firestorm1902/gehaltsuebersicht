@@ -1,6 +1,6 @@
 // unfld – Oberfläche. Daten liegen nur im localStorage dieses Geräts.
 "use strict";
-const APP_VERSION = "0.1.0"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
+const APP_VERSION = "0.1.1"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
 const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
@@ -251,7 +251,7 @@ const dppId = t => { const m = /[?&]dpp=([a-z]+)/.exec(t); return m && Object.ha
 const factsHtml = d => `<dl class="facts">${[["Marke","brand"],["Material","material"],["Herkunft","origin"],["Pflege","care"],["Umwelt","impact"]].filter(f => d[f[1]]).map(f => `<dt>${f[0]}</dt><dd>${esc(d[f[1]])}</dd>`).join("")}</dl>`;
 function showDpp(id) {
   const d = DPP[id];
-  sheet(d.name, `<div class="stack" style="gap:18px"><div class="hero unf">${garment(d.type, d.color)}</div>${factsHtml(d)}<p class="sm mut">Beispieldaten. Marke und Angaben sind erfunden.</p><button class="btn main" data-a="dppadd" data-v="${id}">In meinen Schrank</button></div>`);
+  sheet(d.name, `<div class="stack" style="gap:18px"><div class="hero unf">${garment(d.type, d.color)}</div>${factsHtml(d)}<p class="sm mut">Beispieldaten. Marke und Angaben sind erfunden.</p><button class="btn main stick" data-a="dppadd" data-v="${id}">In meinen Schrank</button></div>`);
 }
 
 // Foto: Freistellen direkt auf dem Gerät
@@ -463,6 +463,14 @@ document.addEventListener("submit", async e => {
 });
 
 $("#tour").innerHTML = `${LOGO}<h1>Dein Schrank. Neu entfaltet.</h1><p>Klickbarer Prototyp von unfld, dem digitalen Kleiderschrank.</p><ol>${[["swipe","Basics wischen","Schrank füllen ohne Fotos"],["scan","Produktpass scannen","Alle Infos per QR-Code am Etikett"],["heute","Outfit für heute","Passend zu Wetter, Anlass und Stil"],["packen","Pack-Assistent","Packliste mit fertigen Looks"],["kreislauf","Verkaufen statt horten","Fertiges Inserat für Schrankhüter"],["gap","Lücke finden","Welches Teil die meisten Outfits bringt"]].map(([v, n, d]) => `<li><button data-a="tour" data-v="${v}">${n}<span>${d}</span></button></li>`).join("")}</ol><a class="link" href="etiketten.html" target="_blank" rel="noopener">Demo-Etiketten zum Scannen</a>`;
+// Sichtbare Höhe messen; bei offener Tastatur nicht anpassen
+function fit() {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  const v = window.visualViewport, h = [innerHeight, document.documentElement.clientHeight];
+  if (v && Math.abs(v.scale - 1) < .01) h.push(v.height);
+  document.documentElement.style.setProperty("--vh", Math.floor(Math.min(...h.filter(x => x > 0))) + "px");
+}
+fit(); addEventListener("resize", fit); window.visualViewport?.addEventListener("resize", fit); document.addEventListener("focusout", () => setTimeout(fit, 300));
 render(); loadWeather();
 { const id = dppId(location.search); if (id) { history.replaceState(null, "", location.pathname); showDpp(id); } }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(() => {});

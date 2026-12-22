@@ -24,7 +24,9 @@ a{color:var(--fir)}
 .logo{display:block;width:44px}
 
 /* Rahmen: Handy füllt den Bildschirm, Desktop zeigt Rundgang + Gerät */
-.stage{height:100dvh}
+/* Kein dvh: installierte Android-Apps rechnen dort die Statusleiste mit. --vh setzt app.js */
+.stage{position:fixed;inset:0;max-height:var(--vh,none)}
+.stick{position:sticky;bottom:0;z-index:1}
 .tour{display:none}
 .phone{position:relative;height:100%;overflow:hidden;background:var(--beige);display:flex;flex-direction:column}
 .view{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:calc(16px + env(safe-area-inset-top)) 20px 32px;outline:none}
@@ -41,7 +43,7 @@ a{color:var(--fir)}
   .tour li button{width:100%;padding:12px 0;border-bottom:1px solid var(--line);font-weight:500}
   .tour li button:hover{color:var(--fir);border-color:var(--fir)}
   .tour li span{display:block;font-weight:400;font-size:14px;color:var(--mut)}
-  .phone{height:min(820px,calc(100dvh - 48px));border-radius:44px;border:9px solid var(--ink)}
+  .phone{height:min(820px,calc(100vh - 48px));border-radius:44px;border:9px solid var(--ink)}
 }
 
 /* Bausteine */
