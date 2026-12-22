@@ -1,6 +1,6 @@
 // unfld – Oberfläche. Daten liegen nur im localStorage dieses Geräts.
 "use strict";
-const APP_VERSION = "0.2.0"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
+const APP_VERSION = "0.3.0"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
 const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
@@ -27,6 +27,7 @@ const I = {
   snow:'<path d="M7 14.500a4 4 0 0 1-.3-8A5.500 5.500 0 0 1 17 6a4.200 4.200 0 0 1 0 8.500zM8 18v.1M12 20v.1M16 18v.1"/>'
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+document.addEventListener("error", e => { const i = e.target; if (i.matches?.("img.gar")) i.outerHTML = drawn(i.dataset.t, i.dataset.c); }, true);
 const pic = i => i.photo ? `<img class="pic" src="${esc(i.photo)}" alt="">` : garment(i.type, i.color);
 const months = d => d < 45 ? (d < 1 ? "heute" : d === 1 ? "gestern" : `vor ${d} Tagen`) : `vor ${Math.round(d / 30)} Monaten`;
 const lastTxt = i => i.last ? "Getragen " + months(idle(i, today())) : "Noch nicht getragen";
@@ -439,7 +440,7 @@ async function makePack(f, err, ok) {
 const A = {
   tab(b) { if (b.dataset.v === U.tab) $("#view").scrollTo({top:0, behavior:calm() ? "auto" : "smooth"}); else go(b.dataset.v); }, close:() => closeSheet(), camon:() => camOn(), undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
   start() { sheet("Kurz zu dir", profileForm(true)); }, demos() { sheet("Beispielschrank", demoBtns()); }, demo:b => loadDemo(b.dataset.v),
-  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p></div>`); },
+  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
   holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },

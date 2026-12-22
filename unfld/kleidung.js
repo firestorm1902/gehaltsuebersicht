@@ -101,9 +101,15 @@ const ART = {
   bag:["M20 38H80L86 88H14Z","M34 38V48M66 38V48M18 52H82",[[34,48],[66,48]],null,"M34 40V28C34 8 66 8 66 28V40H61V29C61 14 39 14 39 29V40Z"]
 };
 const isDark = x => { const n = parseInt(x.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 120; };
-function garment(type, color) {
+function drawn(type, color) {
   const [body, lines, dots, sole, back] = ART[type], fill = (COLORS[color] || COLORS.grau).x, d = isDark(fill);
   const det = d ? "rgba(255,255,255,.42)" : "rgba(35,45,48,.5)";
   return `<svg class="gar" viewBox="0 0 100 100" aria-hidden="true"><g stroke-linejoin="round" stroke-linecap="round">${back ? `<path d="${back}" fill="${fill}" stroke="#2b3338" stroke-width="1.8"/>` : ""}<path d="${body}" fill="${fill}" stroke="#2b3338" stroke-width="1.8"/><path d="${lines}" fill="none" stroke="${det}" stroke-width="1.3"/>${(dots || []).map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="1.500" fill="${det}"/>`).join("")}${sole ? `<path d="${sole}" fill="${type === "sneaker" ? "#fff" : "#4a3a30"}" stroke="#2b3338" stroke-width="1.8"/>` : ""}</g></svg>`;
 }
+// Produktfoto je Typ und Farbe (Quellen: bilder/quellen.html). Fehlt eins, springt die Zeichnung ein, siehe app.js.
+const SLUG = {"weiß":"weiss", "grün":"gruen"};
+const photoUrl = (type, color) => { const c = COLORS[color] ? color : "grau"; return `bilder/${type}-${SLUG[c] || c}.webp`; };
+const garment = (type, color) => `<img class="gar" src="${photoUrl(type, color)}" data-t="${type}" data-c="${COLORS[color] ? color : "grau"}" width="440" height="440" alt="" decoding="async" draggable="false">`;
+// Alles, was Stapel, Beispielschränke und Demo-Pässe zeigen, liegt offline bereit
+const photoList = () => [...new Set([...DECK.flatMap(([t, c]) => c.map(x => photoUrl(t, x))), ...Object.values(DEMOS).flatMap(d => d.items.map(i => photoUrl(i[0], i[1]))), ...Object.values(DPP).map(d => photoUrl(d.type, d.color))])];
 const LOGO = `<svg class="logo" viewBox="0 0 100 92" role="img" aria-label="unfld"><path d="M50 40V31C50 25 61 24 61 15A10 10 0 0 0 41 14" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M14 40V60A18 18 0 0 0 50 60V58A18 18 0 0 1 86 58V84" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round"/><path d="M43.500 58V46Q43.500 38 51 37L58 35.500A24.500 24.500 0 0 0 43.500 58Z" fill="#8fd0ab"/></svg>`;
