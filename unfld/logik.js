@@ -73,7 +73,8 @@ function buildLooks(items, ctx) {
   });
 }
 
-const itemName = i => i.name || `${TYPES[i.type].n}, ${i.color}`;
+// Eigene Namen bekommen die Farbe dazu, sobald es das Teil mehrfach gibt
+const itemName = i => i.name ? i.name + (typeof S === "object" && S.items.some(x => x !== i && x.name === i.name && x.color !== i.color) ? ", " + i.color : "") : `${TYPES[i.type].n}, ${i.color}`;
 
 function whyText(p, ctx) {
   const {temp, wet, occ, today} = ctx, has = t => p.find(i => i.type === t), out = [];
