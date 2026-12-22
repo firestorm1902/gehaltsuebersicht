@@ -1,0 +1,12 @@
+// Versionsverlauf, neueste zuerst. Der oberste Eintrag ist die App-Version. Dieselbe Nummer gehört in sw.js (CACHE).
+"use strict";
+const VERLAUF = [
+  {v:"0.5.0", d:"2026-12-22", t:["Version und Verlauf stehen unten auf jeder Seite", "Die App aktualisiert sich von selbst, sobald es eine neue Version gibt"]},
+  {v:"0.4.1", d:"2026-12-22", t:["Bildquellen öffnen sich auch ohne Netz", "Keine Fehlerseite mehr, wenn die Verbindung abbricht"]},
+  {v:"0.4.0", d:"2026-12-22", t:["Termine aus deinem Kalender bestimmen den Anlass", "Inserate mit fertigem Bild zum Speichern und Teilen", "Ton beim Scannen eines Produktpasses"]},
+  {v:"0.3.1", d:"2026-12-22", t:["Die Markierung in der unteren Leiste gleitet ruhiger"]},
+  {v:"0.3.0", d:"2026-12-22", t:["Echte Fotos statt gezeichneter Kleider"]},
+  {v:"0.2.0", d:"2026-12-22", t:["Fenster lassen sich nach unten wegziehen", "Zurück-Geste, Rückgängig und Halten zum Löschen", "Weichere Bewegungen in der ganzen App"]},
+  {v:"0.1.1", d:"2026-12-22", t:["Der untere Button ist auf Android wieder sichtbar"]},
+  {v:"0.1.0", d:"2026-12-22", t:["Erster Prototyp mit Wischen, Produktpass, Outfits, Packliste und Inserat"]}
+];

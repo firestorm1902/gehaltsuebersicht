@@ -1,6 +1,6 @@
 // unfld – Oberfläche. Daten liegen nur im localStorage dieses Geräts.
 "use strict";
-const APP_VERSION = "0.4.1"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
+const APP_VERSION = VERLAUF[0].v; // neue Version: Eintrag in verlauf.js UND CACHE in sw.js
 const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
@@ -136,9 +136,10 @@ const V = {
   }
 };
 const TABS = {heute:"Heute", schrank:"Schrank", packen:"Packen", kreislauf:"Kreislauf"};
+const verBtn = () => `<button class="ver" data-a="verlauf">Version ${APP_VERSION}, was ist neu?</button>`;
 function render() {
   const v = $("#view");
-  if (!S.ready) { $("#tabs").hidden = true; v.innerHTML = welcome(); v.style.display = "flex"; v.style.flexDirection = "column"; return; }
+  if (!S.ready) { $("#tabs").hidden = true; v.innerHTML = welcome() + verBtn(); v.style.display = "flex"; v.style.flexDirection = "column"; return; }
   v.style.display = ""; $("#tabs").hidden = false;
   const names = Object.keys(TABS), tb = $("#tabs");
   if (!tb.firstChild) tb.innerHTML = `<i class="ind"></i>` + names.map(k => `<button data-a="tab" data-v="${k}">${ico(k)}${TABS[k]}</button>`).join("");
@@ -146,7 +147,7 @@ function render() {
   const ind = tb.firstChild, at = names.indexOf(U.tab);
   if (ind.dataset.at !== String(at)) { const ms = 280 + 120 * Math.abs(at - (ind.dataset.at ?? at)); ind.style.transitionDuration = ms + "ms"; ind.style.transform = `translateX(${at * 100}%)`; if (ind.dataset.at && !calm()) ind.animate([{scale:"1 1"}, {scale:"1.350 .92", offset:.4}, {scale:"1 1"}], {duration:ms, easing:"ease-in-out"}); ind.dataset.at = at; }
   const cs = v.querySelector(".chips"), x = cs ? cs.scrollLeft : 0, same = v.dataset.tab === U.tab;
-  v.innerHTML = V[U.tab](); v.dataset.tab = U.tab;
+  v.innerHTML = V[U.tab]() + verBtn(); v.dataset.tab = U.tab;
   const c2 = v.querySelector(".chips"); if (same && c2) c2.scrollLeft = x;
   edges(); roll();
 }
@@ -202,9 +203,9 @@ function closeSheet(v = 0, fromBack) {
   if (back && back.isConnected) back.focus({preventScroll:true}); back = null;
 }
 let toastT, undoFn;
-function toast(msg, undo) {
+function toast(msg, undo, label = "Rückgängig") {
   clearTimeout(toastT); undoFn = undo;
-  $("#toast").innerHTML = `<div class="toast"><span>${esc(msg)}</span>${undo ? `<button class="link" data-a="undo">Rückgängig</button>` : ""}</div>`;
+  $("#toast").innerHTML = `<div class="toast"><span>${esc(msg)}</span>${undo ? `<button class="link" data-a="undo">${label}</button>` : ""}</div>`;
   toastT = setTimeout(() => { $("#toast").innerHTML = ""; }, undo ? 6500 : 4000);
 }
 // Änderung mit Rückgängig: merkt sich den Zustand vorher
@@ -504,6 +505,14 @@ const A = {
   restyle:b => restyle(b.dataset.id), sell:b => sellSheet(b.dataset.id), itemphoto:b => photo(b.dataset.id, !!b.closest("#lsimg")),
   del(b) { const id = b.dataset.id; change("Teil entfernt", () => { S.items = S.items.filter(i => i.id !== id); }); closeSheet(); flip(render); },
   cat(b) { U.cat = b.dataset.v; render(); }, add:addSheet, swipe:() => swipe(false), scan, photo:() => photo(),
+  verlauf() {
+    sheet("Versionsverlauf", `<div class="stack"><p class="mut">Neue Versionen lädt die App von selbst.</p><button class="btn" data-a="updcheck">Nach Update suchen</button>
+    <div class="log">${VERLAUF.map((x, i) => `<div><h3>${x.v}<span>${i ? "" : "Installiert, "}${new Date(x.d + "T12:00").toLocaleDateString("de-DE", {day:"numeric", month:"long", year:"numeric"})}</span></h3><ul>${x.t.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`).join("")}</div></div>`);
+  },
+  async updcheck(b) {
+    busy(b, true); const r = await upd.check(); if (!b.isConnected) return; busy(b, false);
+    toast(r === null ? "Gerade keine Verbindung. Versuche es später noch einmal." : r ? "Neue Version wird geladen" : "Du hast die neueste Version"); if (r) closeSheet();
+  },
   cal:() => calSheet(), calclear() { setCal("Kalender entfernt", () => { S.cal = null; }); },
   imgsave() { if (!ls || !ls.file) return; const u = URL.createObjectURL(ls.file), a = document.createElement("a"); a.href = u; a.download = ls.file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000); toast("Bild gespeichert"); },
   async imgshare() { if (!ls || !ls.file) return; try { await navigator.share({files:[ls.file], title:$("#lst").value}); } catch (e) { if (e.name !== "AbortError") toast("Teilen klappt hier nicht. Speichere das Bild stattdessen."); } },
@@ -612,7 +621,43 @@ fit(); addEventListener("resize", fit); window.visualViewport?.addEventListener(
   };
   v.addEventListener("touchend", end); v.addEventListener("touchcancel", end);
 }
+// Nach einem Update an derselben Stelle weitermachen
+let at0 = null; try { at0 = JSON.parse(sessionStorage.getItem("unfld-at")); sessionStorage.removeItem("unfld-at"); } catch (e) {}
+if (at0 && TABS[at0.tab]) Object.assign(U, {tab:at0.tab, day:at0.day, sim:at0.sim, cat:at0.cat, unfold:false});
 history.replaceState({tab:U.tab}, "");
-render(); loadWeather();
+render(); loadWeather(); if (at0) $("#view").scrollTop = at0.y;
 { const id = dppId(location.search); if (id) { history.replaceState({tab:U.tab}, "", location.pathname); showDpp(id); } }
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(() => {});
+// ---------- Updates ----------
+// Beim Öffnen, bei Rückkehr und jede Minute nachsehen. Neu geladen wird erst, wenn niemand mitten in etwas steckt.
+const upd = {
+  reg:null, wait:0, touch:0,
+  async check() { if (!upd.reg || !navigator.onLine) return null; try { await upd.reg.update(); return !!(upd.reg.installing || upd.reg.waiting || upd.wait); } catch (e) { return null; } },
+  // Offenes Fenster, Tippen, halb ausgefüllte Reise oder eine Berührung gerade eben
+  free() {
+    const a = document.activeElement, f = $("form[data-f=pack]");
+    return !$("#over").firstChild && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !(f && (pk.dest || [...f.elements].some(x => x.tagName === "INPUT" && x.value !== x.defaultValue))) && Date.now() - upd.touch > 3000;
+  },
+  async ready() {
+    // Seite kam schon frisch aus dem Netz: nichts zu tun
+    let now; try { now = (/v:"([\d.]+)"/.exec(await (await fetch("verlauf.js")).text()) || [])[1]; } catch (e) {}
+    if (upd.wait || !now || now === APP_VERSION) return;
+    upd.wait = setInterval(() => {
+      if (!upd.free()) return; clearInterval(upd.wait);
+      try { sessionStorage.setItem("unfld-at", JSON.stringify({tab:U.tab, day:U.day, sim:U.sim, cat:U.cat, y:$("#view").scrollTop})); } catch (e) {}
+      location.reload();
+    }, 700);
+  }
+};
+for (const t of ["pointerdown", "keydown", "wheel"]) addEventListener(t, () => { upd.touch = Date.now(); }, {passive:true, capture:true});
+if ("serviceWorker" in navigator) {
+  const sw0 = navigator.serviceWorker; let had = !!sw0.controller;
+  sw0.addEventListener("controllerchange", () => { if (had) upd.ready(); had = true; });
+  sw0.register("sw.js", {scope:"./", updateViaCache:"none"}).then(r => { upd.reg = r; }).catch(() => {});
+  const look = () => { if (!document.hidden) upd.check(); };
+  document.addEventListener("visibilitychange", look); addEventListener("online", look); setInterval(look, 60000);
+}
+// Nach dem Update einmal Bescheid geben
+try {
+  const old = localStorage.getItem("unfld-version"); localStorage.setItem("unfld-version", APP_VERSION);
+  if (old !== APP_VERSION && (old || S.ready) && !$("#over").firstChild) toast(`Aktualisiert auf Version ${APP_VERSION}`, () => A.verlauf(), "Was ist neu?");
+} catch (e) {}

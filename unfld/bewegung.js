@@ -68,11 +68,13 @@ function roll() {
 
 // Halten zum Bestätigen: <button data-hold="aktion">; Loslassen lässt die Füllung zurücklaufen
 {
-  let t, el, key = false;
+  let t, el, key = false, eat = false;
   const stop = () => { clearTimeout(t); if (el) el.classList.remove("holding"); el = null; };
-  const start = b => { stop(); el = b; b.classList.add("holding"); t = setTimeout(() => { const a = b.dataset.hold; stop(); buzz(40); A[a](b); }, 1100); };
+  const start = b => { stop(); el = b; b.classList.add("holding"); t = setTimeout(() => { const a = b.dataset.hold; stop(); buzz(40); eat = !key; A[a](b); }, 1100); };
   document.addEventListener("pointerdown", e => { const b = e.target.closest("[data-hold]"); if (b && e.button === 0) start(b); });
-  for (const n of ["pointerup", "pointercancel"]) document.addEventListener(n, stop);
+  for (const n of ["pointerup", "pointercancel"]) document.addEventListener(n, () => { stop(); if (eat) setTimeout(() => { eat = false; }, 400); });
+  // Das Loslassen danach darf nichts antippen, was inzwischen an dieser Stelle liegt
+  document.addEventListener("click", e => { if (eat) { eat = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   document.addEventListener("pointerout", e => { if (el && e.target === el && !el.contains(e.relatedTarget)) stop(); });
   document.addEventListener("keydown", e => { const b = e.target.closest && e.target.closest("[data-hold]"); if (b && (e.key === " " || e.key === "Enter")) { e.preventDefault(); if (!e.repeat) { key = true; start(b); } } });
   document.addEventListener("keyup", () => { if (key) { key = false; stop(); } });

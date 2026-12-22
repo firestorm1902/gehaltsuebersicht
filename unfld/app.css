@@ -123,6 +123,8 @@ img.gar{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2px 3px rgb
 .facts dt{color:var(--mut)}.facts dd{margin:0;text-align:right}
 .shot{display:flex;gap:14px;align-items:center}.shot img{width:112px;height:112px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:#fff;flex:none}.shot .stack{flex:1;gap:8px}
 .li .tag{flex:none;font-size:13px;font-weight:500;background:var(--sage-l);border-radius:20px;padding:4px 11px}.li .tag.no{background:none;color:var(--mut);padding-inline:0}
+.ver{display:flex;justify-content:center;align-items:center;width:100%;min-height:44px;margin-top:28px;font-size:13.500px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
+.log h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.log h3 span{font:400 13.500px/1.4 var(--sans,inherit);color:var(--mut)}.log ul{margin:6px 0 0;padding-left:18px}.log>div{padding:14px 0;border-bottom:1px solid var(--line)}
 .hero{height:200px;background:var(--paper);border-radius:var(--r-hero);padding:var(--p-hero)}
 
 /* Packen */
