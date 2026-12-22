@@ -43,6 +43,21 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;font-size:13p
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .sec{display:grid;gap:10px;margin-top:10px;max-width:420px}
 button.danger{border-color:var(--neg);color:var(--neg);background:transparent}
+.grp{display:flex;gap:2px;padding:3px;margin:0 0 12px;border-radius:12px;background:var(--soft)}
+.grp button{flex:1 1 auto;min-width:0;min-height:40px;padding:0 6px;border:0;border-radius:9px;background:transparent;color:var(--mut);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color .2s,color .2s}
+.grp button[aria-selected=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / 0.12),var(--edge)}
+@media(max-width:420px){.grp button{font-size:13px;padding:0 3px}}
+details.fold{margin:10px 0 0;border:1px solid var(--rule);border-radius:12px;padding:0 14px;background:var(--raised)}
+details.fold>summary{list-style:none;color:var(--ink);font-weight:600;font-size:16px;line-height:1.3;gap:10px;justify-content:space-between;padding:10px 0}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"";flex:none;width:8px;height:8px;margin-right:4px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg) translateY(-2px);transition:transform .25s cubic-bezier(0.34,1.56,0.64,1)}
+details.fold[open]>summary::after{transform:rotate(-135deg) translate(-2px,0)}
+details.fold[open]{padding-bottom:14px}
+details.fold>summary h2,details.fold>summary h3{margin:0;font:inherit}
+.fold-n{color:var(--mut);font-weight:400;font-size:13px;margin-left:auto}
+details.ygrp>summary{font-weight:600}
+.more-btn{margin-top:10px}
+@media(prefers-reduced-motion:reduce){details.fold>summary::after{transition:none}}
 .tabs{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 6px;margin:0 -2px 18px}
 .tabs button,.seg button{flex:none;scroll-snap-align:start;background:transparent;color:var(--mut);border-color:var(--rule)}
 .tabs button[aria-selected=true],.seg button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -213,12 +228,13 @@ APPFX.overlay('#helpSheet', { panel: '.hbox', open: el => !el.hidden, close: el 
 
 <section class="band" id="anlBand" style="border-top:1px solid var(--rule)" hidden>
   <h2>Analyse</h2>
+  <div class="grp" id="anlGrp" role="tablist" aria-label="Analyse-Bereiche"></div>
   <div class="tabs fade-x" id="anlTabs" role="tablist" aria-label="Analyse-Ansichten"></div>
   <div id="anl"></div>
 </section>
 
 <section class="band" id="anaBand" style="border-top:1px solid var(--rule)" hidden>
-  <div class="ana-h"><h2 style="margin:0">Abrechnung analysiert</h2><div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="ghost" id="anaPdf" hidden>PDF öffnen</button><select id="anaSel" aria-label="Abrechnungsmonat"></select></div></div><p class="hint" id="anaNoPdf" hidden style="margin:0 0 8px">Für diesen Monat ist keine PDF gespeichert. Lade die Abrechnung noch einmal hoch, dann kannst du sie hier öffnen.</p>
+  <div class="ana-h"><h2 style="margin:0">Abrechnung analysiert</h2><div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="ghost" id="anaPdf" hidden>PDF öffnen</button><select id="anaSel" aria-label="Abrechnungsmonat"></select></div></div><p class="hint" id="anaNoPdf" hidden style="margin:0 0 8px">Keine PDF gespeichert – zum Ansehen die Abrechnung noch einmal hochladen.</p>
   <div id="ana"></div>
 </section>
 
@@ -261,8 +277,9 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.32.0';
+const VERSION='1.33.0';
 const CHANGELOG=[
+  ['1.33.0','22.12.2026','Übersichtlicher: Analyse in 5 Bereiche gruppiert (Verlauf, Netto, Vergleich, Zukunft, Prüfen). Lange Abschnitte und „Abrechnung analysiert“ zum Aufklappen, die Monatsliste nach Jahren. Was du aufklappst, bleibt offen.'],
   ['1.32.0','22.12.2026','Original-PDF pro Monat ansehen: Hochgeladene Abrechnungen werden verschlüsselt auf dem Gerät gespeichert und lassen sich über „PDF“ in der Liste oder „PDF öffnen“ in der Analyse anzeigen, vergrößern und teilen.'],
   ['1.31.0','19.12.2026','Falsche PIN: Feld wackelt kurz. „JSON kopieren“ zeigt im Button „Kopiert“. Häkchen im Netto-Rechner und bei der Sparquote sind jetzt Schalter.'],
   ['1.30.0','19.12.2026','Rückfrage beim Ausschalten der PIN-Sperre im neuen App-Dialog statt im Browser-Fenster.'],
@@ -414,7 +431,12 @@ function years(){
 function list(){
   const ks=sorted().reverse();
   if(!ks.length){$('list').innerHTML='<div class="empty">Trage deinen ersten Monat oben ein.</div>';return}
-  $('list').innerHTML=`<table><thead><tr><th>Monat</th><th>${vN()}</th><th class="list-d">zum Vormonat</th><th></th></tr></thead><tbody>${ks.map((k,j)=>{const p=ks[j+1];const v=data[k];const d=p?v-data[p]:null;return`<tr><td>${labLong(k)}</td><td>${eur.format(v)}</td><td class="list-d ${d==null?'':d>=0?'up':'dn'}">${d==null?'–':(d>=0?'+':'')+eur.format(d)}</td><td class="act"><div class="row" style="gap:6px;flex-wrap:nowrap">${pdfKeys.has(k)?`<button class="mini" data-pdf="${k}" aria-label="PDF ${labLong(k)} öffnen">PDF</button>`:slips[k]?`<button class="mini" data-a="${k}" aria-label="Abrechnung ${labLong(k)} analysiert anzeigen">${luIcon('receipt')}</button>`:''}<button class="mini" data-e="${k}" aria-label="${labLong(k)} bearbeiten">${luIcon('pencil')}</button><button class="mini" data-d="${k}" aria-label="${labLong(k)} löschen">${luIcon('x')}</button></div></td></tr>`}).join('')}</tbody></table>`;
+  const rowH=ks.map((k,j)=>{const p=ks[j+1];const v=data[k];const d=p?v-data[p]:null;return`<tr><td>${labLong(k)}</td><td>${eur.format(v)}</td><td class="list-d ${d==null?'':d>=0?'up':'dn'}">${d==null?'–':(d>=0?'+':'')+eur.format(d)}</td><td class="act"><div class="row" style="gap:6px;flex-wrap:nowrap">${pdfKeys.has(k)?`<button class="mini" data-pdf="${k}" aria-label="PDF ${labLong(k)} öffnen">PDF</button>`:slips[k]?`<button class="mini" data-a="${k}" aria-label="Abrechnung ${labLong(k)} analysiert anzeigen">${luIcon('receipt')}</button>`:''}<button class="mini" data-e="${k}" aria-label="${labLong(k)} bearbeiten">${luIcon('pencil')}</button><button class="mini" data-d="${k}" aria-label="${labLong(k)} löschen">${luIcon('x')}</button></div></td></tr>`});
+  // nach Jahren gruppiert: das neueste Jahr ist offen, ältere zum Aufklappen
+  const yrs=[...new Set(ks.map(k=>k.slice(0,4)))],head=`<thead><tr><th>Monat</th><th>${vN()}</th><th class="list-d">zum Vormonat</th><th></th></tr></thead>`;
+  $('list').innerHTML=yrs.map((y,i)=>{const idx=ks.map((k,j)=>k.startsWith(y)?j:-1).filter(j=>j>=0);const avg=idx.reduce((a,j)=>a+data[ks[j]],0)/idx.length;
+    const id='list:'+y,open=i===0?!FOLD_CLOSED.has(id):FOLD_OPEN.has(id);
+    return`<details class="fold ygrp" data-f="${id}"${open?' open':''}><summary><span>${y}</span><span class="fold-n">${idx.length} ${idx.length===1?'Monat':'Monate'} · Ø ${eur.format(avg)}</span></summary><table>${head}<tbody>${idx.map(j=>rowH[j]).join('')}</tbody></table></details>`}).join('');
 }
 function seedBox(){
   $('seedBox').innerHTML=sorted().length?'':`<div class="empty" style="margin-top:16px;text-align:left"><p style="margin:0">Noch keine Daten. Lade deine Verdienstabrechnungen als PDF hoch – du kannst mehrere auf einmal auswählen.</p></div>`;
@@ -548,6 +570,38 @@ function showPending(){
   $('pdfNo').onclick=()=>{pending=[];pendPdf={};$('pdfPrev').innerHTML=''};
 }
 $('anaSel').addEventListener('change',e=>{anaMonth=e.target.value;ana()});
+/* ---------- Aufklappen: Abschnitte ab einer Überschrift werden zu <details>, offen bleibt, was du geöffnet hast ---------- */
+const FOLD_OPEN=new Set((()=>{try{return JSON.parse(localStorage.getItem('gehalt.fold')||'[]')}catch(e){return[]}})());
+const FOLD_CLOSED=new Set((()=>{try{return JSON.parse(localStorage.getItem('gehalt.foldc')||'[]')}catch(e){return[]}})());
+function foldUp(root,hs,key){
+  if(!root)return;const kids=[...root.children];let cur=null,first=true;
+  // steht vor der ersten Überschrift kaum etwas, ist der erste Abschnitt offen (sonst sähe man nur Überschriften)
+  const lead=kids.slice(0,Math.max(0,kids.findIndex(el=>el.matches(hs)))).filter(el=>!el.matches('.hint,.note,.legend,.legend2')).length;
+  kids.forEach((el,i)=>{
+    if(el.matches(hs)){
+      const nx=kids[i+1];cur=null;
+      if(!nx||nx.matches(hs))return; // reine Zwischenüberschrift ohne eigenen Inhalt bleibt stehen
+      const id=key+':'+el.textContent.split(':')[0].trim().slice(0,40);
+      const d=document.createElement('details');d.className='fold';d.dataset.f=id;d.open=first&&!lead?!FOLD_CLOSED.has(id):FOLD_OPEN.has(id);first=false;
+      const sm=document.createElement('summary');const h=document.createElement(el.tagName);h.innerHTML=el.innerHTML;sm.appendChild(h);
+      d.appendChild(sm);el.replaceWith(d);cur=d;return;
+    }
+    if(cur)cur.appendChild(el);
+  });
+  // lange Kartenreihen: erst 6, Rest auf Wunsch
+  root.querySelectorAll('.cards').forEach(c=>{const n=c.children.length;if(n<=8||c.dataset.more)return;c.dataset.more='1';
+    [...c.children].slice(6).forEach(x=>x.hidden=true);
+    const b=document.createElement('button');b.type='button';b.className='ghost more-btn';b.textContent=`Alle ${n} anzeigen`;
+    b.onclick=()=>{[...c.children].forEach(x=>x.hidden=false);b.remove()};c.after(b)});
+}
+document.addEventListener('toggle',e=>{
+  const d=e.target;if(!d.matches||!d.matches('details.fold[data-f]')||d.dataset.search)return;
+  d.open?FOLD_OPEN.add(d.dataset.f):FOLD_OPEN.delete(d.dataset.f);
+  try{localStorage.setItem('gehalt.fold',JSON.stringify([...FOLD_OPEN].slice(-200)))}catch(x){}
+  if(!d.dataset.search){d.open?FOLD_CLOSED.delete(d.dataset.f):FOLD_CLOSED.add(d.dataset.f);try{localStorage.setItem('gehalt.foldc',JSON.stringify([...FOLD_CLOSED].slice(-50)))}catch(x){}}
+  if(d.open&&d.querySelector('svg'))for(const f of Object.values(charts))f(); // Diagramme brauchen ihre Breite
+},true);
+
 /* ---------- PDF ansehen: Seiten mit pdf.js als Bilder, damit es auch in der Home-Bildschirm-App klappt ---------- */
 let pvCur=null,pvRun=0;
 $('pvClose').innerHTML=luIcon('x');$('pvZoom').innerHTML=luIcon('zoom-in');$('pvShare').innerHTML=luIcon('share');
@@ -605,6 +659,7 @@ function ana(){
   $('anaBand').hidden=!ms.length;if(!ms.length){$('ana').innerHTML='';return}
   if(!ms.includes(anaMonth))anaMonth=ms[ms.length-1];
   $('anaSel').innerHTML=ms.slice().reverse().map(k=>`<option value="${k}" ${k===anaMonth?'selected':''}>${esc(labLong(k))}</option>`).join('');
+  setTimeout(()=>foldUp($('ana'),'h2,h3','ana'));
   $('anaPdf').hidden=!pdfKeys.has(anaMonth);$('anaNoPdf').hidden=pdfKeys.has(anaMonth);
   const s=slips[anaMonth];const pi=ms.indexOf(anaMonth);const pv=pi>0?slips[ms[pi-1]]:null;
   const B=s.brutto||0,sv=s.sv||{},svT=s.svTotal||0,tax=s.tax||0,afterSum=(s.after||[]).reduce((a,b)=>a+(b.amount||0),0);
@@ -782,6 +837,8 @@ function werteInfo(){
 
 /* ---------- Analyse ---------- */
 const YC=['var(--y0)','var(--y1)','var(--y2)','var(--y3)','var(--y4)','var(--y5)'];
+const AGRP=[['verlauf','Verlauf',['jahre','monate','muster','rekorde']],['netto','Netto',['brutto','steuer','abg','bn','extras','tarif']],['vgl','Vergleich',['ein','vgl','kaufkraft']],['zukunft','Zukunft',['prog','plan','ziele','wasw','vorsorge','rechner','abs']],['pruefen','Prüfen',['check','daten']]];
+const AGRP_LAST={};
 let aTab='jahre',jMode='m',jSel=null,mSel=null,hSel=null,bSel=null;const charts={};
 const kf=v=>{const a=Math.abs(v);return a>=1000?(v/1000).toLocaleString('de-DE',{maximumFractionDigits:a>=10000?0:1})+'k':String(Math.round(v))};
 const fh=v=>Number(v).toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -827,14 +884,19 @@ function analysis(){
   const ks=sorted();const band=$('anlBand');band.hidden=ks.length<2;if(band.hidden){$('anl').innerHTML='';return}
   const tabs=[['jahre','Jahr zu Jahr'],['monate','Monat im Vergleich'],['muster','Muster'],['rekorde','Rekorde'],['brutto','Brutto & Abgaben'],['bn','Brutto-Netto-Rechner'],['steuer','Steuer & Netto'],['extras','Zuschläge & Sonderzahlungen'],['vorsorge','Rente & Vorsorge'],['rechner','Rentenrechner'],['abs','Absicherung'],['wasw','Was wäre wenn'],['ein','Einordnung'],['tarif','Tarif-Check'],['plan','Planung'],['abg','Abgaben'],['vgl','Vergleiche'],['prog','Prognosen'],['kaufkraft','Kaufkraft'],['ziele','Ziele & Sparen'],['check','Auffälligkeiten'],['daten','Daten']];
   if(!tabs.some(t=>t[0]===aTab))aTab='jahre';
-  $('anlTabs').innerHTML=tabs.map(([k,t])=>`<button type="button" role="tab" aria-selected="${k===aTab}" data-t="${k}">${t}</button>`).join('');
+  // Gruppen: erst Bereich wählen, dann die Ansicht darin (statt 22 Tabs in einer Reihe)
+  const g=AGRP.find(x=>x[2].includes(aTab))||AGRP[0];
+  $('anlGrp').innerHTML=AGRP.map(x=>`<button type="button" role="tab" aria-selected="${x===g}" data-g="${x[0]}">${x[1]}</button>`).join('');
+  $('anlTabs').innerHTML=tabs.filter(t=>g[2].includes(t[0])||!AGRP.some(x=>x[2].includes(t[0]))).map(([k,t])=>`<button type="button" role="tab" aria-selected="${k===aTab}" data-t="${k}">${t}</button>`).join('');
   APPFX.glide($('anlTabs'),'[aria-selected=true]'); // Markierung gleitet zum gewählten Tab
   for(const k in charts)delete charts[k];
   ({jahre:tJahre,monate:tMonate,muster:tMuster,rekorde:tRekorde,brutto:tBrutto,bn:tBN,steuer:tSteuer,extras:tExtras,vorsorge:tVorsorge,rechner:tRechner,abs:tAbsicherung,wasw:tWasWaere,ein:tEinordnung,tarif:tTarif,plan:tPlanung,daten:tDaten,abg:tAbgaben,vgl:tVergleiche,prog:tPrognosen,kaufkraft:tKaufkraft,ziele:tZiele,check:tCheck})[aTab]($('anl'),ks);
+  foldUp($('anl'),'h3','a.'+aTab);
   for(const f of Object.values(charts))f();
 }
 APPFX.tapActiveToTop($('anlTabs'),b=>b.getAttribute('aria-selected')==='true',$('anlBand')); // aktiven Tab nochmal = nach oben
-$('anlTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;aTab=b.dataset.t;analysis()});
+$('anlTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;aTab=b.dataset.t;const g=AGRP.find(x=>x[2].includes(aTab));if(g)AGRP_LAST[g[0]]=aTab;analysis()});
+$('anlGrp').addEventListener('click',e=>{const b=e.target.closest('button[data-g]');if(!b)return;const g=AGRP.find(x=>x[0]===b.dataset.g);if(!g||g[2].includes(aTab))return;aTab=AGRP_LAST[g[0]]||g[2][0];APPFX.haptic(8);analysis()});
 $('anl').addEventListener('change',e=>{
   const t=e.target;if(!['wH','wV','wF'].includes(t.id))return;
   const v=parse(t.value);const lim={wH:['wh',1,80],wV:['vac',0,60],wF:['hol',0,20]}[t.id];
@@ -1843,7 +1905,7 @@ function liveSearch(input, container, itemSelector, infoEl){
     let shown = 0, total = 0;
     container().forEach(c => c.querySelectorAll(itemSelector).forEach(el => {
       total++;
-      const t = (el.innerText + " " + [...el.querySelectorAll("input,select")].map(i => i.value).join(" ")).toLowerCase();
+      const t = ((el.innerText || el.textContent) + " " + [...el.querySelectorAll("input,select")].map(i => i.value).join(" ")).toLowerCase();
       const hit = words.every(w => t.includes(w));
       el.style.display = hit ? "" : "none"; if(hit) shown++;
     }));
@@ -1857,6 +1919,14 @@ function liveSearch(input, container, itemSelector, infoEl){
 </script>
 <script>
 liveSearch(document.getElementById("listSearch"), () => [document.getElementById("list")], "tbody tr", document.getElementById("listSearchInfo"));
+// Suche in der Monatsliste: Jahre mit Treffern gehen auf, andere werden ausgeblendet; leeres Feld = wie vorher
+document.getElementById("listSearch").addEventListener("input", e => setTimeout(() => {
+  const q = e.target.value.trim();
+  document.querySelectorAll("#list details.ygrp").forEach(d => {
+    if(q){ if(!d.dataset.search){ d.dataset.search = d.open ? "1" : "0"; } const hit = [...d.querySelectorAll("tbody tr")].some(tr => tr.style.display !== "none"); d.hidden = !hit; d.open = hit; }
+    else if(d.dataset.search){ d.open = d.dataset.search === "1"; d.hidden = false; setTimeout(() => delete d.dataset.search); }
+  });
+}));
 </script>
 </body>
 </html>
