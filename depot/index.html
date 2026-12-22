@@ -83,6 +83,15 @@ td:first-child{white-space:nowrap}
   header.top h1{font-size:18px}
 }
 .chart{width:100%;position:relative}
+.poslink{all:unset;cursor:pointer;color:var(--text);display:inline-flex;align-items:center;gap:4px;min-height:32px;text-align:left}
+.poslink:hover b,.poslink:focus-visible b{text-decoration:underline}.poslink:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.poslink .ico{width:14px;height:14px;color:var(--text2);flex:none}
+.pos-head{display:flex;align-items:center;gap:10px;margin:0 0 12px}.pos-head h2{margin:0;font-size:20px;line-height:1.25}
+.pos-back{min-width:44px;min-height:44px;display:grid;place-items:center;padding:0;flex:none}
+.pos-back .ico{width:20px;height:20px}
+.mk-b{fill:var(--pos)}.mk-s{fill:var(--neg)}
+.devbar{height:6px;border-radius:3px;background:var(--grid);margin-top:4px;position:relative;overflow:hidden;min-width:60px}
+.devbar i{position:absolute;top:0;bottom:0;border-radius:3px}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}
 .chart text{fill:var(--text2);font-size:11px}
 .fchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
@@ -177,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.24.0";
+const VERSION = "1.25.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -642,7 +651,7 @@ function hbars(el, items){ // [{label, v}]
 
 /* ================= Ansichten ================= */
 const VIEWS = [["uebersicht","Übersicht"],["einzahlungen","Einzahlungen"],["ertraege","Dividenden & Zinsen"],["kosten","Gebühren & Steuern"],["depot","Depot"],["sparplaene","Sparpläne"],["buchungen","Buchungen"]];
-let current = "uebersicht", A = null;
+let current = "uebersicht", A = null, posKey = "", posBackTo = "";
 
 function monthKeys(rows){ // fortlaufende Monate von erster bis letzter Buchung
   if(!rows.length) return [];
@@ -686,7 +695,8 @@ function render(){
   updateMeta();
   const v = $("#views"); v.innerHTML = "";
   if(!STATE.rows.length) return;
-  ({uebersicht:vOverview, einzahlungen:vDeposits, ertraege:vIncome, kosten:vCosts, depot:vDepot, sparplaene:vPlans, buchungen:vBookings})[current](v, year);
+  if(current === "depot" && posKey) vPosition(v, posKey);
+  else ({uebersicht:vOverview, einzahlungen:vDeposits, ertraege:vIncome, kosten:vCosts, depot:vDepot, sparplaene:vPlans, buchungen:vBookings})[current](v, year);
   $("#searchRow").classList.toggle("hidden", current === "uebersicht" || current === "buchungen");
   applySearch();
 }
@@ -816,14 +826,15 @@ function vDepot(v){
   <input type="file" id="shotIn" accept="image/*" multiple class="hidden"><p class="muted hidden" id="shotStatus"></p>
   <p class="note">Kurse: ETFs und Aktien von Eulerpool (stündlich werktags über GitHub geholt), Krypto live von CoinGecko, oder per „📷 Screenshot“ direkt aus Trade Republic; Quelle und Uhrzeit stehen unter dem Kurs. Ohne Kurs: letzter Kurs aus deinen Buchungen (Datum) oder dein eigener Eintrag („manuell“). Ein eigener Eintrag hat Vorrang; Feld leeren, um wieder Live-/Buchungskurs zu nutzen.</p>
   <div class="tablewrap fade-x"><table><tr><th>Wertpapier</th><th class="n">Stück</th><th class="n">Einstand</th><th class="n">Ø Kaufkurs</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th></tr>
-  ${H.map(h=>{const pnl = h.value - h.cost; return `<tr><td>${esc(h.name)}<br><span class="muted">${esc(h.symbol)}</span></td><td class="n">${fmtN(h.qty)}</td><td class="n">${fmtE(h.cost)}</td><td class="n">${fmtE(h.cost/h.qty)}</td>
+  ${H.map(h=>{const pnl = h.value - h.cost; return `<tr><td><button type="button" class="poslink" data-pos="${esc(h.key)}" aria-label="${esc(h.name)}: Entwicklung ansehen"><b style="font-weight:500">${esc(h.name)}</b>${luIcon("chevron-right")}</button><br><span class="muted">${esc(h.symbol)}</span></td><td class="n">${fmtN(h.qty)}</td><td class="n">${fmtE(h.cost)}</td><td class="n">${fmtE(h.cost/h.qty)}</td>
     <td class="n"><input class="price" type="number" step="any" data-k="${esc(h.key)}" value="${h.price?+h.price.toFixed(4):""}"><br><span class="muted">${h.manual?"manuell":h.live?(h.live.stale?"alt ":"")+(h.live.src||"live").replace(" (Screenshot)", " 📷").split(" · ")[0]+" "+new Date(h.live.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):esc(h.lastDate)}</span></td>
     <td class="n">${fmtE(h.value)}</td><td class="n ${cls(pnl)}">${fmtE(pnl)}<br><span class="muted">${h.cost?(pnl/h.cost*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" %":""}</span></td></tr>`}).join("")}</table></div></div>
   <div class="card"><h2>Aufteilung nach Position</h2><div id="h1"></div></div>
   <div class="card"><h2>Aufteilung nach Anlageklasse</h2><div id="h2"></div></div>
   <div class="card"><h2>Realisierte Gewinne/Verluste (FIFO)</h2><div class="tablewrap fade-x"><table><tr><th>Datum</th><th>Wertpapier</th><th class="n">Stück</th><th class="n">Erlös</th><th class="n">Einstand</th><th class="n">G/V</th></tr>
-  ${A.realized.slice().reverse().map(r=>`<tr><td>${r.date}</td><td>${esc(r.name)}${r.incomplete?' <span class="pill">Kauf fehlt in Datei</span>':""}</td><td class="n">${fmtN(r.qty)}</td><td class="n">${fmtE(r.proceeds)}</td><td class="n">${fmtE(r.cost)}</td><td class="n ${cls(r.pnl)}">${fmtE(r.pnl)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Keine Verkäufe im Zeitraum.</td></tr>'}</table></div>
+  ${A.realized.slice().reverse().map(r=>`<tr><td>${r.date}</td><td><button type="button" class="poslink" data-pos="${esc(r.key)}"><b style="font-weight:500">${esc(r.name)}</b>${luIcon("chevron-right")}</button>${r.incomplete?' <span class="pill">Kauf fehlt in Datei</span>':""}</td><td class="n">${fmtN(r.qty)}</td><td class="n">${fmtE(r.proceeds)}</td><td class="n">${fmtE(r.cost)}</td><td class="n ${cls(r.pnl)}">${fmtE(r.pnl)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Keine Verkäufe im Zeitraum.</td></tr>'}</table></div>
   <p class="note">Vereinfachte Berechnung vor Gebühren und Steuern. Für die Steuererklärung gilt die Jahressteuerbescheinigung von Trade Republic.</p></div>`;
+  v.querySelectorAll(".poslink").forEach(b => b.addEventListener("click", () => openPos(b.dataset.pos)));
   $("#liveBtn").addEventListener("click", () => fetchLivePrices(true));
   $("#shotBtn").addEventListener("click", () => $("#shotIn").click());
   $("#shotIn").addEventListener("change", importShots);
@@ -833,6 +844,122 @@ function vDepot(v){
     const n = num(inp.value); if(n > 0) STATE.prices[inp.dataset.k] = n; else delete STATE.prices[inp.dataset.k];
     await saveState(); render();
   }));
+}
+
+/* ================= Einzelne Position: Kursverlauf, Käufe und ihre Entwicklung ================= */
+function openPos(key){ posBackTo = key; posKey = key; current = "depot"; render(); window.scrollTo({top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
+function closePos(){
+  const k = posBackTo; posKey = ""; render();
+  // zurück an die Zeile, von der du gekommen bist
+  const b = [...document.querySelectorAll(".poslink")].find(x => x.dataset.pos === k);
+  if(b){ b.scrollIntoView({block: "center"}); b.focus({preventScroll: true}); }
+}
+document.addEventListener("keydown", e => { if(e.key === "Escape" && posKey && !document.querySelector(".fx-cf.open")) closePos(); });
+
+function vPosition(v, key){
+  const isT = r => (r.symbol || r.name) === key;
+  const trades = A.all.filter(r => isT(r) && ["kauf","verkauf","einbuchung","ausbuchung"].includes(r.kind));
+  if(!trades.length){ posKey = ""; return vDepot(v); }
+  const AA = $("#yearSel").value === "alle" ? A : analyse(STATE.rows, "alle"); // Position immer über die ganze Zeit
+  const h = AA.holdings.find(x => x.key === key);
+  const real = AA.realized.filter(r => r.key === key);
+  const divs = A.all.filter(r => isT(r) && r.kind === "dividende");
+  const name = (h && h.name) || trades[trades.length - 1].name || key, sym = (h && h.symbol) || trades[0].symbol || "";
+  const pxOf = r => r.price > 0 ? r.price : Math.abs(r.shares) > 0 && Math.abs(r.amount) > 0 ? Math.abs(r.amount) / Math.abs(r.shares) : 0;
+  const hp = HISTPX && HISTPX[key];
+  const lastTrade = [...trades].reverse().find(r => pxOf(r) > 0);
+  const priceNow = h ? h.price : hp && hp.p.length ? hp.p[hp.p.length - 1] : lastTrade ? pxOf(lastTrade) : 0;
+  const unreal = h ? h.value - h.cost : 0, realSum = real.reduce((a, r) => a + r.pnl, 0), divSum = divs.reduce((a, r) => a + r.amount, 0);
+  const total = unreal + realSum + divSum;
+  const buys = trades.filter(r => r.kind === "kauf"), buyCost = buys.reduce((a, r) => a + (Math.abs(r.amount) || Math.abs(r.shares) * r.price) + Math.abs(r.fee), 0);
+  const first = trades[0].date, days = Math.max(0, Math.round((Date.now() - Date.parse(first)) / 864e5));
+  const held = days >= 730 ? (days / 365).toLocaleString("de-DE", {maximumFractionDigits: 1}) + " Jahre" : days >= 60 ? Math.round(days / 30.4) + " Monate" : days + " Tage";
+  const pct = (a, b) => b ? (a / b * 100).toLocaleString("de-DE", {maximumFractionDigits: 1, signDisplay: "exceptZero"}) + " %" : "";
+  const kindLab = r => r.kind === "verkauf" ? "Verkauf" : r.kind === "einbuchung" ? "Einbuchung" : r.kind === "ausbuchung" ? "Ausbuchung" : isSaveback(r) ? "Saveback" : isPlan(r) ? "Sparplan" : "Kauf";
+
+  // jeder Kauf: Kurs damals → heute
+  const rowsT = trades.slice().reverse().map(r => {
+    const p = pxOf(r), q = Math.abs(r.shares), amt = Math.abs(r.amount) || q * p;
+    if(r.kind === "kauf" && p > 0 && priceNow > 0){
+      const d = priceNow / p - 1, w = Math.min(100, Math.abs(d) * 100);
+      return `<tr><td>${r.date}<br><span class="muted">${kindLab(r)}</span></td><td class="n">${fmtN(q)}</td><td class="n">${fmtE(p, p < 10 ? 4 : 2)}</td><td class="n">${fmtE(amt)}</td>
+        <td class="n"><span class="${cls(d)}">${pct(d, 1)}</span><br><span class="muted">${fmtE(q * priceNow)}</span><div class="devbar"><i style="${d >= 0 ? "left:0" : "right:0"};width:${w.toFixed(1)}%;background:var(${d >= 0 ? "--pos" : "--neg"})"></i></div></td></tr>`;
+    }
+    return `<tr><td>${r.date}<br><span class="muted">${kindLab(r)}</span></td><td class="n">${fmtN(q)}</td><td class="n">${p ? fmtE(p, p < 10 ? 4 : 2) : "–"}</td><td class="n">${r.kind === "einbuchung" || r.kind === "ausbuchung" ? "–" : fmtE(amt)}</td><td class="n muted">–</td></tr>`;
+  }).join("");
+  const best = buys.filter(r => pxOf(r) > 0).sort((a, b) => pxOf(a) - pxOf(b));
+
+  v.innerHTML = `<div class="pos-head"><button type="button" class="ghost pos-back" id="posBack" aria-label="Zurück zum Depot">${luIcon("arrow-left")}</button><div><h2>${esc(name)}</h2><span class="muted">${esc(sym)}${h && h.assetClass ? " · " + esc(h.assetClass) : ""}${h ? "" : " · nicht mehr im Depot"}</span></div></div>
+  <div class="tiles">
+    ${h ? tile("Wert heute", fmtE(h.value)) + tile("Einstand", fmtE(h.cost)) + tile("Nicht realisiert", fmtE(unreal) + `<br><span class="muted" style="font-size:13px">${pct(unreal, h.cost)}</span>`, cls(unreal)) : ""}
+    ${real.length ? tile("Realisiert (Verkäufe)", fmtE(realSum), cls(realSum)) : ""}
+    ${divs.length ? tile("Dividenden", fmtE(divSum), cls(divSum)) : ""}
+    ${tile("Ergebnis gesamt", fmtE(total), cls(total))}
+    ${h ? tile("Stück", fmtN(h.qty)) + tile("Ø Kaufkurs → Kurs", `${fmtE(h.cost / h.qty, h.cost / h.qty < 10 ? 4 : 2)}<br><span class="muted" style="font-size:13px">heute ${fmtE(priceNow, priceNow < 10 ? 4 : 2)}</span>`) : ""}
+    ${tile("Gekauft", `${buys.length}× · ${fmtE(buyCost, 0)}<br><span class="muted" style="font-size:13px">seit ${first} (${held})</span>`)}
+  </div>
+  <div class="card"><h2>Kursverlauf</h2><div id="pxChart"></div>
+    <p class="note" id="pxNote"></p></div>
+  <div class="card"><h2>Wert und Einstand</h2><div id="posVal"></div><p class="note">Monatsende; ohne Kurs von damals mit deinem letzten Kaufkurs geschätzt.</p></div>
+  <div class="card"><h2>Deine Käufe und Verkäufe</h2>
+    ${best.length > 1 ? `<p class="note">Günstigster Kauf: ${best[0].date} zu ${fmtE(pxOf(best[0]), pxOf(best[0]) < 10 ? 4 : 2)} · teuerster: ${best[best.length - 1].date} zu ${fmtE(pxOf(best[best.length - 1]), pxOf(best[best.length - 1]) < 10 ? 4 : 2)}</p>` : ""}
+    <div class="tablewrap fade-x"><table><tr><th>Datum</th><th class="n">Stück</th><th class="n">Kurs</th><th class="n">Betrag</th><th class="n">Seit Kauf</th></tr>${rowsT}</table></div>
+    <p class="note">„Seit Kauf“: Kurs heute gegenüber dem Kaufkurs, darunter was diese Stücke heute wert wären (ohne Gebühren).</p></div>
+  ${divs.length ? `<div class="card"><h2>Dividenden</h2><div class="tablewrap fade-x"><table><tr><th>Datum</th><th class="n">Betrag</th></tr>${divs.slice().reverse().map(r => `<tr><td>${r.date}</td><td class="n pos">${fmtE(r.amount)}</td></tr>`).join("")}</table></div></div>` : ""}`;
+  $("#posBack").addEventListener("click", closePos);
+
+  // Kursverlauf: echte Tageskurse, wenn vorhanden, sonst deine eigenen Kauf-/Verkaufskurse
+  const t0 = new Date(Date.parse(first) - 14 * 864e5).toISOString().slice(0, 10), today = new Date().toISOString().slice(0, 10);
+  let pts = [];
+  if(hp && hp.d.length){ for(let i = 0; i < hp.d.length; i++) if(hp.d[i] >= t0) pts.push({d: hp.d[i], p: hp.p[i]}); }
+  const real0 = pts.length > 1;
+  if(!real0) pts = trades.filter(r => pxOf(r) > 0).map(r => ({d: r.date, p: pxOf(r)}));
+  if(h && priceNow > 0 && (!pts.length || pts[pts.length - 1].d < today)) pts.push({d: today, p: priceNow});
+  const marks = trades.filter(r => pxOf(r) > 0 && (r.kind === "kauf" || r.kind === "verkauf")).map(r => ({d: r.date, p: pxOf(r), sell: r.kind === "verkauf", q: Math.abs(r.shares), lab: kindLab(r)}));
+  priceChart($("#pxChart"), pts, marks, h ? h.cost / h.qty : 0);
+  $("#pxNote").textContent = (real0 ? "Tageskurse (" + (/CRYPTO/i.test((h && h.assetClass) || trades[0].assetClass || "") ? "CoinGecko" : "Eulerpool") + ")" : "Keine Tageskurse verfügbar – Linie aus deinen eigenen Kauf- und Verkaufskursen") + ". Grüne Punkte = Käufe, rote = Verkäufe" + (h ? ", gestrichelt = dein Ø Kaufkurs." : ".");
+  const Hs = history(A.all, AA.holdings, "alle", key);
+  multiLine($("#posVal"), Hs.map(x => mLabel(x.k)), [{name: "Wert", color: "var(--s1)", values: Hs.map(x => x.value)}, {name: "Einstand", color: "var(--text2)", dash: true, values: Hs.map(x => x.cost)}]);
+  if(!HISTPX) loadPriceHistory(A.all).then(() => { if(posKey === key && current === "depot") render(); });
+}
+
+// Kurs über die Zeit (Zeitachse nach Datum) mit Kauf-/Verkaufspunkten und Ø-Kaufkurs
+function priceChart(el, pts, marks, avg){
+  if(!pts.length){ el.innerHTML = '<p class="muted">Keine Kurse.</p>'; return; }
+  const W = Math.max(300, el.clientWidth || 720), H = 240, L = 52, R = 12, T = 12, B = 26;
+  const ts = d => Date.parse(d), tA = ts(pts[0].d), tB = Math.max(ts(pts[pts.length - 1].d), tA + 864e5);
+  const vals = pts.map(p => p.p).concat(marks.map(m => m.p), avg > 0 ? [avg] : []);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.08 || hi * 0.05 || 1; lo = Math.max(0, lo - pad); hi += pad;
+  const x = d => L + (W - L - R) * (ts(d) - tA) / (tB - tA), y = v => T + (H - T - B) * (hi - v) / (hi - lo);
+  const dec = hi < 10 ? 2 : 0;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Kursverlauf">`;
+  for(let i = 0; i <= 4; i++){ const v = lo + (hi - lo) * i / 4; s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toLocaleString("de-DE", {maximumFractionDigits: dec})}</text>`; }
+  // Achse: Monate bzw. Jahre
+  const span = (tB - tA) / 864e5, ticks = []; const d0 = new Date(tA); let c = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1));
+  const stepM = span > 1500 ? 12 : span > 700 ? 6 : span > 300 ? 3 : 1;
+  while(c.getTime() <= tB){ if(c.getUTCMonth() % stepM === 0) ticks.push(c.toISOString().slice(0, 10)); c = new Date(Date.UTC(c.getUTCFullYear(), c.getUTCMonth() + 1, 1)); }
+  ticks.forEach(d => { const m = +d.slice(5, 7); s += `<text x="${x(d)}" y="${H - 8}" text-anchor="middle">${stepM === 12 || m === 1 ? d.slice(0, 4) : MONTHS[m - 1]}</text>`; });
+  if(avg > 0) s += `<line x1="${L}" x2="${W - R}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--text2)" stroke-dasharray="5 4"/>`;
+  s += `<path d="${pts.map((p, i) => (i ? "L" : "M") + x(p.d).toFixed(1) + " " + y(p.p).toFixed(1)).join("")}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>`;
+  marks.forEach(m => { s += `<circle class="${m.sell ? "mk-s" : "mk-b"}" cx="${x(m.d).toFixed(1)}" cy="${y(m.p).toFixed(1)}" r="4" stroke="var(--surface)" stroke-width="1.5"/>`; });
+  s += `<line class="xh" y1="${T}" y2="${H - B}" stroke="var(--text2)" stroke-dasharray="3 3" visibility="hidden"/><circle class="dot" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`;
+  s += `<rect class="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>`;
+  el.innerHTML = `<div class="chart">${s}</div>`;
+  const svg = el.querySelector("svg"), xh = el.querySelector(".xh"), dot = el.querySelector(".dot"), hit = el.querySelector(".hit");
+  const hideCross = () => { xh.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); };
+  const point = (e, force) => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width, t = tA + (px - L) / (W - L - R) * (tB - tA);
+    let i = 0, bd = Infinity; pts.forEach((p, j) => { const dd = Math.abs(ts(p.d) - t); if(dd < bd){ bd = dd; i = j; } });
+    const p = pts[i]; xh.setAttribute("x1", x(p.d)); xh.setAttribute("x2", x(p.d)); xh.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", x(p.d)); dot.setAttribute("cy", y(p.p)); dot.setAttribute("visibility", "visible");
+    const near = marks.filter(m => Math.abs(ts(m.d) - t) <= Math.max(3, span / 120) * 864e5);
+    const dl = new Date(p.d).toLocaleDateString("de-DE");
+    showTip(e, `<b>${dl}</b><br>Kurs ${fmtE(p.p, p.p < 10 ? 4 : 2)}` + (avg > 0 ? `<br><span class="${cls(p.p - avg)}">${((p.p / avg - 1) * 100).toLocaleString("de-DE", {maximumFractionDigits: 1, signDisplay: "exceptZero"})} % zum Ø Kaufkurs</span>` : "") +
+      near.map(m => `<br>${m.lab} ${m.d.slice(8, 10)}.${m.d.slice(5, 7)}.: ${fmtN(m.q)} zu ${fmtE(m.p, m.p < 10 ? 4 : 2)}`).join(""), force);
+  };
+  hit.addEventListener("pointermove", e => { if(e.pointerType === "mouse" && tipPin !== hit) point(e); });
+  hit.addEventListener("pointerleave", () => { if(tipPin !== hit){ hideTip(); hideCross(); } });
+  hit.addEventListener("click", e => { pinTip(hit, hideCross); point(e, true); });
 }
 
 function vPlans(v){
@@ -1099,7 +1226,7 @@ function fillYears(){
   $("#yearSel").innerHTML = `<option value="alle">Alle</option>` + ys.map(y => `<option>${y}</option>`).join("");
   $("#yearSel").value = ys.includes(cur) || cur === "alle" ? cur : "alle";
 }
-$("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; current = b.dataset.v; render(); });
+$("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; current = b.dataset.v; posKey = ""; render(); });
 $("#yearSel").addEventListener("change", render);
 $("#importBtn").addEventListener("click", () => $("#fileIn").click());
 $("#fileIn").addEventListener("change", async e => {
