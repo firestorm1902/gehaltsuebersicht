@@ -186,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.25.0";
+const VERSION = "1.26.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -879,13 +879,16 @@ function vPosition(v, key){
 
   // jeder Kauf: Kurs damals → heute
   const rowsT = trades.slice().reverse().map(r => {
-    const p = pxOf(r), q = Math.abs(r.shares), amt = Math.abs(r.amount) || q * p;
+    const p = pxOf(r), q = Math.abs(r.shares), amt = Math.abs(r.amount) || q * p, fp = x => fmtE(x, x < 10 ? 4 : 2);
+    const head = `<tr><td>${r.date}<br><span class="muted">${kindLab(r)}</span></td><td class="n">${fmtN(q)}</td><td class="n">${p ? fp(p) : "–"}</td>`;
     if(r.kind === "kauf" && p > 0 && priceNow > 0){
-      const d = priceNow / p - 1, w = Math.min(100, Math.abs(d) * 100);
-      return `<tr><td>${r.date}<br><span class="muted">${kindLab(r)}</span></td><td class="n">${fmtN(q)}</td><td class="n">${fmtE(p, p < 10 ? 4 : 2)}</td><td class="n">${fmtE(amt)}</td>
-        <td class="n"><span class="${cls(d)}">${pct(d, 1)}</span><br><span class="muted">${fmtE(q * priceNow)}</span><div class="devbar"><i style="${d >= 0 ? "left:0" : "right:0"};width:${w.toFixed(1)}%;background:var(${d >= 0 ? "--pos" : "--neg"})"></i></div></td></tr>`;
+      // je Kauf: damals bezahlt → heute wert, Gewinn/Verlust in € und %
+      const paid = amt + Math.abs(r.fee), now = q * priceNow, g = now - paid, d = paid ? g / paid : 0, w = Math.min(100, Math.abs(d) * 100);
+      return head + `<td class="n">${fp(priceNow)}</td><td class="n">${fmtE(paid)}</td><td class="n">${fmtE(now)}</td>
+        <td class="n"><span class="${cls(g)}">${fmtE(g)}</span><br><span class="${cls(g)}" style="font-size:12px">${pct(g, paid)}</span><div class="devbar"><i style="${d >= 0 ? "left:0" : "right:0"};width:${w.toFixed(1)}%;background:var(${d >= 0 ? "--pos" : "--neg"})"></i></div></td></tr>`;
     }
-    return `<tr><td>${r.date}<br><span class="muted">${kindLab(r)}</span></td><td class="n">${fmtN(q)}</td><td class="n">${p ? fmtE(p, p < 10 ? 4 : 2) : "–"}</td><td class="n">${r.kind === "einbuchung" || r.kind === "ausbuchung" ? "–" : fmtE(amt)}</td><td class="n muted">–</td></tr>`;
+    const noAmt = r.kind === "einbuchung" || r.kind === "ausbuchung";
+    return head + `<td class="n muted">–</td><td class="n">${noAmt ? "–" : fmtE(r.kind === "verkauf" ? amt - Math.abs(r.fee) : amt)}</td><td class="n muted">–</td><td class="n muted">–</td></tr>`;
   }).join("");
   const best = buys.filter(r => pxOf(r) > 0).sort((a, b) => pxOf(a) - pxOf(b));
 
@@ -903,8 +906,8 @@ function vPosition(v, key){
   <div class="card"><h2>Wert und Einstand</h2><div id="posVal"></div><p class="note">Monatsende; ohne Kurs von damals mit deinem letzten Kaufkurs geschätzt.</p></div>
   <div class="card"><h2>Deine Käufe und Verkäufe</h2>
     ${best.length > 1 ? `<p class="note">Günstigster Kauf: ${best[0].date} zu ${fmtE(pxOf(best[0]), pxOf(best[0]) < 10 ? 4 : 2)} · teuerster: ${best[best.length - 1].date} zu ${fmtE(pxOf(best[best.length - 1]), pxOf(best[best.length - 1]) < 10 ? 4 : 2)}</p>` : ""}
-    <div class="tablewrap fade-x"><table><tr><th>Datum</th><th class="n">Stück</th><th class="n">Kurs</th><th class="n">Betrag</th><th class="n">Seit Kauf</th></tr>${rowsT}</table></div>
-    <p class="note">„Seit Kauf“: Kurs heute gegenüber dem Kaufkurs, darunter was diese Stücke heute wert wären (ohne Gebühren).</p></div>
+    <div class="tablewrap fade-x"><table><tr><th>Datum</th><th class="n">Stück</th><th class="n">Kurs damals</th><th class="n">Kurs heute</th><th class="n">Bezahlt / Erlös</th><th class="n">Wert heute</th><th class="n">Gewinn/Verlust</th></tr>${rowsT}</table></div>
+    <p class="note">Je Kauf: bezahlt (mit Gebühr) gegenüber dem heutigen Wert dieser Stücke. Bei Verkäufen: Verkaufskurs und Erlös.</p></div>
   ${divs.length ? `<div class="card"><h2>Dividenden</h2><div class="tablewrap fade-x"><table><tr><th>Datum</th><th class="n">Betrag</th></tr>${divs.slice().reverse().map(r => `<tr><td>${r.date}</td><td class="n pos">${fmtE(r.amount)}</td></tr>`).join("")}</table></div></div>` : ""}`;
   $("#posBack").addEventListener("click", closePos);
 
