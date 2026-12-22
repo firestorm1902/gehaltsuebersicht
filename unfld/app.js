@@ -1,6 +1,6 @@
 // unfld – Oberfläche. Daten liegen nur im localStorage dieses Geräts.
 "use strict";
-const APP_VERSION = "0.3.0"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
+const APP_VERSION = "0.3.1"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
 const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
@@ -134,7 +134,7 @@ function render() {
   if (!tb.firstChild) tb.innerHTML = `<i class="ind"></i>` + names.map(k => `<button data-a="tab" data-v="${k}">${ico(k)}${TABS[k]}</button>`).join("");
   tb.querySelectorAll("button").forEach(b => b.dataset.v === U.tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   const ind = tb.firstChild, at = names.indexOf(U.tab);
-  if (ind.dataset.at !== String(at)) { ind.style.transform = `translateX(${at * 100}%)`; if (ind.dataset.at && !calm()) ind.animate([{scale:"1 1"}, {scale:"1.350 .92", offset:.4}, {scale:"1 1"}], {duration:380, easing:"ease-out"}); ind.dataset.at = at; }
+  if (ind.dataset.at !== String(at)) { const ms = 280 + 120 * Math.abs(at - (ind.dataset.at ?? at)); ind.style.transitionDuration = ms + "ms"; ind.style.transform = `translateX(${at * 100}%)`; if (ind.dataset.at && !calm()) ind.animate([{scale:"1 1"}, {scale:"1.350 .92", offset:.4}, {scale:"1 1"}], {duration:ms, easing:"ease-in-out"}); ind.dataset.at = at; }
   const cs = v.querySelector(".chips"), x = cs ? cs.scrollLeft : 0, same = v.dataset.tab === U.tab;
   v.innerHTML = V[U.tab](); v.dataset.tab = U.tab;
   const c2 = v.querySelector(".chips"); if (same && c2) c2.scrollLeft = x;
