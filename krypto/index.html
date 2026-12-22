@@ -74,7 +74,7 @@
 <body>
 <script src="../apps-nav.js"></script>
 <script src="../kurse-shared.js"></script>
-<script>const APP_VERSION = "8.11.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "8.12.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="container">
@@ -199,7 +199,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         setBody.innerHTML = ''; assetCont.innerHTML = '';
         coinConfigs.forEach(c => {
             setBody.innerHTML += `<tr><td style="font-weight:bold; color:var(--blue); padding:5px 0;">${c.sym}</td><td style="text-align:right;"><input type="number" class="mini-input" id="w-${c.id}" value="${(c.w * 100)}" oninput="syncAll()"> %</td><td style="text-align:right;"><input type="number" class="mini-input" id="t-${c.id}" value="${c.target}" oninput="syncAll()" style="width:65px"> €</td></tr>`;
-            assetCont.innerHTML += `<h2>${c.sym} Realtime</h2><div class="asset-card"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;"><span><span id="pl-${c.id}" class="badge">0%</span> <span id="ath-${c.id}" class="badge" style="background:rgba(255,255,255,0.08); color:var(--dim); font-size:0.6rem; border:1px solid var(--border);">ATH: --%</span></span><span style="font-size:0.7rem; color:var(--dim)">PRICE: <b id="p-${c.id}" style="color:var(--text)">---</b></span></div><div class="grid-2"><div class="input-box"><span class="label">Menge</span><div contenteditable="true" class="editable" id="q-${c.id}" oninput="updateUI()">${c.q}</div></div><div class="input-box"><span class="label">Buy-In</span><div contenteditable="true" class="editable" id="b-${c.id}" oninput="updateUI()">${c.b}</div></div></div><div class="calc-box" id="calc-${c.id}">...</div><div class="tv-chart" id="tv-${c.id}"></div></div>`;
+            assetCont.innerHTML += `<div class="coin" id="coin-${c.id}" data-name="${c.sym}"><h2>${c.sym} Realtime</h2><div class="asset-card"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;"><span><span id="pl-${c.id}" class="badge">0%</span> <span id="ath-${c.id}" class="badge" style="background:rgba(255,255,255,0.08); color:var(--dim); font-size:0.6rem; border:1px solid var(--border);">ATH: --%</span></span><span style="font-size:0.7rem; color:var(--dim)">PRICE: <b id="p-${c.id}" style="color:var(--text)">---</b></span></div><div class="grid-2"><div class="input-box"><span class="label">Menge</span><div contenteditable="true" class="editable" id="q-${c.id}" oninput="updateUI()">${c.q}</div></div><div class="input-box"><span class="label">Buy-In</span><div contenteditable="true" class="editable" id="b-${c.id}" oninput="updateUI()">${c.b}</div></div></div><div class="calc-box" id="calc-${c.id}">...</div><div class="tv-chart" id="tv-${c.id}"></div></div></div>`;
         });
     }
 
@@ -269,6 +269,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
                 targetHtml = `<div class="target-info">Ziel ${c.target}€: <b>+${req.toFixed(2)}€</b> investieren</div>`;
             }
             document.getElementById(`calc-${c.id}`).innerHTML = `<div>DCA +${dcaInvest.toFixed(0)}€: <b style="color:var(--green)">${dcaNewBI.toFixed(3)}€ Ø</b></div>${targetHtml}`;
+            const wrap = document.getElementById(`coin-${c.id}`); // Werte zum Sortieren
+            if (wrap) { wrap.dataset.v = val; wrap.dataset.e = p > 0 && b > 0 ? q * (p - b) : ""; wrap.dataset.p = p > 0 && b > 0 ? (p - b) / b : ""; }
             const plEl = document.getElementById(`pl-${c.id}`);
             if (p > 0 && b > 0) {
                 const pl = ((p - b) / b * 100).toFixed(1);
@@ -283,6 +285,10 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         tc.innerText = (diff >= 0 ? '+' : '') + diff + "%";
         tc.style.color = diff >= 0 ? "var(--green)" : "var(--red)";
         drawChart(chartLabels, chartData, chartColors);
+        // Sortieren: nicht während du eine Menge oder einen Buy-In tippst (die Karte würde sonst wegspringen)
+        const ac = document.getElementById('asset-container');
+        if (window.APPFX && APPFX.sortBar && !ac.contains(document.activeElement)) APPFX.sortBar({id: 'krypto.coins', list: ac, items: '.coin', at: ac,
+            keys: [['_orig', 'Standard', 'asc', () => 0], ['v', 'Wert', 'desc', el => APPFX.num(el, 'data-v')], ['e', 'Ertrag €', 'desc', el => APPFX.num(el, 'data-e')], ['p', 'Ertrag %', 'desc', el => APPFX.num(el, 'data-p')], ['name', 'Name', 'asc', el => el.dataset.name]]});
     }
 
     function drawChart(labels, data, colors) {
@@ -393,7 +399,7 @@ function liveSearch(input, container, itemSelector, infoEl){
     const hit = t => words.every(w => t.toLowerCase().includes(w));
     let shown = 0, total = 0;
     document.querySelectorAll("#settings-body tr").forEach(tr => { tr.style.display = hit(tr.innerText) ? "" : "none"; });
-    document.querySelectorAll("#asset-container > h2").forEach(h => {
+    document.querySelectorAll("#asset-container > .coin > h2").forEach(h => {
       const card = h.nextElementSibling; total++;
       const ok = hit(h.innerText + " " + (card ? card.innerText : ""));
       h.style.display = ok ? "" : "none"; if(card) card.style.display = ok ? "" : "none"; if(ok) shown++;

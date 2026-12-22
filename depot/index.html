@@ -186,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.27.0";
+const VERSION = "1.28.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -685,6 +685,19 @@ function publishShared(){
 let sharedTimer = null;
 if(window.SharedKurse) SharedKurse.onChange(() => { clearTimeout(sharedTimer); sharedTimer = setTimeout(() => { if(KEY && !$("#app").classList.contains("hidden")) render(); }, 150); });
 
+// Sortier-Knöpfe über den Tabellen (gleicher Baustein wie in den anderen Apps)
+function setupSorts(){
+  const N = a => el => APPFX.num(el, a), T = a => el => el.getAttribute(a) || null;
+  const date = ["d", "Datum", "desc", T("data-d")], name = ["name", "Name", "asc", T("data-name")];
+  const S = (id, keys) => { const t = document.getElementById(id); if(t && t.tBodies[0]) APPFX.sortBar({id: "depot." + id, list: t.tBodies[0], items: "tr:not(:has(th)):not(:has(td[colspan]))", at: t.closest(".tablewrap"), keys}); };
+  S("tDep", [date, ["a", "Betrag", "desc", N("data-a")]]);
+  S("tDivSym", [["a", "Betrag", "desc", N("data-a")], ["n", "Zahlungen", "desc", N("data-n")], name]);
+  S("tFee", [date, ["a", "Betrag", "desc", N("data-a")]]);
+  S("tTax", [date, ["a", "Betrag", "desc", N("data-a")]]);
+  S("tReal", [date, ["e", "Ertrag €", "desc", N("data-e")], ["p", "Ertrag %", "desc", N("data-p")], name]);
+  S("tPlan", [["s", "Summe", "desc", N("data-s")], ["m", "Ø / Monat", "desc", N("data-m")], ["n", "Ausführungen", "desc", N("data-n")], name]);
+  S("tBuys", [date, ["e", "Ertrag €", "desc", N("data-e")], ["p", "Ertrag %", "desc", N("data-p")]]);
+}
 function render(){
   hideTip(true); // festgehaltenes Info-Kästchen gehört zur alten Ansicht
   publishShared();
@@ -697,6 +710,7 @@ function render(){
   if(!STATE.rows.length) return;
   if(current === "depot" && posKey) vPosition(v, posKey);
   else ({uebersicht:vOverview, einzahlungen:vDeposits, ertraege:vIncome, kosten:vCosts, depot:vDepot, sparplaene:vPlans, buchungen:vBookings})[current](v, year);
+  setupSorts();
   $("#searchRow").classList.toggle("hidden", current === "uebersicht" || current === "buchungen");
   applySearch();
 }
@@ -783,8 +797,8 @@ function vDeposits(v){
   v.innerHTML = `<div class="tiles">${tile("Einzahlungen", fmtE(A.deposits), "pos")}${tile("Auszahlungen", fmtE(A.withdrawals), "neg")}${tile("Netto (Überweisungen)", fmtE(A.deposits + A.withdrawals))}${tile("Ausgaben Karte/Lastschrift", fmtE(A.spending), "neg")}${tile("Gekauft inkl. Gebühren", fmtE(A.invested))}${tile("Verkauft", fmtE(A.sold))}</div>
   <div class="card"><h2>Netto-Einzahlungen kumuliert (gesamt)</h2><div id="c1"></div></div>
   <div class="card"><h2>Netto-Einzahlungen pro Monat</h2><div id="c2"></div></div>
-  <div class="card"><h2>Einzelbuchungen</h2><div class="tablewrap fade-x"><table><tr><th>Datum</th><th>Art</th><th>Gegenpartei / Beschreibung</th><th class="n">Betrag</th></tr>
-  ${list.map(r=>`<tr><td>${r.date}</td><td>${KIND_LABEL[r.kind]}</td><td>${esc(r.counterparty||r.description||r.type)}</td><td class="n ${cls(r.amount)}">${fmtE(r.amount)}</td></tr>`).join("")}</table></div></div>`;
+  <div class="card"><h2>Einzelbuchungen</h2><div class="tablewrap fade-x"><table id="tDep"><tr><th>Datum</th><th>Art</th><th>Gegenpartei / Beschreibung</th><th class="n">Betrag</th></tr>
+  ${list.map(r=>`<tr data-d="${r.date}" data-a="${r.amount}"><td>${r.date}</td><td>${KIND_LABEL[r.kind]}</td><td>${esc(r.counterparty||r.description||r.type)}</td><td class="n ${cls(r.amount)}">${fmtE(r.amount)}</td></tr>`).join("")}</table></div></div>`;
   lineChart($("#c1"), pts);
   barChart($("#c2"), yks.map(mLabel), [{name:"Netto", color:"var(--s1)", values:monthly}]);
 }
@@ -796,8 +810,8 @@ function vIncome(v){
   const ys = Object.keys(years).sort();
   v.innerHTML = `<div class="tiles">${tile("Dividenden", fmtE(A.dividends), "pos")}${tile("Zinsen", fmtE(A.interest), "pos")}${tile("Saveback/Prämien", fmtE(A.bonus), "pos")}${tile("Zusammen", fmtE(A.dividends + A.interest + A.bonus), "pos")}</div>
   <div class="card"><h2>Pro Jahr (gesamt)</h2><div id="c1"></div></div>
-  <div class="card"><h2>Dividenden nach Wertpapier</h2><div class="tablewrap fade-x"><table><tr><th>Wertpapier</th><th class="n">Zahlungen</th><th class="n">Steuer</th><th class="n">Betrag</th></tr>
-  ${Object.entries(bySym).sort((a,b)=>b[1].sum-a[1].sum).map(([k,o])=>`<tr><td>${esc(k)}</td><td class="n">${o.n}</td><td class="n">${fmtE(o.tax)}</td><td class="n">${fmtE(o.sum)}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Keine Dividenden im Zeitraum.</td></tr>'}</table></div>
+  <div class="card"><h2>Dividenden nach Wertpapier</h2><div class="tablewrap fade-x"><table id="tDivSym"><tr><th>Wertpapier</th><th class="n">Zahlungen</th><th class="n">Steuer</th><th class="n">Betrag</th></tr>
+  ${Object.entries(bySym).sort((a,b)=>b[1].sum-a[1].sum).map(([k,o])=>`<tr data-a="${o.sum}" data-n="${o.n}" data-name="${esc(k)}"><td>${esc(k)}</td><td class="n">${o.n}</td><td class="n">${fmtE(o.tax)}</td><td class="n">${fmtE(o.sum)}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Keine Dividenden im Zeitraum.</td></tr>'}</table></div>
   <p class="note">„Betrag“ ist die Gutschrift laut Datei, „Steuer“ die Spalte tax. Ob TR die Steuer im Betrag schon abgezogen hat, siehst du am Vergleich mit deiner Dividendenabrechnung.</p></div>`;
   barChart($("#c1"), ys, [{name:"Dividenden", color:"var(--s1)", values:ys.map(y=>years[y].d)},{name:"Zinsen", color:"var(--s2)", values:ys.map(y=>years[y].z)},{name:"Saveback", color:"var(--s3)", values:ys.map(y=>years[y].p)}]);
 }
@@ -811,10 +825,10 @@ function vCosts(v){
   const taxRows = A.yr.filter(r => r.tax || r.kind==="steuer").reverse();
   v.innerHTML = `<div class="tiles">${tile("Gebühren", fmtE(A.fees))}${tile("Steuern (netto gezahlt)", fmtE(A.taxes))}${tile("Gebühren je Kauf/Verkauf", fmtE(A.fees / Math.max(1, A.yr.filter(r=>r.kind==="kauf"||r.kind==="verkauf").length)))}</div>
   <div class="card"><h2>Pro Jahr (gesamt)</h2><div id="c1"></div><p class="note">Steuern: positiv = gezahlt, negativ = Erstattung.</p></div>
-  <div class="card"><h2>Gebühren</h2><div class="tablewrap fade-x"><table><tr><th>Datum</th><th>Art</th><th>Wertpapier / Typ</th><th class="n">Gebühr</th></tr>
-  ${feeRows.map(r=>`<tr><td>${r.date}</td><td>${KIND_LABEL[r.kind]}</td><td>${esc(r.name||r.type)}</td><td class="n">${fmtE(r.fee?Math.abs(r.fee):Math.abs(r.amount))}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Keine.</td></tr>'}</table></div></div>
-  <div class="card"><h2>Steuern</h2><div class="tablewrap fade-x"><table><tr><th>Datum</th><th>Art</th><th>Wertpapier / Typ</th><th class="n">Steuer</th></tr>
-  ${taxRows.map(r=>{const t = r.tax || r.amount; return `<tr><td>${r.date}</td><td>${KIND_LABEL[r.kind]}</td><td>${esc(r.name||r.type)}</td><td class="n ${cls(t)}">${fmtE(t)}</td></tr>`}).join("") || '<tr><td colspan="4" class="muted">Keine.</td></tr>'}</table></div></div>`;
+  <div class="card"><h2>Gebühren</h2><div class="tablewrap fade-x"><table id="tFee"><tr><th>Datum</th><th>Art</th><th>Wertpapier / Typ</th><th class="n">Gebühr</th></tr>
+  ${feeRows.map(r=>`<tr data-d="${r.date}" data-a="${r.fee?Math.abs(r.fee):Math.abs(r.amount)}"><td>${r.date}</td><td>${KIND_LABEL[r.kind]}</td><td>${esc(r.name||r.type)}</td><td class="n">${fmtE(r.fee?Math.abs(r.fee):Math.abs(r.amount))}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Keine.</td></tr>'}</table></div></div>
+  <div class="card"><h2>Steuern</h2><div class="tablewrap fade-x"><table id="tTax"><tr><th>Datum</th><th>Art</th><th>Wertpapier / Typ</th><th class="n">Steuer</th></tr>
+  ${taxRows.map(r=>{const t = r.tax || r.amount; return `<tr data-d="${r.date}" data-a="${Math.abs(t)}"><td>${r.date}</td><td>${KIND_LABEL[r.kind]}</td><td>${esc(r.name||r.type)}</td><td class="n ${cls(t)}">${fmtE(t)}</td></tr>`}).join("") || '<tr><td colspan="4" class="muted">Keine.</td></tr>'}</table></div></div>`;
   barChart($("#c1"), ys, [{name:"Gebühren", color:"var(--s1)", values:ys.map(y=>years[y].f)},{name:"Steuern", color:"var(--s2)", values:ys.map(y=>years[y].t)}]);
 }
 
@@ -844,8 +858,8 @@ function vDepot(v){
     <td class="n">${fmtE(h.value)}</td><td class="n ${cls(pnl)}">${fmtE(pnl)}<br><span class="muted">${h.cost?(pnl/h.cost*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" %":""}</span></td></tr>`}).join("")}</table></div></div>
   <div class="card"><h2>Aufteilung nach Position</h2><div id="h1"></div></div>
   <div class="card"><h2>Aufteilung nach Anlageklasse</h2><div id="h2"></div></div>
-  <div class="card"><h2>Realisierte Gewinne/Verluste (FIFO)</h2><div class="tablewrap fade-x"><table><tr><th>Datum</th><th>Wertpapier</th><th class="n">Stück</th><th class="n">Erlös</th><th class="n">Einstand</th><th class="n">G/V</th></tr>
-  ${A.realized.slice().reverse().map(r=>`<tr><td>${r.date}</td><td><button type="button" class="poslink" data-pos="${esc(r.key)}"><b style="font-weight:500">${esc(r.name)}</b>${luIcon("chevron-right")}</button>${r.incomplete?' <span class="pill">Kauf fehlt in Datei</span>':""}</td><td class="n">${fmtN(r.qty)}</td><td class="n">${fmtE(r.proceeds)}</td><td class="n">${fmtE(r.cost)}</td><td class="n ${cls(r.pnl)}">${fmtE(r.pnl)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Keine Verkäufe im Zeitraum.</td></tr>'}</table></div>
+  <div class="card"><h2>Realisierte Gewinne/Verluste (FIFO)</h2><div class="tablewrap fade-x"><table id="tReal"><tr><th>Datum</th><th>Wertpapier</th><th class="n">Stück</th><th class="n">Erlös</th><th class="n">Einstand</th><th class="n">G/V</th></tr>
+  ${A.realized.slice().reverse().map(r=>`<tr data-d="${r.date}" data-e="${r.pnl}" data-p="${r.cost>0?r.pnl/r.cost:""}" data-name="${esc(r.name)}"><td>${r.date}</td><td><button type="button" class="poslink" data-pos="${esc(r.key)}"><b style="font-weight:500">${esc(r.name)}</b>${luIcon("chevron-right")}</button>${r.incomplete?' <span class="pill">Kauf fehlt in Datei</span>':""}</td><td class="n">${fmtN(r.qty)}</td><td class="n">${fmtE(r.proceeds)}</td><td class="n">${fmtE(r.cost)}</td><td class="n ${cls(r.pnl)}">${fmtE(r.pnl)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Keine Verkäufe im Zeitraum.</td></tr>'}</table></div>
   <p class="note">Vereinfachte Berechnung vor Gebühren und Steuern. Für die Steuererklärung gilt die Jahressteuerbescheinigung von Trade Republic.</p></div>`;
   v.querySelectorAll(".poslink").forEach(b => b.addEventListener("click", () => openPos(b.dataset.pos)));
   $("#posSort").addEventListener("click", e => {
@@ -900,15 +914,15 @@ function vPosition(v, key){
   // jeder Kauf: Kurs damals → heute
   const rowsT = trades.slice().reverse().map(r => {
     const p = pxOf(r), q = Math.abs(r.shares), amt = Math.abs(r.amount) || q * p, fp = x => fmtE(x, x < 10 ? 4 : 2);
-    const head = `<tr><td>${r.date}<br><span class="muted">${kindLab(r)}</span></td><td class="n">${fmtN(q)}</td><td class="n">${p ? fp(p) : "–"}</td>`;
+    const head = `<tr data-d="${r.date}"__DATA__><td>${r.date}<br><span class="muted">${kindLab(r)}</span></td><td class="n">${fmtN(q)}</td><td class="n">${p ? fp(p) : "–"}</td>`;
     if(r.kind === "kauf" && p > 0 && priceNow > 0){
       // je Kauf: damals bezahlt → heute wert, Gewinn/Verlust in € und %
       const paid = amt + Math.abs(r.fee), now = q * priceNow, g = now - paid, d = paid ? g / paid : 0, w = Math.min(100, Math.abs(d) * 100);
-      return head + `<td class="n">${fp(priceNow)}</td><td class="n">${fmtE(paid)}</td><td class="n">${fmtE(now)}</td>
+      return head.replace("__DATA__", ` data-e="${g}" data-p="${d}"`) + `<td class="n">${fp(priceNow)}</td><td class="n">${fmtE(paid)}</td><td class="n">${fmtE(now)}</td>
         <td class="n"><span class="${cls(g)}">${fmtE(g)}</span><br><span class="${cls(g)}" style="font-size:12px">${pct(g, paid)}</span><div class="devbar"><i style="${d >= 0 ? "left:0" : "right:0"};width:${w.toFixed(1)}%;background:var(${d >= 0 ? "--pos" : "--neg"})"></i></div></td></tr>`;
     }
     const noAmt = r.kind === "einbuchung" || r.kind === "ausbuchung";
-    return head + `<td class="n muted">–</td><td class="n">${noAmt ? "–" : fmtE(r.kind === "verkauf" ? amt - Math.abs(r.fee) : amt)}</td><td class="n muted">–</td><td class="n muted">–</td></tr>`;
+    return head.replace("__DATA__", "") + `<td class="n muted">–</td><td class="n">${noAmt ? "–" : fmtE(r.kind === "verkauf" ? amt - Math.abs(r.fee) : amt)}</td><td class="n muted">–</td><td class="n muted">–</td></tr>`;
   }).join("");
   const best = buys.filter(r => pxOf(r) > 0).sort((a, b) => pxOf(a) - pxOf(b));
 
@@ -926,7 +940,7 @@ function vPosition(v, key){
   <div class="card"><h2>Wert und Einstand</h2><div id="posVal"></div><p class="note">Monatsende; ohne Kurs von damals mit deinem letzten Kaufkurs geschätzt.</p></div>
   <div class="card"><h2>Deine Käufe und Verkäufe</h2>
     ${best.length > 1 ? `<p class="note">Günstigster Kauf: ${best[0].date} zu ${fmtE(pxOf(best[0]), pxOf(best[0]) < 10 ? 4 : 2)} · teuerster: ${best[best.length - 1].date} zu ${fmtE(pxOf(best[best.length - 1]), pxOf(best[best.length - 1]) < 10 ? 4 : 2)}</p>` : ""}
-    <div class="tablewrap fade-x"><table><tr><th>Datum</th><th class="n">Stück</th><th class="n">Kurs damals</th><th class="n">Kurs heute</th><th class="n">Bezahlt / Erlös</th><th class="n">Wert heute</th><th class="n">Gewinn/Verlust</th></tr>${rowsT}</table></div>
+    <div class="tablewrap fade-x"><table id="tBuys"><tr><th>Datum</th><th class="n">Stück</th><th class="n">Kurs damals</th><th class="n">Kurs heute</th><th class="n">Bezahlt / Erlös</th><th class="n">Wert heute</th><th class="n">Gewinn/Verlust</th></tr>${rowsT}</table></div>
     <p class="note">Je Kauf: bezahlt (mit Gebühr) gegenüber dem heutigen Wert dieser Stücke. Bei Verkäufen: Verkaufskurs und Erlös.</p></div>
   ${divs.length ? `<div class="card"><h2>Dividenden</h2><div class="tablewrap fade-x"><table><tr><th>Datum</th><th class="n">Betrag</th></tr>${divs.slice().reverse().map(r => `<tr><td>${r.date}</td><td class="n pos">${fmtE(r.amount)}</td></tr>`).join("")}</table></div></div>` : ""}`;
   $("#posBack").addEventListener("click", closePos);
@@ -997,8 +1011,8 @@ function vPlans(v){
   const ks = monthKeys(plan); const monthly = ks.map(k => plan.filter(r => r.date.startsWith(k)).reduce((s,r)=>s+Math.abs(r.amount),0));
   v.innerHTML = `<div class="tiles">${tile("Aktive Sparpläne", rows.filter(r=>r.active).length)}${tile("Ø pro Monat (aktiv)", fmtE(activeSum))}${tile("Gesamt per Sparplan", fmtE(plan.reduce((s,r)=>s+Math.abs(r.amount),0)))}</div>
   <div class="card"><h2>Sparplan-Ausführungen pro Monat</h2><div id="c1"></div></div>
-  <div class="card"><h2>Sparpläne</h2><div class="tablewrap fade-x"><table><tr><th>Wertpapier</th><th>Status</th><th class="n">Ausführungen</th><th class="n">Ø / Monat</th><th class="n">Summe</th><th>Zeitraum</th></tr>
-  ${rows.map(r=>`<tr><td>${esc(r.k)}</td><td><span class="pill">${r.active?"aktiv":"pausiert/beendet"}</span></td><td class="n">${r.n}</td><td class="n">${fmtE(r.perMonth)}</td><td class="n">${fmtE(r.sum)}</td><td>${r.first} – ${r.last}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Keine Sparplan-Buchungen erkannt.</td></tr>'}</table></div>
+  <div class="card"><h2>Sparpläne</h2><div class="tablewrap fade-x"><table id="tPlan"><tr><th>Wertpapier</th><th>Status</th><th class="n">Ausführungen</th><th class="n">Ø / Monat</th><th class="n">Summe</th><th>Zeitraum</th></tr>
+  ${rows.map(r=>`<tr data-s="${r.sum}" data-m="${r.perMonth}" data-n="${r.n}" data-name="${esc(r.k)}"><td>${esc(r.k)}</td><td><span class="pill">${r.active?"aktiv":"pausiert/beendet"}</span></td><td class="n">${r.n}</td><td class="n">${fmtE(r.perMonth)}</td><td class="n">${fmtE(r.sum)}</td><td>${r.first} – ${r.last}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Keine Sparplan-Buchungen erkannt.</td></tr>'}</table></div>
   <p class="note">„Aktiv“ heißt: letzte Ausführung höchstens 40 Tage vor der letzten Buchung in der Datei. Zeitraum ignoriert den Jahresfilter.</p></div>`;
   barChart($("#c1"), ks.map(mLabel), [{name:"Sparplan", color:"var(--s1)", values:monthly}]);
 }

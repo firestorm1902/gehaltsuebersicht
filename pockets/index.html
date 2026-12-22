@@ -112,7 +112,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "6.14.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "6.15.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">
@@ -265,7 +265,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
                 const target = e.pocketId ? state.pockets.find(p => p.id === e.pocketId) : null;
                 const sub = [e.date, e.note ? esc(e.note) : '', target ? `→ ${esc(target.name)}` : ''].filter(Boolean).join(' · ');
                 return `
-                <div class="log-item">
+                <div class="log-item" data-a="${isE ? e.amount : -e.amount}">
                     <div class="details">
                         <div style="font-weight: 600;">${isE ? 'Zinsertrag' : 'Entnahme'}</div>
                         <div class="log-sub">${sub}</div>
@@ -348,7 +348,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         pList.innerHTML = state.pockets.map((p, index) => {
             totalBalance += p.balance;
             return `
-                <div class="item">
+                <div class="item" data-b="${p.balance}" data-m="${p.monthly || 0}" data-name="${esc(p.name)}">
                     <div class="pocket-main">
                         <div class="icon-box">${p.icon}</div>
                         <div class="details">
@@ -377,7 +377,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         hList.innerHTML = state.history.length === 0 ? 
             `<div style="padding: 25px; text-align: center; color: var(--dim); font-size: 0.85rem;">Noch keine Monate abgeschlossen.</div>` :
             state.history.map((h, index) => `
-                <div class="item" style="padding: 14px 20px; flex-direction: row; align-items: center;">
+                <div class="item" data-a="${h.amount}" style="padding: 14px 20px; flex-direction: row; align-items: center;">
                     <div class="details">
                         <div class="name" style="font-size: 0.9rem;">${h.date}</div>
                     </div>
@@ -389,6 +389,12 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         // Number Odometer: Gesamtsaldo rollt Ziffer für Ziffer auf den neuen Wert
         APPFX.odometer(document.getElementById('mainBalance'), totalBalance.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'}));
         renderInterest();
+        // Sortier-Knöpfe (gemeinsamer Baustein aller Apps); ordnet nur die Anzeige, die gespeicherte Reihenfolge bleibt
+        const n = a => el => APPFX.num(el, a);
+        APPFX.sortBar({id: 'pockets.list', list: pList, items: '.item', at: pList, keys: [['_orig', 'Standard', 'asc', () => 0], ['b', 'Betrag', 'desc', n('data-b')], ['m', 'Monatsrate', 'desc', n('data-m')], ['name', 'Name', 'asc', el => el.dataset.name]]});
+        APPFX.sortBar({id: 'pockets.history', list: hList, items: '.item', at: hList, keys: [['_orig', 'Datum', 'asc', () => 0], ['a', 'Betrag', 'desc', n('data-a')]]});
+        const log = document.getElementById('interestLog');
+        APPFX.sortBar({id: 'pockets.interest', list: log, items: '.log-item', at: log, keys: [['_orig', 'Datum', 'asc', () => 0], ['a', 'Betrag', 'desc', n('data-a')]]});
         localStorage.setItem('finanzDataV6', JSON.stringify(state));
     }
 

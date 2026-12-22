@@ -569,6 +569,11 @@
     '.fx-cf-btns button{min-height:50px;border:0;border-radius:14px;font:inherit;font-size:16px;font-weight:650;cursor:pointer}' +
     '.fx-cf-ok{background:var(--cf-neg);color:#fff}.fx-cf-ok.n{background:var(--g-acc,oklch(45% 0.07 203));color:var(--g-on-acc,#fff)}.fx-cf-no{background:var(--cf-btn);color:var(--cf-ink)}' +
     '@media (min-width:600px){.fx-cf{align-items:center}.fx-cf-box{border-radius:22px;max-width:380px;padding-bottom:20px}}' +
+    // Sortier-Leiste über Listen
+    '.fx-sort{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:6px 0 8px;padding:2px 0 4px;scrollbar-width:none}.fx-sort::-webkit-scrollbar{display:none}' +
+    '.fx-sort>span{flex:none;font-size:13px;color:var(--g-mut,var(--mut,#777));margin-right:2px}' +
+    '.fx-sort button{flex:none;min-height:38px;padding:0 12px;font:500 13px var(--g-sans,inherit);background:transparent;color:var(--g-mut,var(--mut,#666));border:1px solid var(--g-rule,var(--rule,rgb(128 128 128 / 0.3)));border-radius:99px;cursor:pointer;white-space:nowrap;transition:background-color .2s,color .2s}' +
+    '.fx-sort button[aria-pressed=true]{background:var(--g-acc,var(--acc,#257de0));color:var(--g-on-acc,#fff);border-color:transparent}' +
     // Prompt 6: Button-Muster (Ladekreis/Haken, Wackeln, federnder Schalter)
     '.fx-busy{display:inline-flex;align-items:center;justify-content:center;gap:6px}.fx-busy[aria-busy=true]{cursor:progress}' +
     '.fx-spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:fxspin .7s linear infinite;flex:none}' +
@@ -805,6 +810,55 @@
       no.focus({ preventScroll: true, focusVisible: !!(window.event && window.event.type === 'keydown') });
     });
   };
+
+  // ===== Sortieren: APPFX.sortBar({ id, list, items, at, keys:[[key, Beschriftung, Richtung('desc'|'asc'), wert(el)]] }) =====
+  // Ordnet die vorhandenen Elemente in der Liste nur neu (Daten und Knöpfe darin bleiben unverändert).
+  // Nochmal auf den aktiven Knopf tippen dreht die Reihenfolge um. Die Wahl bleibt gespeichert.
+  // Fehlt ein Wert (null/leer), steht das Element am Ende.
+  FX.sortBar = function (o) {
+    var list = typeof o.list === 'string' ? document.querySelector(o.list) : o.list;
+    if (!list) return;
+    var keys = o.keys, store = 'sort.' + o.id, st = null;
+    try { st = JSON.parse(localStorage.getItem(store) || 'null'); } catch (e) {}
+    if (!st || !keys.some(function (k) { return k[0] === st.k; })) st = { k: keys[0][0], dir: keys[0][2] || 'desc' };
+    var items = function () { return Array.prototype.filter.call(list.children, function (el) { return el.matches(o.items); }); };
+    if (items().length < 2) return;
+    var at = o.at ? (typeof o.at === 'string' ? document.querySelector(o.at) : o.at) : list;
+    var bar = at && at.previousElementSibling && at.previousElementSibling.classList.contains('fx-sort') ? at.previousElementSibling : null;
+    if (!bar) { bar = document.createElement('div'); bar.className = 'fx-sort'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Sortieren'); at.parentNode.insertBefore(bar, at); }
+    function draw() {
+      bar.innerHTML = '<span aria-hidden="true">Sortieren</span>' + keys.map(function (k) {
+        var on = k[0] === st.k;
+        return '<button type="button" data-k="' + k[0] + '" aria-pressed="' + on + '"' + (on ? ' aria-label="' + k[1] + ', ' + (st.dir === 'asc' ? 'aufsteigend' : 'absteigend') + ' – nochmal tippen zum Umdrehen"' : '') + '>' + k[1] + (on ? (st.dir === 'asc' ? ' ↑' : ' ↓') : '') + '</button>';
+      }).join('');
+    }
+    function apply() {
+      var k = keys.filter(function (x) { return x[0] === st.k; })[0], get = k[3], d = st.dir === 'asc' ? 1 : -1;
+      var arr = items().map(function (el, i) { var v = get(el); return { el: el, v: v === '' || v === undefined || (typeof v === 'number' && !isFinite(v)) ? null : v, i: i }; });
+      if (st.k === '_orig') arr.sort(function (a, b) { return (+a.el.dataset.fxOrd - +b.el.dataset.fxOrd) * d; });
+      else arr.sort(function (a, b) {
+        if (a.v === null || b.v === null) return a.v === null ? (b.v === null ? a.i - b.i : 1) : -1;
+        var c = typeof a.v === 'string' ? a.v.localeCompare(b.v, 'de', { numeric: true }) : a.v - b.v;
+        return c * d || a.i - b.i;
+      });
+      var cur = items(); if (arr.every(function (x, i) { return x.el === cur[i]; })) return; // schon richtig: nichts bewegen (z. B. eingebettete Diagramme laden sonst neu)
+      var after = items().length ? items()[0].previousElementSibling : null; // z. B. Kopfzeile einer Tabelle bleibt oben
+      var frag = document.createDocumentFragment(); arr.forEach(function (x) { frag.appendChild(x.el); });
+      if (after && after.parentNode === list) list.insertBefore(frag, after.nextSibling); else list.insertBefore(frag, list.firstChild);
+    }
+    items().forEach(function (el, i) { if (el.dataset.fxOrd === undefined) el.dataset.fxOrd = i; });
+    bar.onclick = function (e) {
+      var b = e.target.closest('button[data-k]'); if (!b) return;
+      if (b.dataset.k === st.k) st.dir = st.dir === 'asc' ? 'desc' : 'asc';
+      else { var k = keys.filter(function (x) { return x[0] === b.dataset.k; })[0]; st = { k: k[0], dir: k[2] || 'desc' }; }
+      try { localStorage.setItem(store, JSON.stringify(st)); } catch (x) {}
+      FX.haptic(8); draw(); apply(); var nb = bar.querySelector('[aria-pressed=true]'); if (nb) nb.focus({ preventScroll: true });
+      if (o.onSort) o.onSort(st);
+    };
+    draw(); apply();
+  };
+  // Zahl aus einem Attribut (data-…) lesen; leer → null
+  FX.num = function (el, attr) { var v = el.getAttribute(attr); return v === null || v === '' ? null : +v; };
 
   // ===== Prompt 6: Button-Muster =====
   // Muster 1: Ladekreis, dann Haken. APPFX.busy(btn, async () => …). Breite bleibt, doppeltes Tippen ist gesperrt.
