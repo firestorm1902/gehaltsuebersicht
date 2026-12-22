@@ -217,7 +217,8 @@ const welcome = () => `<div class="welcome">${LOGO}
   <h1>Voller Schrank, aber nichts zum Anziehen?</h1>
   <p>Du hast schon alles, was du brauchst. Lass es uns entfalten.</p>
   <button class="btn main" data-a="start">Schrank anlegen</button>
-  <button class="btn" data-a="demos">Mit Beispielschrank testen</button></div>`;
+  <button class="btn" data-a="demos">Mit Beispielschrank testen</button>
+  <button class="link" style="justify-content:center" data-a="backup">Sicherung laden</button></div>`;
 const demoBtns = () => `<div class="stack"><p>Fertig gefüllte Schränke zum Ausprobieren. ${S.items.length ? "<b>Dein jetziger Schrank wird dabei ersetzt.</b>" : ""}</p>
   <button class="btn" data-a="demo" data-v="johanna">Johanna, Studentin in Berlin</button><button class="btn" data-a="demo" data-v="lennard">Lennard, Projektmanager in Köln</button></div>`;
 const profileForm = first => `<form data-f="profile" class="stack" style="gap:18px">
@@ -439,6 +440,34 @@ async function shot(i, me) {
   } catch (e) { toast("Das Bild lässt sich nicht aufbereiten."); }
 }
 
+// ---------- Sicherung ----------
+const lastSave = () => { try { return localStorage.getItem("unfld-gesichert"); } catch (e) { return null; } };
+const savedTxt = () => { const d = lastSave(), n = d ? daysBetween(d, today()) : 0; return d ? `Zuletzt gesichert ${n < 1 ? "heute" : n === 1 ? "gestern" : `vor ${n} Tagen`}.` : "Dein Schrank liegt nur in diesem Browser und ist noch nicht gesichert."; };
+const backupFile = () => new File([pack2file(S, APP_VERSION, today())], `unfld-sicherung-${today()}.json`, {type:"application/json"});
+function download(file) { const u = URL.createObjectURL(file), a = document.createElement("a"); a.href = u; a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000); }
+let bk = null;
+// Bittet den Browser, die Daten bei Platzmangel nicht von sich aus zu löschen
+const keep = () => { try { navigator.storage.persist().catch(() => {}); } catch (e) {} };
+function backupSheet() {
+  sheet("Sicherung", `<div class="stack" style="gap:18px">${S.ready ? `<div class="stack"><p>Speichert Schrank, Fotos, Outfits, Termine, Packliste und Verkäufe in einer Datei. ${savedTxt()}</p>
+  <button class="btn main" data-a="bksave">Sicherung speichern</button><p class="sm mut">Die Datei enthält deine Fotos und Termine. Bewahre sie an einem sicheren Ort auf, zum Beispiel in deiner Cloud.</p></div>` : ""}
+  <div class="stack">${S.ready ? "<h3>Sicherung laden</h3>" : "<p>Lade die Datei, die du auf einem anderen Gerät oder in einem anderen Browser gespeichert hast.</p>"}
+  <label class="btn${S.ready ? "" : " main"}">Datei wählen<input type="file" data-c="bkfile" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" id="bkerr" role="alert" hidden></p></div></div>`, {onClose() { bk = null; }});
+}
+async function gotBackup(f) {
+  const err = t => { const e = $("#bkerr"); if (e) { e.textContent = t; e.hidden = false; shake(e); } };
+  if (f.size > 3e7) return err("Diese Datei ist zu groß.");
+  let r = null; try { r = readBackup(await f.text(), fresh()); } catch (e) {}
+  if (!$("#bkerr")) return;
+  if (!r) return err("Das ist keine Sicherung von unfld. Die Datei heißt meist unfld-sicherung und endet auf .json.");
+  const n = r.S.items.length, ph = r.S.items.filter(i => i.photo).length, tl = x => `${x} ${x === 1 ? "Teil" : "Teile"}`;
+  sheet("Sicherung laden?", `<div class="stack" style="gap:18px"><p>${r.date ? `Vom ${new Date(r.date + "T12:00").toLocaleDateString("de-DE", {day:"numeric", month:"long", year:"numeric"})}: ` : ""}${tl(n)}${ph ? `, davon ${ph} mit eigenem Foto` : ""}.</p>
+  ${r.lost > 0 ? `<div class="note">${tl(r.lost)} in der Datei ${r.lost === 1 ? "ist" : "sind"} nicht lesbar und ${r.lost === 1 ? "fehlt" : "fehlen"}.</div>` : ""}
+  ${S.ready ? `<p><b>Dein jetziger Schrank mit ${S.items.length === 1 ? "1 Teil" : S.items.length + " Teilen"} wird ersetzt.</b></p>` : ""}
+  <button class="btn main" data-a="bkload">${S.ready ? "Ersetzen" : "Laden"}</button><button class="btn" data-a="close">Abbrechen</button></div>`, {onClose() { bk = null; }});
+  bk = r;
+}
+
 // ---------- Kalender ----------
 const calDate = d => new Date(d + "T12:00").toLocaleDateString("de-DE", {weekday:"short", day:"numeric", month:"numeric"});
 function calSheet() {
@@ -493,7 +522,7 @@ async function makePack(f, err, ok) {
 const A = {
   tab(b) { if (b.dataset.v === U.tab) $("#view").scrollTo({top:0, behavior:calm() ? "auto" : "smooth"}); else go(b.dataset.v); }, close:() => closeSheet(), camon:() => camOn(), undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
   start() { sheet("Kurz zu dir", profileForm(true)); }, demos() { sheet("Beispielschrank", demoBtns()); }, demo:b => loadDemo(b.dataset.v),
-  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><label class="chk"><input type="checkbox" data-c="sound"${S.sound ? " checked" : ""}><span style="text-decoration:none;color:inherit">Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
+  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input type="checkbox" data-c="sound"${S.sound ? " checked" : ""}><span style="text-decoration:none;color:inherit">Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
   holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
@@ -513,15 +542,22 @@ const A = {
     busy(b, true); const r = await upd.check(); if (!b.isConnected) return; busy(b, false);
     toast(r === null ? "Gerade keine Verbindung. Versuche es später noch einmal." : r ? "Neue Version wird geladen" : "Du hast die neueste Version"); if (r) closeSheet();
   },
+  backup:() => backupSheet(),
+  bksave() { download(backupFile()); try { localStorage.setItem("unfld-gesichert", today()); } catch (e) {} keep(); closeSheet(); toast("Sicherung gespeichert"); },
+  bkload() {
+    if (!bk) return; const old = S, raw = JSON.stringify(old); S = bk.S; const ok = save(); if (!ok) { S = old; return; }
+    const back = () => { S = JSON.parse(raw); save(); U.day = 0; U.cat = "alle"; go("heute"); if (!S.ready) render(); loadWeather(); };
+    U.sim = null; U.day = 0; U.cat = "alle"; closeSheet(); keep(); go("schrank"); loadWeather(); toast("Sicherung geladen", back);
+  },
   cal:() => calSheet(), calclear() { setCal("Kalender entfernt", () => { S.cal = null; }); },
-  imgsave() { if (!ls || !ls.file) return; const u = URL.createObjectURL(ls.file), a = document.createElement("a"); a.href = u; a.download = ls.file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000); toast("Bild gespeichert"); },
+  imgsave() { if (!ls || !ls.file) return; download(ls.file); toast("Bild gespeichert"); },
   async imgshare() { if (!ls || !ls.file) return; try { await navigator.share({files:[ls.file], title:$("#lst").value}); } catch (e) { if (e.name !== "AbortError") toast("Teilen klappt hier nicht. Speichere das Bild stattdessen."); } },
   weather() { const w = U.sim || {temp:Math.round(dayWeather(addDays(today(), U.day)).temp), wet:dayWeather(addDays(today(), U.day)).wet}; sheet("Wetter ausprobieren", `<form data-f="sim" class="stack" style="gap:18px"><p>Stell ein Wetter ein und sieh, wie sich dein Outfit ändert.</p><label class="field"><span>Gefühlt <output id="simt">${w.temp}</output> °C</span><input type="range" name="temp" min="-8" max="34" value="${w.temp}" data-c="simt"></label><label class="chk"><input type="checkbox" name="wet"${w.wet ? " checked" : ""}><span style="text-decoration:none;color:inherit">Es regnet</span></label><button class="btn main">Outfit anpassen</button><button type="button" class="btn" data-a="real">Echtes Wetter nutzen</button></form>`); },
   real() { U.sim = null; closeSheet(); clearOpen(); if (S.profile.lat === null) { toast("Trag im Profil deinen Ort ein."); render(); } else { U.unfold = true; render(); loadWeather(); } },
   swcol(b) { if (sw.m.fly) return; const k = b.dataset.v, i = sw.cols.indexOf(k); if (i >= 0) sw.cols.splice(i, 1); else sw.cols.push(k); if (!sw.cols.length) sw.cols = [k]; drawCard(); $(`#sw [data-v="${k}"]`).focus(); },
   swyes:() => decide(true), swno:() => decide(false),
   swundo() { if (sw.m && sw.m.fly) sw.m.fly(); if (!sw.n) return; const ids = sw.log.pop(); S.items = S.items.filter(i => !ids.includes(i.id)); sw.n--; sw.cols = null; drawCard(); },
-  swdone() { if (sw && sw.m && sw.m.fly) sw.m.fly(); S.ready = true; save(); go("heute"); },
+  swdone() { if (sw && sw.m && sw.m.fly) sw.m.fly(); S.ready = true; save(); keep(); go("heute"); },
   dpp:b => showDpp(b.dataset.v),
   dppadd(b) { const {impact, ...d} = DPP[b.dataset.v]; addItem({...d, impact}); save(); closeSheet(); if (S.ready) go("schrank"); toast(`${d.name} hängt jetzt in deinem Schrank`); },
   phsave() { const t = byId(ph.target), sell = ph.sell; if (!t) return; const old = t.photo; t.photo = ph.url; if (!save()) { t.photo = old; return; } render(); sell ? sellSheet(t.id) : itemSheet(t.id); },
@@ -561,6 +597,7 @@ document.addEventListener("change", e => {
   const el = e.target, c = el.dataset.c;
   if (c === "file" && el.files[0]) gotFile(el.files[0]);
   if (c === "calfile" && el.files[0]) { gotCal(el.files[0]); el.value = ""; }
+  if (c === "bkfile" && el.files[0]) { gotBackup(el.files[0]); el.value = ""; }
   if (c === "sound") { S.sound = el.checked; save(); if (S.sound) pling(); }
   if (c === "cut" && ph) { ph.cut = el.checked; process(); $("#phimg").src = ph.url; }
   if (c === "last" && el.value) { const i = byId(el.dataset.id); i.last = addDays(today(), -el.value); if (el.value === "0") i.wears++; save(); render(); itemSheet(i.id); }

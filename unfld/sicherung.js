@@ -1,0 +1,37 @@
+// Sicherung: Schrank als Datei speichern und wieder laden. Ohne DOM, damit separat testbar.
+// Beim Laden wird nur übernommen, was hier geprüft ist. Neue Felder im Speicherstand müssen auch hier ergänzt werden.
+"use strict";
+const pack2file = (S, version, date) => JSON.stringify({app:"unfld", version, date, data:S});
+function readBackup(text, blank) {
+  let f; try { f = JSON.parse(text); } catch (e) { return null; }
+  const r = f && f.app === "unfld" && f.data; if (!r || typeof r !== "object" || !Array.isArray(r.items)) return null;
+  const has = (o, k) => typeof k === "string" && Object.hasOwn(o, k), str = (v, n = 200) => typeof v === "string" ? v.slice(0, n) : "", arr = v => Array.isArray(v) ? v : [], obj = v => v && typeof v === "object" ? v : {};
+  const day = v => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(Date.parse(v)) ? v : null, num = (v, lo, hi, d) => typeof v === "number" && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d, int = (v, lo, hi, d) => Math.round(num(v, lo, hi, d));
+  const S = blank, ids = new Set();
+  for (const i of r.items.slice(0, 3000).map(obj)) {
+    if (!has(TYPES, i.type) || !has(COLORS, i.color) || typeof i.id !== "string" || !/^[\w-]{1,40}$/.test(i.id) || ids.has(i.id)) continue;
+    const o = {id:i.id, type:i.type, color:i.color, added:day(i.added) || day(f.date) || iso(new Date()), last:day(i.last), wears:int(i.wears, 0, 99999, 0)};
+    for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (str(i[k])) o[k] = str(i[k]);
+    if (typeof i.photo === "string" && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(i.photo)) o.photo = i.photo;
+    ids.add(o.id); S.items.push(o);
+  }
+  const own = v => arr(v).filter(x => ids.has(x)), occ = v => has(OCCS, v) ? v : "freizeit";
+  const p = obj(r.profile), at = typeof p.lat === "number" && typeof p.lon === "number";
+  S.profile = {name:str(p.name, 30), city:at ? str(p.city, 60) : "", lat:at ? num(p.lat, -90, 90, null) : null, lon:at ? num(p.lon, -180, 180, null) : null, style:has(STYLES, p.style) ? p.style : "minimal"};
+  S.occ = occ(r.occ); S.sound = r.sound !== false; S.ready = true;
+  for (const [d, x] of Object.entries(obj(r.plans)).slice(0, 4000)) {
+    if (!day(d)) continue; const l = obj(x);
+    S.plans[d] = {occ:occ(l.occ), idx:int(l.idx, 0, 9999, 0), ids:Array.isArray(l.ids) ? own(l.ids) : null};
+    if (l.ids && S.plans[d].ids.length < l.ids.length) S.plans[d].ids = null;
+    if (ids.has(l.must)) S.plans[d].must = l.must; if (l.worn) S.plans[d].worn = true;
+  }
+  S.sold = arr(r.sold).slice(0, 5000).map(obj).map(x => ({name:str(x.name, 80), price:int(x.price, 0, 99999, 0), date:day(x.date)}));
+  if (r.cal && Array.isArray(r.cal.events)) {
+    S.cal = {events:r.cal.events.slice(0, 500).map(obj).filter(e => day(e.date)).map(e => ({date:e.date, time:/^\d\d:\d\d$/.test(e.time) ? e.time : null, title:str(e.title, 80) || "Termin"}))};
+    if (r.cal.demo) S.cal.demo = true;
+  }
+  const t = r.pack && obj(r.pack);
+  if (t && has(PACK_MODES, t.mode)) S.pack = {occ:occ(t.occ), mode:t.mode, gear:has(GEAR, t.gear) ? t.gear : "wandern", days:int(t.days, 1, 21, 1), dest:str(t.dest, 60), clim:["auto", "warm", "mild", "kalt"].includes(t.clim) ? t.clim : "auto", start:day(t.start) || "",
+    looks:arr(t.looks).slice(0, 21).map(own).filter(l => l.length), ids:own(t.ids), extra:arr(t.extra).slice(0, 60).map(x => str(x, 80)).filter(Boolean), wxTxt:str(t.wxTxt), done:arr(t.done).slice(0, 400).map(x => str(x, 80))};
+  return {S, date:day(f.date), lost:r.items.length - S.items.length};
+}
