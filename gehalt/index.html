@@ -78,6 +78,15 @@ button.danger{border-color:var(--neg);color:var(--neg);background:transparent}
 .wt .fld{font-size:13px}.wt .fld input{text-align:right}
 button.info{min-height:22px;min-width:22px;width:22px;height:22px;padding:0;border-radius:50%;font:600 13px Inter,system-ui,sans-serif;background:var(--soft);color:var(--acc);border:1px solid var(--rule);flex:none;position:relative}
 button.info::after{content:"";position:absolute;inset:-10px}
+.pview{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
+.pview-h{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 85%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.pview-h b{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pview-h button{min-width:44px;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.pview-h button .ico{width:20px;height:20px}
+.pview-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 12px calc(24px + env(safe-area-inset-bottom));background:var(--soft)}
+.pview-b canvas{display:block;margin:0 auto 12px;width:100%;max-width:900px;height:auto;background:#fff;border-radius:4px;box-shadow:0 1px 4px rgb(0 0 0 / 0.15)}
+.pview-b.zoom canvas{width:200%;max-width:none}
+.pview-b .hint{text-align:center;margin-top:40px}
 .hsheet{position:fixed;inset:0;background:color-mix(in srgb,#000 40%,transparent);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .hbox{background:var(--raised);color:var(--ink);width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:18px 20px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgb(0 0 0 / 0.25),var(--edge)}
 .hhead{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:18px}.hbox p{margin:10px 0 0;line-height:1.55}
@@ -209,7 +218,7 @@ APPFX.overlay('#helpSheet', { panel: '.hbox', open: el => !el.hidden, close: el 
 </section>
 
 <section class="band" id="anaBand" style="border-top:1px solid var(--rule)" hidden>
-  <div class="ana-h"><h2 style="margin:0">Abrechnung analysiert</h2><select id="anaSel" aria-label="Abrechnungsmonat"></select></div>
+  <div class="ana-h"><h2 style="margin:0">Abrechnung analysiert</h2><div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="ghost" id="anaPdf" hidden>PDF öffnen</button><select id="anaSel" aria-label="Abrechnungsmonat"></select></div></div><p class="hint" id="anaNoPdf" hidden style="margin:0 0 8px">Für diesen Monat ist keine PDF gespeichert. Lade die Abrechnung noch einmal hoch, dann kannst du sie hier öffnen.</p>
   <div id="ana"></div>
 </section>
 
@@ -240,6 +249,7 @@ APPFX.overlay('#helpSheet', { panel: '.hbox', open: el => !el.hidden, close: el 
 </main>
 <div class="upd" id="upd"><span>Neue Version verfügbar</span><button type="button" id="updBtn">Neu laden</button></div>
 <div id="helpSheet" class="hsheet" hidden><div class="hbox" role="dialog" aria-modal="true" aria-labelledby="hsT"><div class="hhead"><b id="hsT"></b><button type="button" class="mini" id="hsClose" aria-label="Schließen">✕</button></div><p id="hsX"></p></div></div>
+<div id="pdfView" class="pview" role="dialog" aria-modal="true" aria-labelledby="pvT" hidden><div class="pview-h"><button type="button" id="pvClose" aria-label="Schließen"></button><b id="pvT"></b><button type="button" id="pvZoom" aria-label="Vergrößern" aria-pressed="false"></button><button type="button" id="pvShare" aria-label="Teilen oder speichern"></button></div><div class="pview-b" id="pvB"></div></div>
 <div class="toast" id="toast"><span id="toastMsg"></span><button type="button" id="undoBtn">Rückgängig</button></div>
 
 <script src="slip.js"></script>
@@ -251,8 +261,9 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.31.0';
+const VERSION='1.32.0';
 const CHANGELOG=[
+  ['1.32.0','22.12.2026','Original-PDF pro Monat ansehen: Hochgeladene Abrechnungen werden verschlüsselt auf dem Gerät gespeichert und lassen sich über „PDF“ in der Liste oder „PDF öffnen“ in der Analyse anzeigen, vergrößern und teilen.'],
   ['1.31.0','19.12.2026','Falsche PIN: Feld wackelt kurz. „JSON kopieren“ zeigt im Button „Kopiert“. Häkchen im Netto-Rechner und bei der Sparquote sind jetzt Schalter.'],
   ['1.30.0','19.12.2026','Rückfrage beim Ausschalten der PIN-Sperre im neuen App-Dialog statt im Browser-Fenster.'],
   ['1.29.0','19.12.2026','Rückfrage beim Löschen als eigenes Fenster im App-Design statt Browser-Meldung.'],
@@ -321,11 +332,20 @@ function vLoad(){try{const v=JSON.parse(localStorage.getItem(VKEY)||'null');retu
 const pinOn=()=>!!(vault&&vault.pin);
 function vStore(){localStorage.setItem(VKEY,JSON.stringify(vault))}
 async function wrapPin(pin){const salt=rnd(16);const k=await pinKey(pin,salt,ITER);vault.pin={salt:b64(salt),iter:ITER,...await seal(k,dekRaw)}}
-async function useDek(raw){if(vault.bio){delete vault.bio;try{vStore()}catch(e){}}dekRaw=raw;dek=await aes(raw);const o=JSON.parse(td.decode(await unseal(dek,vault.data)))||{};if(o.v===2){data=o.m||{};slips=o.s||{};opts=Object.assign({...OPTD},o.o||{})}else{data=o;slips={}}}
+async function useDek(raw){if(vault.bio){delete vault.bio;try{vStore()}catch(e){}}dekRaw=raw;dek=await aes(raw);const o=JSON.parse(td.decode(await unseal(dek,vault.data)))||{};if(o.v===2){data=o.m||{};slips=o.s||{};opts=Object.assign({...OPTD},o.o||{})}else{data=o;slips={}}await pdfLoadKeys()}
 function lsSave(){
   if(!dek)return;const snap=JSON.stringify({v:2,m:data,s:slips,o:opts});
   saveQ=saveQ.then(async()=>{vault.data=await seal(dek,te.encode(snap));vStore()}).catch(()=>toast('Speichern fehlgeschlagen'));
 }
+
+/* ---------- Original-PDFs: verschlüsselt (gleicher Datenschlüssel wie die Werte) in IndexedDB, nur auf diesem Gerät ---------- */
+let pdfKeys=new Set();
+const pdfDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('gehalt-pdf',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function pdfTx(mode,fn){const db=await pdfDB();return new Promise((ok,no)=>{const t=db.transaction('p',mode);const st=t.objectStore('p');const r=fn(st);t.oncomplete=()=>{db.close();ok(r&&r.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}})}
+async function pdfPut(k,bytes,name){if(!dek)return;const iv=rnd(12);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},dek,bytes);await pdfTx('readwrite',st=>st.put({iv,ct,name,ts:Date.now()},k));pdfKeys.add(k)}
+async function pdfGet(k){const o=await pdfTx('readonly',st=>st.get(k));if(!o||!dek)return null;return{name:o.name,bytes:new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:o.iv},dek,o.ct))}}
+async function pdfLoadKeys(){try{pdfKeys=new Set(await pdfTx('readonly',st=>st.getAllKeys()))}catch(e){pdfKeys=new Set()}}
+async function pdfClear(){pdfKeys=new Set();try{await pdfTx('readwrite',st=>st.clear())}catch(e){}}
 
 async function put(k,v){data[k]=v;lsSave();render()}
 async function del(k){delete data[k];lsSave();render()}
@@ -394,7 +414,7 @@ function years(){
 function list(){
   const ks=sorted().reverse();
   if(!ks.length){$('list').innerHTML='<div class="empty">Trage deinen ersten Monat oben ein.</div>';return}
-  $('list').innerHTML=`<table><thead><tr><th>Monat</th><th>${vN()}</th><th class="list-d">zum Vormonat</th><th></th></tr></thead><tbody>${ks.map((k,j)=>{const p=ks[j+1];const v=data[k];const d=p?v-data[p]:null;return`<tr><td>${labLong(k)}</td><td>${eur.format(v)}</td><td class="list-d ${d==null?'':d>=0?'up':'dn'}">${d==null?'–':(d>=0?'+':'')+eur.format(d)}</td><td class="act"><div class="row" style="gap:6px;flex-wrap:nowrap">${slips[k]?`<button class="mini" data-a="${k}" aria-label="Abrechnung ${labLong(k)} anzeigen">PDF</button>`:''}<button class="mini" data-e="${k}" aria-label="${labLong(k)} bearbeiten">${luIcon('pencil')}</button><button class="mini" data-d="${k}" aria-label="${labLong(k)} löschen">${luIcon('x')}</button></div></td></tr>`}).join('')}</tbody></table>`;
+  $('list').innerHTML=`<table><thead><tr><th>Monat</th><th>${vN()}</th><th class="list-d">zum Vormonat</th><th></th></tr></thead><tbody>${ks.map((k,j)=>{const p=ks[j+1];const v=data[k];const d=p?v-data[p]:null;return`<tr><td>${labLong(k)}</td><td>${eur.format(v)}</td><td class="list-d ${d==null?'':d>=0?'up':'dn'}">${d==null?'–':(d>=0?'+':'')+eur.format(d)}</td><td class="act"><div class="row" style="gap:6px;flex-wrap:nowrap">${pdfKeys.has(k)?`<button class="mini" data-pdf="${k}" aria-label="PDF ${labLong(k)} öffnen">PDF</button>`:slips[k]?`<button class="mini" data-a="${k}" aria-label="Abrechnung ${labLong(k)} analysiert anzeigen">${luIcon('receipt')}</button>`:''}<button class="mini" data-e="${k}" aria-label="${labLong(k)} bearbeiten">${luIcon('pencil')}</button><button class="mini" data-d="${k}" aria-label="${labLong(k)} löschen">${luIcon('x')}</button></div></td></tr>`}).join('')}</tbody></table>`;
 }
 function seedBox(){
   $('seedBox').innerHTML=sorted().length?'':`<div class="empty" style="margin-top:16px;text-align:left"><p style="margin:0">Noch keine Daten. Lade deine Verdienstabrechnungen als PDF hoch – du kannst mehrere auf einmal auswählen.</p></div>`;
@@ -422,6 +442,7 @@ $('list').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.e){const k=b.dataset.e;$('fMonth').value=k;$('fVal').value=String(data[k]).replace('.',',');hint();$('form').scrollIntoView({behavior:'smooth',block:'center'});$('fVal').focus({preventScroll:true})}
   if(b.dataset.a){anaMonth=b.dataset.a;ana();$('anaBand').scrollIntoView({behavior:'smooth'})}
+  if(b.dataset.pdf)openPdf(b.dataset.pdf);
   if(b.dataset.d){const k=b.dataset.d;if(!await APPFX.confirm({title:labLong(k)+' löschen?',text:'Der Monatswert wird entfernt. Du kannst das danach noch 5 Sekunden rückgängig machen.'}))return;lastDel={k,v:data[k]};const rows=()=>[...document.querySelectorAll('#list tbody tr')].map(tr=>[(tr.querySelector('[data-d]')||{}).dataset?.d,tr]).filter(x=>x[0]);
     // Delete Collapse: Zeile gleitet weg, die übrigen rücken sanft nach
     APPFX.removeAndClose(b.closest('tr'),rows,async()=>{try{await del(k);toast(labLong(k)+' gelöscht',true)}catch(x){err(x)}})}
@@ -455,7 +476,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const E=v=>esc(eur.format(v||0));
 const P=v=>new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1}).format(v||0);
 const FIELDS={auszahlung:['Auszahlung / Überweisung','was auf dem Konto ankommt'],netto:['Netto','nach Steuer und Sozialversicherung, vor Jobrad, bAV, Kantine'],summeLfd:['Summe lfd. Monat','Auszahlung ohne Nachzahlungen aus Vormonaten']};
-let pending=[],pendBad=[],pendDup=0;
+let pending=[],pendBad=[],pendDup=0,pendPdf={};
 const loadScript=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.append(sc)});
 async function loadPdfjs(){
   if(window.pdfjsLib)return window.pdfjsLib;
@@ -478,10 +499,10 @@ async function ingest(files){
       }catch(x){pendBad.push(f.name)}
     }else jobs.push({name:f.name,get:async()=>new Uint8Array(await f.arrayBuffer())});
   }
-  const byMonth={};pendDup=0;
+  const byMonth={};pendDup=0;pendPdf={};
   for(let i=0;i<jobs.length;i++){
     const j=jobs[i];prog(`Lese ${i+1} von ${jobs.length}: ${j.name}`);const pb=$('pbar');if(pb)pb.style.width=(i/jobs.length*100)+'%';
-    try{const r=await Slip.parsePdf(lib,await j.get());if(r&&KEY.test(r.month)){if(byMonth[r.month])pendDup++;byMonth[r.month]=r}else pendBad.push(j.name)}catch(x){pendBad.push(j.name)}
+    try{const u=await j.get();const r=await Slip.parsePdf(lib,u.slice());if(r&&KEY.test(r.month)){if(byMonth[r.month])pendDup++;byMonth[r.month]=r;pendPdf[r.month]={bytes:u,name:j.name}}else pendBad.push(j.name)}catch(x){pendBad.push(j.name)}
   }
   pending=Object.values(byMonth).sort((a,b)=>a.month<b.month?-1:1);showPending();
 }
@@ -519,12 +540,47 @@ function showPending(){
     const f=(document.querySelector('input[name=fld]:checked')||{}).value||'auszahlung';opts.field=f;
     for(const p of pending){slips[p.month]=p;const v=p[f]??p.auszahlung;if(typeof v==='number')data[p.month]=Math.round(v*100)/100}
     anaMonth=pending[pending.length-1].month;const n=pending.length;pending=[];$('pdfPrev').innerHTML='';
+    const pp=pendPdf;pendPdf={};
     lsSave();render();$('fMonth').value=nextMonth();hint();toast(n===1?'Abrechnung übernommen':n+' Abrechnungen übernommen');
+    (async()=>{let bad=0;for(const[k,o]of Object.entries(pp)){try{await pdfPut(k,o.bytes,o.name)}catch(e){bad++}}render();if(bad)toast(bad+' PDF(s) konnten nicht gespeichert werden')})();
     $('anaBand').scrollIntoView({behavior:'smooth'});
   };
-  $('pdfNo').onclick=()=>{pending=[];$('pdfPrev').innerHTML=''};
+  $('pdfNo').onclick=()=>{pending=[];pendPdf={};$('pdfPrev').innerHTML=''};
 }
 $('anaSel').addEventListener('change',e=>{anaMonth=e.target.value;ana()});
+/* ---------- PDF ansehen: Seiten mit pdf.js als Bilder, damit es auch in der Home-Bildschirm-App klappt ---------- */
+let pvCur=null,pvRun=0;
+$('pvClose').innerHTML=luIcon('x');$('pvZoom').innerHTML=luIcon('zoom-in');$('pvShare').innerHTML=luIcon('share');
+$('anaPdf').addEventListener('click',()=>openPdf(anaMonth));
+async function openPdf(k){
+  const run=++pvRun,B=$('pvB');
+  $('pvT').textContent='Abrechnung '+labLong(k);B.innerHTML='<p class="hint">PDF wird geladen …</p>';B.classList.remove('zoom');$('pvZoom').setAttribute('aria-pressed','false');$('pvZoom').innerHTML=luIcon('zoom-in');
+  $('pdfView').hidden=false;document.documentElement.style.overflow='hidden';document.documentElement.classList.add('fx-ov-open');$('pvClose').focus({preventScroll:true});
+  try{
+    const [o,lib]=await Promise.all([pdfGet(k),loadPdfjs()]);
+    if(run!==pvRun)return;
+    if(!o){B.innerHTML='<p class="hint">Keine PDF für diesen Monat gespeichert.</p>';return}
+    pvCur={k,name:o.name||('Abrechnung_'+k+'.pdf'),bytes:o.bytes};
+    const doc=await lib.getDocument({data:o.bytes.slice()}).promise;B.innerHTML='';
+    const w=Math.min(B.clientWidth-24,900)*2,dpr=Math.min(window.devicePixelRatio||1,2);
+    for(let i=1;i<=doc.numPages;i++){
+      if(run!==pvRun)return;
+      const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/v0.width*dpr/2});
+      const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);c.setAttribute('role','img');c.setAttribute('aria-label','Seite '+i+' von '+doc.numPages);
+      B.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    }
+    doc.destroy&&doc.destroy();
+  }catch(e){if(run===pvRun)B.innerHTML='<p class="hint">PDF konnte nicht geöffnet werden.</p>'}
+}
+function closePdf(){pvRun++;pvCur=null;$('pdfView').hidden=true;$('pvB').innerHTML='';document.documentElement.style.overflow='';document.documentElement.classList.remove('fx-ov-open')}
+$('pvClose').addEventListener('click',closePdf);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pdfView').hidden)closePdf()});
+$('pvZoom').addEventListener('click',()=>{const z=$('pvB').classList.toggle('zoom');$('pvZoom').setAttribute('aria-pressed',String(z));$('pvZoom').setAttribute('aria-label',z?'Verkleinern':'Vergrößern');swapIcon($('pvZoom').querySelector('svg'),z?'zoom-out':'zoom-in')});
+$('pvShare').addEventListener('click',async()=>{
+  if(!pvCur)return;const f=new File([pvCur.bytes],pvCur.name.replace(/[^\w.\- äöüÄÖÜß]/g,'_'),{type:'application/pdf'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:$('pvT').textContent});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+});
 function alloc(s){
   const sp=new Set((s.special||[]).map(x=>x.name));
   const SPX=/urlaubsgeld|weihnacht|t-zug|zusatzgeld|sonderz|prämie|praemie|bonus|erfolgsbet|einmal|jubil|13\./i;
@@ -549,6 +605,7 @@ function ana(){
   $('anaBand').hidden=!ms.length;if(!ms.length){$('ana').innerHTML='';return}
   if(!ms.includes(anaMonth))anaMonth=ms[ms.length-1];
   $('anaSel').innerHTML=ms.slice().reverse().map(k=>`<option value="${k}" ${k===anaMonth?'selected':''}>${esc(labLong(k))}</option>`).join('');
+  $('anaPdf').hidden=!pdfKeys.has(anaMonth);$('anaNoPdf').hidden=pdfKeys.has(anaMonth);
   const s=slips[anaMonth];const pi=ms.indexOf(anaMonth);const pv=pi>0?slips[ms[pi-1]]:null;
   const B=s.brutto||0,sv=s.sv||{},svT=s.svTotal||0,tax=s.tax||0,afterSum=(s.after||[]).reduce((a,b)=>a+(b.amount||0),0);
   const DED='var(--neg)',TOT='var(--acc)',PLUS='color-mix(in srgb,var(--acc) 55%,transparent)';
@@ -1702,7 +1759,7 @@ const gbox=$('gbox');let fails=0,blockUntil=0,hideT=0,hiddenAt=0;
 const LOCK='<div class="lockic">'+luIcon('lock','ico-b')+'</div>';
 const gerr=t=>{const e=$('gerr');if(e)e.textContent=t};
 function showApp(){$('gate').hidden=true;$('app').hidden=false;$('fMonth').value=nextMonth();render();secInfo();$('status').textContent=pinOn()?'Verschlüsselt auf diesem Gerät gespeichert.':'Auf diesem Gerät gespeichert (ohne PIN-Sperre).';window.scrollTo(0,0)}
-function lock(){if(!dek||!pinOn())return;data={};slips={};pending=[];$('pdfPrev').innerHTML='';dekRaw=null;dek=null;for(const id of['fVal','io','np1','np2'])$(id).value='';render();$('app').hidden=true;$('gate').hidden=false;lockView(false)}
+function lock(){if(!dek||!pinOn())return;data={};slips={};pending=[];pendPdf={};closePdf();$('pdfPrev').innerHTML='';dekRaw=null;dek=null;for(const id of['fVal','io','np1','np2'])$(id).value='';render();$('app').hidden=true;$('gate').hidden=false;lockView(false)}
 function setupView(){
   // Standard: ohne PIN-Sperre starten. Die PIN lässt sich unter „Sicherheit“ einschalten.
   let old={};try{old=JSON.parse(localStorage.getItem('gehalt')||'{}')||{}}catch(e){}
@@ -1752,7 +1809,7 @@ $('pinOff').addEventListener('click',async()=>{
 let wipeArm=0;
 $('wipeBtn').addEventListener('click',()=>{
   if(Date.now()-wipeArm>4000){wipeArm=Date.now();$('wipeBtn').textContent='Wirklich? Nochmal tippen zum Löschen';setTimeout(()=>{$('wipeBtn').textContent='Alle Daten löschen'},4000);return}
-  localStorage.removeItem(VKEY);localStorage.removeItem('gehalt');vault=null;data={};slips={};dek=null;dekRaw=null;render();
+  localStorage.removeItem(VKEY);localStorage.removeItem('gehalt');pdfClear();vault=null;data={};slips={};dek=null;dekRaw=null;render();
   $('app').hidden=true;$('gate').hidden=false;setupView();
 });
 document.addEventListener('visibilitychange',()=>{
