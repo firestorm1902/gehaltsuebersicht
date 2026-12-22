@@ -78,11 +78,41 @@ td:first-child{white-space:nowrap}
   .tablewrap td:empty{display:none}
   .tablewrap td > br{display:none}
   .tablewrap td > .muted{margin-left:6px}
+  /* Alle Buchungen: kompakte Zeilen statt großer Karten */
+  .tablewrap table.compact tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;border:0;border-bottom:1px solid var(--grid);border-radius:0;padding:9px 2px;margin:0}
+  .tablewrap:has(> table.compact){-webkit-mask-image:none;mask-image:none}
+  .tablewrap table.compact tr:has(th){display:none}
+  .tablewrap table.compact td{display:block;width:auto;min-width:0;padding:0;border:0;margin:0;text-align:left;font-weight:400}
+  .tablewrap table.compact td::before{content:none}
+  .tablewrap table.compact td:nth-child(3){grid-area:1/1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tablewrap table.compact td:nth-child(5){grid-area:1/2;text-align:right;font-weight:600}
+  .tablewrap table.compact td:nth-child(1){grid-area:2/1;font-size:13px;color:var(--text2);font-variant-numeric:tabular-nums}
+  .tablewrap table.compact td:nth-child(2){grid-area:2/1;margin-left:11ch;font-size:13px;color:var(--text2)}
+  .tablewrap table.compact td:nth-child(2)::before{content:"· "}
+  .tablewrap table.compact td:nth-child(2) .muted{display:none}
+  .tablewrap table.compact td:nth-child(4){grid-area:2/2;text-align:right;font-size:13px;color:var(--text2)}
+  .tablewrap table.compact td:nth-child(4):not(:empty)::after{content:" Stk."}
   .tiles{grid-template-columns:1fr 1fr;gap:8px}
   .tile{padding:10px 12px}.tile .v{font-size:18px}
   header.top h1{font-size:18px}
 }
 .chart{width:100%;position:relative}
+details.more{margin-top:10px}details.more>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:40px;color:var(--text2);font-size:14px}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .25s cubic-bezier(0.34,1.56,0.64,1)}
+details.more[open]>summary::after{transform:rotate(-135deg)}
+details.more>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+details.more>.note{margin-top:4px}
+.hero .hv{font:400 38px/1.1 var(--g-serif,inherit);letter-spacing:-0.02em;margin:2px 0 4px}
+.hero .hs{font-size:15px}.hero .hs b{font-weight:600}
+.subnav{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--grid);margin:0 0 14px;max-width:360px}
+.subnav button{flex:1;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--text2);font:600 14px var(--g-sans,inherit);padding:0 8px}
+.subnav button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgb(0 0 0 / 0.12)}
+.tf{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:560px){.tf{grid-template-columns:1fr}}
+.tf h3{margin:0 0 4px;font:500 13px var(--g-sans,inherit);color:var(--text2)}
+.tf .poslink{display:flex;width:100%;justify-content:space-between;gap:8px;min-height:40px;border-bottom:1px solid var(--grid)}
+.tf .poslink:last-child{border-bottom:0}.tf .poslink span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.foot-d>summary{min-height:44px}
 .poslink{all:unset;cursor:pointer;color:var(--text);display:inline-flex;align-items:center;gap:4px;min-height:32px;text-align:left}
 .poslink:hover b,.poslink:focus-visible b{text-decoration:underline}.poslink:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .poslink .ico{width:14px;height:14px;color:var(--text2);flex:none}
@@ -172,21 +202,21 @@ document.addEventListener('DOMContentLoaded', () => {
   </div>
   <div id="views"></div>
   <div class="card">
-    <div class="row">
-      <span class="muted" id="meta"></span><span class="spacer"></span>
+    <details class="more foot-d"><summary><span id="meta"></span><span class="spacer"></span><span style="color:var(--text)">Daten &amp; Sicherheit</span></summary>
+    <div class="row" style="margin-top:6px">
       <button class="ghost" id="clearBtn">Daten ersetzen beim nächsten Import</button>
       <button class="ghost" id="backupBtn">Backup speichern</button>
       <button class="ghost" id="restoreBtn2">Backup laden</button>
       <button class="ghost" id="pwToggle">Passwort-Sperre einschalten</button>
       <button class="danger" id="wipeBtn">Alle Daten löschen</button>
-    </div>
+    </div></details>
   </div>
 </div>
 
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.28.0";
+const VERSION = "1.29.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -650,7 +680,9 @@ function hbars(el, items){ // [{label, v}]
 }
 
 /* ================= Ansichten ================= */
-const VIEWS = [["uebersicht","Übersicht"],["einzahlungen","Einzahlungen"],["ertraege","Dividenden & Zinsen"],["kosten","Gebühren & Steuern"],["depot","Depot"],["sparplaene","Sparpläne"],["buchungen","Buchungen"]];
+// Reiter: Wichtigstes zuerst; Erträge und Kosten teilen sich einen Reiter (Umschalter oben)
+const VIEWS = [["uebersicht","Übersicht"],["depot","Positionen"],["ertraege","Erträge & Kosten"],["einzahlungen","Ein-/Auszahlungen"],["sparplaene","Sparpläne"],["buchungen","Buchungen"]];
+let ekSub = "ertraege", aufBy = "pos";
 let current = "uebersicht", A = null, posKey = "", posBackTo = "";
 
 function monthKeys(rows){ // fortlaufende Monate von erster bis letzter Buchung
@@ -686,6 +718,14 @@ let sharedTimer = null;
 if(window.SharedKurse) SharedKurse.onChange(() => { clearTimeout(sharedTimer); sharedTimer = setTimeout(() => { if(KEY && !$("#app").classList.contains("hidden")) render(); }, 150); });
 
 // Sortier-Knöpfe über den Tabellen (gleicher Baustein wie in den anderen Apps)
+// Lange Erklärtexte stehen eingeklappt unter „Erklärung“, damit die Zahlen im Vordergrund bleiben
+function foldNotes(root){
+  root.querySelectorAll(".note").forEach(n => {
+    if(n.closest("details") || n.textContent.trim().length < 170) return;
+    const d = document.createElement("details"); d.className = "more";
+    d.innerHTML = `<summary>${n.dataset.title || "Erklärung"}</summary>`; n.replaceWith(d); d.appendChild(n);
+  });
+}
 function setupSorts(){
   const N = a => el => APPFX.num(el, a), T = a => el => el.getAttribute(a) || null;
   const date = ["d", "Datum", "desc", T("data-d")], name = ["name", "Name", "asc", T("data-name")];
@@ -709,29 +749,34 @@ function render(){
   const v = $("#views"); v.innerHTML = "";
   if(!STATE.rows.length) return;
   if(current === "depot" && posKey) vPosition(v, posKey);
-  else ({uebersicht:vOverview, einzahlungen:vDeposits, ertraege:vIncome, kosten:vCosts, depot:vDepot, sparplaene:vPlans, buchungen:vBookings})[current](v, year);
+  else if(current === "ertraege" || current === "kosten"){
+    if(current === "kosten"){ ekSub = "kosten"; current = "ertraege"; }
+    (ekSub === "kosten" ? vCosts : vIncome)(v, year);
+    v.insertAdjacentHTML("afterbegin", `<div class="subnav" role="group" aria-label="Erträge oder Kosten"><button type="button" data-ek="ertraege" aria-pressed="${ekSub === "ertraege"}">Dividenden & Zinsen</button><button type="button" data-ek="kosten" aria-pressed="${ekSub === "kosten"}">Gebühren & Steuern</button></div>`);
+    v.querySelector(".subnav").addEventListener("click", e => { const b = e.target.closest("button[data-ek]"); if(b && b.dataset.ek !== ekSub){ ekSub = b.dataset.ek; APPFX.haptic(8); render(); } });
+  }
+  else ({uebersicht:vOverview, einzahlungen:vDeposits, depot:vDepot, sparplaene:vPlans, buchungen:vBookings})[current](v, year);
   setupSorts();
+  foldNotes(v);
   $("#searchRow").classList.toggle("hidden", current === "uebersicht" || current === "buchungen");
   applySearch();
 }
 
 function vOverview(v, year){
-  const net = A.deposits + A.withdrawals;
-  const unreal = A.value - A.costOpen;
-  v.innerHTML = `<div class="tiles">
-    ${tile("Investiert netto", fmtE(A.invested - A.sold))}
-    ${tile("Realisierter Gewinn/Verlust", fmtE(A.realizedPnl), cls(A.realizedPnl))}
-    ${tile("Dividenden", fmtE(A.dividends), cls(A.dividends))}
-    ${tile("Zinsen", fmtE(A.interest), cls(A.interest))}
-    ${tile("Saveback/Prämien", fmtE(A.bonus), cls(A.bonus))}
-    ${tile("Gebühren", fmtE(A.fees))}
-    ${tile("Steuern (netto)", fmtE(A.taxes))}
+  const unreal = A.value - A.costOpen, pctU = A.costOpen ? unreal / A.costOpen * 100 : 0;
+  const pf = n => n.toLocaleString("de-DE", {maximumFractionDigits: 1, signDisplay: "exceptZero"}) + " %";
+  // Beste und schlechteste Positionen (nach Ertrag in %), antippbar → Detailansicht
+  const ranked = A.holdings.filter(h => h.cost > 0).map(h => ({h, g: h.value - h.cost, p: (h.value - h.cost) / h.cost * 100})).sort((a, b) => b.p - a.p);
+  const n = Math.min(3, Math.floor(ranked.length / 2));
+  const li = x => `<button type="button" class="poslink" data-pos="${esc(x.h.key)}"><b style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.h.name)}</b><span class="${cls(x.g)}">${pf(x.p)} · ${fmtE(x.g, 0)}</span></button>`;
+  // Kennzahlen des gewählten Zeitraums; Nullwerte bleiben weg
+  const kz = [["Investiert netto", A.invested - A.sold, "", true], ["Realisiert (Verkäufe)", A.realizedPnl, cls(A.realizedPnl)], ["Dividenden", A.dividends, cls(A.dividends)], ["Zinsen", A.interest, cls(A.interest)], ["Saveback/Prämien", A.bonus, cls(A.bonus)], ["Gebühren", A.fees, ""], ["Steuern (netto)", A.taxes, ""]].filter(x => x[3] || Math.abs(x[1]) >= 0.005);
+  v.innerHTML = `<div class="card hero" data-fx-tilt><h2>Depot heute</h2>
+    <div class="hv">${fmtE(A.value)}</div>
+    <div class="hs"><b class="${cls(unreal)}">${fmtE(unreal)} (${pf(pctU)})</b> <span class="muted">nicht realisiert · Einstand ${fmtE(A.costOpen)}</span></div>
+    <p class="note">Kurse: ETFs/Aktien von Eulerpool (stündlich), Krypto live von CoinGecko. Fehlt ein Kurs, gilt der letzte Kurs aus deinen Buchungen oder dein eigener Eintrag unter „Positionen“.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
   </div>
-  <div class="card" data-fx-tilt><h2>Depot heute (geschätzt)</h2>
-    <div class="tiles" style="margin:0">${tile("Wert", fmtE(A.value))}${tile("Einstand offen", fmtE(A.costOpen))}${tile("Nicht realisiert", fmtE(unreal), cls(unreal))}</div>
-    <p class="note">Kurse: ETFs/Aktien von Eulerpool (stündlich), Krypto live von CoinGecko. Fehlt ein Kurs, gilt der letzte Kurs aus deinen Buchungen oder dein eigener Eintrag unter „Depot“.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
-  </div>
-  <div class="card"><h2>Verlauf</h2>
+  ${n ? `<div class="card"><h2>Beste & schlechteste Positionen</h2><div class="tf"><div><h3>Vorne</h3>${ranked.slice(0, n).map(li).join("")}</div><div><h3>Hinten</h3>${ranked.slice(-n).reverse().map(li).join("")}</div></div></div>` : ""}  <div class="card"><h2>Verlauf</h2>
     <div class="fchips fade-x" id="hCls" role="group" aria-label="Anlageklasse"></div>
     <select id="hPos" aria-label="Einzelposition" style="width:100%;margin:0 0 8px"></select>
     <div class="fchips fade-x${year === "alle" ? "" : " hidden"}" id="hRange" role="group" aria-label="Zeitraum"></div>
@@ -740,12 +785,14 @@ function vOverview(v, year){
     <h3 class="sub">Gewinn/Verlust</h3><div id="cPnl"></div>
     <p class="note">Gesamtsumme = Wert deiner Positionen am Monatsende, Einstand = was dafür bezahlt wurde. Gewinn/Verlust = Kursgewinn der offenen Positionen plus realisierte Gewinne (ohne Dividenden und Zinsen). Vergangene Monate rechnet die App mit echten Schlusskursen: ETFs und Aktien von Eulerpool (ca. 2 Jahre, werktags abends vom GitHub-Job geholt), Krypto von CoinGecko (ca. 1 Jahr). Wo es keinen Kurs gibt, nimmt sie den letzten eigenen Kauf- oder Verkaufskurs; solche Monate sind im Info-Kästchen als „geschätzt“ markiert.</p>
   </div>
-  <div class="card"><h2>Erträge pro Monat</h2><div id="c1"></div></div>`;
+  <div class="card"><h2>${year === "alle" ? "Seit Beginn" : "Im Jahr " + year}</h2><div class="tiles" style="margin:0">${kz.map(x => tile(x[0], fmtE(x[1]), x[2])).join("")}</div></div>
+  ${A.dividends || A.interest || A.bonus ? `<div class="card"><h2>Erträge pro Monat</h2><div id="c1"></div></div>` : ""}`;
+  v.querySelectorAll(".poslink").forEach(b => b.addEventListener("click", () => openPos(b.dataset.pos)));
   if(year === "alle") rememberToday();
   drawHistory(year);
   const ks = monthKeys(A.yr);
   const by = (kind) => ks.map(k => A.yr.filter(r => r.kind===kind && r.date.startsWith(k)).reduce((s,r)=>s+r.amount,0));
-  barChart($("#c1"), ks.map(mLabel), [{name:"Dividenden", color:"var(--s1)", values:by("dividende")},{name:"Zinsen", color:"var(--s2)", values:by("zinsen")},{name:"Saveback", color:"var(--s3)", values:by("praemie")}]);
+  if($("#c1")) barChart($("#c1"), ks.map(mLabel), [{name:"Dividenden", color:"var(--s1)", values:by("dividende")},{name:"Zinsen", color:"var(--s2)", values:by("zinsen")},{name:"Saveback", color:"var(--s3)", values:by("praemie")}]);
 }
 
 // Verlauf zeichnen – mit Filter nach Anlageklasse und Zeitraum (bleibt beim Wechsel der Ansicht erhalten)
@@ -856,9 +903,8 @@ function vDepot(v){
   ${HS.map(h=>{const pnl = h.value - h.cost; return `<tr><td><button type="button" class="poslink" data-pos="${esc(h.key)}" aria-label="${esc(h.name)}: Entwicklung ansehen"><b style="font-weight:500">${esc(h.name)}</b>${luIcon("chevron-right")}</button><br><span class="muted">${esc(h.symbol)}</span></td><td class="n">${fmtN(h.qty)}</td><td class="n">${fmtE(h.cost)}</td><td class="n">${fmtE(h.cost/h.qty)}</td>
     <td class="n"><input class="price" type="number" step="any" data-k="${esc(h.key)}" value="${h.price?+h.price.toFixed(4):""}"><br><span class="muted">${h.manual?"manuell":h.live?(h.live.stale?"alt ":"")+(h.live.src||"live").replace(" (Screenshot)", " 📷").split(" · ")[0]+" "+new Date(h.live.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):esc(h.lastDate)}</span></td>
     <td class="n">${fmtE(h.value)}</td><td class="n ${cls(pnl)}">${fmtE(pnl)}<br><span class="muted">${h.cost?(pnl/h.cost*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" %":""}</span></td></tr>`}).join("")}</table></div></div>
-  <div class="card"><h2>Aufteilung nach Position</h2><div id="h1"></div></div>
-  <div class="card"><h2>Aufteilung nach Anlageklasse</h2><div id="h2"></div></div>
-  <div class="card"><h2>Realisierte Gewinne/Verluste (FIFO)</h2><div class="tablewrap fade-x"><table id="tReal"><tr><th>Datum</th><th>Wertpapier</th><th class="n">Stück</th><th class="n">Erlös</th><th class="n">Einstand</th><th class="n">G/V</th></tr>
+  <div class="card"><h2>Aufteilung</h2><div class="subnav" role="group" aria-label="Aufteilung nach"><button type="button" data-ab="pos" aria-pressed="${aufBy === "pos"}">Nach Position</button><button type="button" data-ab="cls" aria-pressed="${aufBy === "cls"}">Nach Anlageklasse</button></div><div id="h1"></div></div>
+  <div class="card"><h2>Verkäufe: realisierte Gewinne/Verluste</h2><div class="tablewrap fade-x"><table id="tReal"><tr><th>Datum</th><th>Wertpapier</th><th class="n">Stück</th><th class="n">Erlös</th><th class="n">Einstand</th><th class="n">G/V</th></tr>
   ${A.realized.slice().reverse().map(r=>`<tr data-d="${r.date}" data-e="${r.pnl}" data-p="${r.cost>0?r.pnl/r.cost:""}" data-name="${esc(r.name)}"><td>${r.date}</td><td><button type="button" class="poslink" data-pos="${esc(r.key)}"><b style="font-weight:500">${esc(r.name)}</b>${luIcon("chevron-right")}</button>${r.incomplete?' <span class="pill">Kauf fehlt in Datei</span>':""}</td><td class="n">${fmtN(r.qty)}</td><td class="n">${fmtE(r.proceeds)}</td><td class="n">${fmtE(r.cost)}</td><td class="n ${cls(r.pnl)}">${fmtE(r.pnl)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Keine Verkäufe im Zeitraum.</td></tr>'}</table></div>
   <p class="note">Vereinfachte Berechnung vor Gebühren und Steuern. Für die Steuererklärung gilt die Jahressteuerbescheinigung von Trade Republic.</p></div>`;
   v.querySelectorAll(".poslink").forEach(b => b.addEventListener("click", () => openPos(b.dataset.pos)));
@@ -872,8 +918,9 @@ function vDepot(v){
   $("#liveBtn").addEventListener("click", () => fetchLivePrices(true));
   $("#shotBtn").addEventListener("click", () => $("#shotIn").click());
   $("#shotIn").addEventListener("change", importShots);
-  hbars($("#h1"), H.map(h => ({label:h.name, v:h.value})));
-  hbars($("#h2"), Object.entries(byClass).sort((a,b)=>b[1]-a[1]).map(([k,x]) => ({label:k, v:x})));
+  const drawAuf = () => hbars($("#h1"), aufBy === "cls" ? Object.entries(byClass).sort((a,b)=>b[1]-a[1]).map(([k,x]) => ({label:k, v:x})) : H.map(h => ({label:h.name, v:h.value})));
+  drawAuf();
+  v.querySelector("[data-ab]").parentElement.addEventListener("click", e => { const b = e.target.closest("button[data-ab]"); if(!b || b.dataset.ab === aufBy) return; aufBy = b.dataset.ab; b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); APPFX.haptic(8); drawAuf(); });
   v.querySelectorAll("input.price").forEach(inp => inp.addEventListener("change", async () => {
     const n = num(inp.value); if(n > 0) STATE.prices[inp.dataset.k] = n; else delete STATE.prices[inp.dataset.k];
     await saveState(); render();
@@ -1017,19 +1064,22 @@ function vPlans(v){
   barChart($("#c1"), ks.map(mLabel), [{name:"Sparplan", color:"var(--s1)", values:monthly}]);
 }
 
+let bShow = 100; // Buchungen: erst 100, dann „Weitere anzeigen“
 function vBookings(v){
   const types = {}; A.yr.forEach(r => { const k = `${r.category} / ${r.type}`; (types[k] ??= {n:0, kind:r.kind}).n++; });
-  v.innerHTML = `<div class="card"><h2>Erkannte Buchungstypen</h2>
-  <p class="note">Prüfe hier, ob die App jeden Typ aus deiner Datei richtig zuordnet. „Nicht zugeordnet“ fließt in keine Auswertung ein.</p>
+  const unmatched = Object.values(types).filter(o => o.kind === "sonstiges").length;
+  v.innerHTML = `<div class="card"><details class="more"${unmatched ? " open" : ""}><summary style="color:var(--text);font:400 20px var(--g-serif,inherit)">Erkannte Buchungstypen${unmatched ? ` <span class="pill neg">${unmatched} nicht zugeordnet</span>` : ""}</summary>
+  <p class="muted" style="font-size:13px">Prüfe hier, ob die App jeden Typ aus deiner Datei richtig zuordnet. „Nicht zugeordnet“ fließt in keine Auswertung ein.</p>
   <div class="tablewrap fade-x"><table><tr><th>Kategorie / Typ in der Datei</th><th>Zugeordnet als</th><th class="n">Anzahl</th></tr>
-  ${Object.entries(types).sort((a,b)=>b[1].n-a[1].n).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.kind==="sonstiges"?'<span class="pill neg">Nicht zugeordnet</span>':KIND_LABEL[o.kind]}</td><td class="n">${o.n}</td></tr>`).join("")}</table></div></div>
+  ${Object.entries(types).sort((a,b)=>b[1].n-a[1].n).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.kind==="sonstiges"?'<span class="pill neg">Nicht zugeordnet</span>':KIND_LABEL[o.kind]}</td><td class="n">${o.n}</td></tr>`).join("")}</table></div></details></div>
   <div class="card"><div class="row"><h2 style="margin:0">Alle Buchungen</h2><span class="spacer"></span><input type="text" id="q" placeholder="Suchen …"></div><div class="tablewrap fade-x" id="bt"></div></div>`;
   const draw = () => {
     const q = $("#q").value.toLowerCase();
-    const list = A.yr.filter(r => !q || [r.name,r.symbol,r.type,r.category,r.description,r.counterparty].join(" ").toLowerCase().includes(q)).reverse().slice(0, 500);
-    $("#bt").innerHTML = `<table><tr><th>Datum</th><th>Art</th><th>Name</th><th class="n">Stück</th><th class="n">Betrag</th></tr>${list.map(r=>`<tr><td>${r.date}</td><td>${KIND_LABEL[r.kind]}<br><span class="muted">${esc(r.type)}</span></td><td>${esc(r.name||r.counterparty||r.description)}</td><td class="n">${r.shares?fmtN(r.shares):""}</td><td class="n ${cls(r.amount)}">${fmtE(r.amount)}</td></tr>`).join("")}</table>${list.length===500?'<p class="muted">Erste 500 Treffer. Suche eingrenzen.</p>':""}`;
+    const list = A.yr.filter(r => !q || [r.name,r.symbol,r.type,r.category,r.description,r.counterparty].join(" ").toLowerCase().includes(q)).reverse(); const all = list.length; list.splice(bShow);
+    $("#bt").innerHTML = `<table class="compact"><tr><th>Datum</th><th>Art</th><th>Name</th><th class="n">Stück</th><th class="n">Betrag</th></tr>${list.map(r=>`<tr><td>${r.date}</td><td>${KIND_LABEL[r.kind]}<br><span class="muted">${esc(r.type)}</span></td><td>${esc(r.name||r.counterparty||r.description)}</td><td class="n">${r.shares?fmtN(r.shares):""}</td><td class="n ${cls(r.amount)}">${fmtE(r.amount)}</td></tr>`).join("")}</table>${all > list.length ? `<p class="muted" style="margin:10px 0 0">${list.length} von ${all} Buchungen</p><button type="button" class="ghost" id="bMore" style="margin-top:8px">Weitere ${Math.min(100, all - list.length)} anzeigen</button>` : ""}`;
+    const m = $("#bMore"); if(m) m.addEventListener("click", () => { bShow += 100; draw(); });
   };
-  $("#q").addEventListener("input", draw); draw();
+  $("#q").addEventListener("input", () => { bShow = 100; draw(); }); draw();
 }
 
 /* ================= Live-Kurse (kurse.json von Eulerpool + CoinGecko) ================= */
