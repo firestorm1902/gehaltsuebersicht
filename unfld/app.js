@@ -1,6 +1,6 @@
 // unfld – Oberfläche. Daten liegen nur im localStorage dieses Geräts.
 "use strict";
-const APP_VERSION = "0.4.0"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
+const APP_VERSION = "0.4.1"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
 const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
