@@ -1,0 +1,468 @@
+// unfld – Oberfläche. Daten liegen nur im localStorage dieses Geräts.
+"use strict";
+const APP_VERSION = "0.1.0"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
+const $ = s => document.querySelector(s), KEY = "unfld-v1";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = () => iso(new Date());
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal"}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null});
+let S = fresh();
+try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.items)) S = {...S, ...r}; } catch (e) {}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  catch (e) { toast("Speicher voll. Entferne ein paar Fotos und versuche es noch einmal."); return false; }
+}
+const byId = id => S.items.find(i => i.id === id);
+const U = {tab:"heute", day:0, cat:"alle", wx:null, wxErr:false, sim:null, unfold:true};
+
+const I = {
+  heute:'<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/><circle cx="12" cy="12" r="4"/>',
+  schrank:'<path d="M12 10V8.500c0-1.200 2-1.500 2-3.300A2 2 0 0 0 10 5M12 10L3 16.500c-1 .8-.5 2.500.8 2.500h16.400c1.300 0 1.800-1.700.8-2.500z"/>',
+  packen:'<rect x="4" y="7" width="16" height="13" rx="2.500"/><path d="M9 7V4.500h6V7M9 11v5M15 11v5"/>',
+  kreislauf:'<path d="M4.500 12a7.500 7.500 0 0 1 13-5.100L20 9.500M20 4.500v5h-5M19.500 12a7.500 7.500 0 0 1-13 5.100L4 14.500M4 19.500v-5h5"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>', user:'<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>',
+  cloud:'<path d="M7 18a4 4 0 0 1-.3-8A5.500 5.500 0 0 1 17 9.500a4.200 4.200 0 0 1 0 8.500z"/>',
+  rain:'<path d="M7 14.500a4 4 0 0 1-.3-8A5.500 5.500 0 0 1 17 6a4.200 4.200 0 0 1 0 8.500zM8 17.500l-1 3M12.500 17.500l-1 3M17 17.500l-1 3"/>',
+  snow:'<path d="M7 14.500a4 4 0 0 1-.3-8A5.500 5.500 0 0 1 17 6a4.200 4.200 0 0 1 0 8.500zM8 18v.1M12 20v.1M16 18v.1"/>'
+};
+const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const pic = i => i.photo ? `<img class="pic" src="${esc(i.photo)}" alt="">` : garment(i.type, i.color);
+const months = d => d < 45 ? (d < 1 ? "heute" : d === 1 ? "gestern" : `vor ${d} Tagen`) : `vor ${Math.round(d / 30)} Monaten`;
+const lastTxt = i => i.last ? "Getragen " + months(idle(i, today())) : "Noch nicht getragen";
+const oldItems = () => S.items.filter(i => TYPES[i.type].c !== "acc" && idle(i, today()) >= OLD_DAYS).sort((a, b) => idle(b, today()) - idle(a, today()));
+const opts = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(Array.isArray(v) ? v[0] : v.n || v)}</option>`).join("");
+const chips = (o, sel, act, wrap) => `<div class="chips${wrap ? " wrap" : ""}">${Object.entries(o).map(([k, v]) => `<button type="button" class="chip" data-a="${act}" data-v="${k}" aria-pressed="${k === sel}">${esc(Array.isArray(v) ? v[0] : v)}</button>`).join("")}</div>`;
+
+// ---------- Wetter (Open-Meteo, ohne Schlüssel) ----------
+async function getJson(u) { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(u, {signal:c.signal}); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
+async function geocode(q) {
+  const r = await getJson("https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&name=" + encodeURIComponent(q));
+  const g = r.results && r.results[0]; return g ? {city:g.name, lat:+g.latitude.toFixed(2), lon:+g.longitude.toFixed(2)} : null;
+}
+async function forecast(lat, lon) {
+  const r = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_sum&forecast_days=16&timezone=auto`);
+  const d = r.daily; return d.time.map((date, i) => ({date, code:d.weather_code[i], max:d.temperature_2m_max[i], min:d.temperature_2m_min[i], temp:d.apparent_temperature_max[i] * .7 + d.apparent_temperature_min[i] * .3, wet:d.precipitation_sum[i] >= 1})).filter(x => x.max !== null);
+}
+async function loadWeather() {
+  const p = S.profile; U.wx = null; U.wxErr = false;
+  if (p.lat === null) return;
+  try { const w = await forecast(p.lat, p.lon); if (S.profile.lat === p.lat) U.wx = w; } catch (e) { U.wxErr = true; }
+  if (U.tab === "heute" && S.ready) render();
+}
+const codeTxt = c => c === 0 ? ["sun","Sonnig"] : c < 3 ? ["sun","Leicht bewölkt"] : c < 50 ? ["cloud", c >= 45 ? "Neblig" : "Bewölkt"] : [71,73,75,77,85,86].includes(c) ? ["snow","Schnee"] : ["rain", c >= 95 ? "Gewitter" : "Regen"];
+function dayWeather(date) {
+  if (U.sim) return {temp:U.sim.temp, wet:U.sim.wet, icon:U.sim.wet ? "rain" : "sun", main:`${U.sim.temp} °C, ${U.sim.wet ? "Regen" : "trocken"}`, sub:"Simuliertes Wetter"};
+  const w = U.wx && U.wx.find(x => x.date === date);
+  if (w) { const [icon, t] = codeTxt(w.code); return {temp:w.temp, wet:w.wet, icon, main:`${Math.round(w.min)} bis ${Math.round(w.max)} °C, ${t}`, sub:S.profile.city}; }
+  const wait = S.profile.lat !== null && !U.wx && !U.wxErr;
+  return {temp:12, wet:false, icon:"cloud", main:wait ? "Wetter wird geladen" : "Angenommen: 12 °C, trocken", sub:wait ? S.profile.city : U.wxErr ? "Wetter nicht erreichbar. Tippen zum Einstellen" : "Ort fehlt. Tippen zum Einstellen"};
+}
+
+// ---------- Hauptansichten ----------
+const head = () => `<div class="top">${LOGO}<button class="icon" data-a="profile" aria-label="Profil und Einstellungen">${ico("user")}</button></div>`;
+const planFor = date => S.plans[date] || {occ:S.occ, idx:0, ids:null};
+function lookFor(date) {
+  const pl = planFor(date), w = dayWeather(date);
+  const ctx = {temp:w.temp, wet:w.wet, occ:pl.occ, style:S.profile.style, today:today(), seed:date, must:pl.must && byId(pl.must)};
+  let p = pl.ids && pl.ids.map(byId).filter(Boolean);
+  if (p && p.length < pl.ids.length) p = null;
+  if (!p) { const l = buildLooks(S.items, ctx); p = l.length ? l[pl.idx % l.length] : null; }
+  return {p, ctx, w, pl};
+}
+function layout(p, cls) {
+  const col = {l:[], m:[], r:[]};
+  for (const i of p) { const c = TYPES[i.type].c; (c === "outer" || c === "layer" ? col.l : c === "shoes" || c === "acc" ? col.r : col.m).push(i); }
+  let n = 0;
+  const h = (a, k) => a.length ? `<div class="${k}">${a.map(i => `<button data-a="piece" data-id="${i.id}" style="--i:${n++}" aria-label="${esc(itemName(i))}, tauschen oder ansehen">${pic(i)}</button>`).join("")}</div>` : "";
+  return `<div class="lay ${cls}">${h(col.l, "")}${h(col.m, "mid")}${h(col.r, "")}</div>`;
+}
+const V = {
+  heute() {
+    const date = addDays(today(), U.day), {p, ctx, w, pl} = lookFor(date), hr = new Date().getHours();
+    const hi = (hr < 11 ? "Guten Morgen" : hr < 18 ? "Hallo" : "Guten Abend") + (S.profile.name ? ", " + esc(S.profile.name) : "");
+    const old = oldItems()[0], unf = U.unfold; U.unfold = false;
+    return head() + `<h1>${hi}</h1>
+    <div class="days">${[0,1,2,3,4,5,6].map(n => { const d = new Date(addDays(today(), n) + "T12:00"); return `<button data-a="day" data-v="${n}" aria-pressed="${n === U.day}" aria-label="${d.toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"})}">${n ? d.toLocaleDateString("de-DE", {weekday:"short"}).replace(".", "") : "Heute"}<b>${d.getDate()}</b></button>`; }).join("")}</div>
+    <button class="wx" data-a="weather">${ico(w.icon)}<span><b>${w.main}</b><small>${esc(w.sub)}</small></span></button>
+    ${chips(OCCS, pl.occ, "occ")}
+    ${p ? `<section class="look" aria-label="Outfit-Vorschlag">${layout(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p></section>
+    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="stack"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Für diesen Tag einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div>`}`
+    : `<div class="look stack" style="padding:24px 20px"><h2>Noch kein Outfit möglich</h2><p>Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</p><button class="btn main" data-a="add">Teile hinzufügen</button></div>`}
+    ${old && !U.day ? `<div class="sec"><h2>Lange nicht gesehen</h2><button class="li" data-a="item" data-id="${old.id}"><span class="th">${pic(old)}</span><span class="tx"><h3>${esc(itemName(old))}</h3><span class="mut sm">${lastTxt(old)}</span></span></button></div>` : ""}`;
+  },
+  schrank() {
+    const cats = {alle:"Alle"}; for (const c in CATS) if (S.items.some(i => TYPES[i.type].c === c)) cats[c] = CATS[c];
+    if (!cats[U.cat]) U.cat = "alle";
+    const l = S.items.filter(i => U.cat === "alle" || TYPES[i.type].c === U.cat), order = Object.keys(TYPES);
+    l.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+    return head() + `<h1>Dein Schrank</h1><p class="mut" style="margin:4px 0 16px">${S.items.length} ${S.items.length === 1 ? "Teil" : "Teile"}, ${countCombos(S.items)} stimmige Kombinationen</p>
+    <button class="btn main" data-a="add" style="margin-bottom:18px">Teile hinzufügen</button>
+    ${S.items.length ? chips(cats, U.cat, "cat") + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${lastTxt(i)}</small></span></button>`).join("")}</div>` : `<p>Hier hängt noch nichts. Am schnellsten geht es mit Wischen: rechts heißt „hab ich“, links heißt „hab ich nicht“.</p>`}`;
+  },
+  packen() {
+    const t = S.pack;
+    if (!t) return head() + `<h1>Pack-Assistent</h1><p class="mut" style="margin:4px 0 20px">Aus deinem Schrank wird eine Packliste mit fertigen Looks.</p>${packForm()}`;
+    const its = t.ids.map(byId).filter(Boolean), all = its.length + t.extra.length, done = its.filter(i => t.done.includes(i.id)).length + t.extra.filter(x => t.done.includes(x)).length;
+    const chk = (k, l, im) => `<label class="chk"><input type="checkbox" data-c="pack" value="${esc(k)}"${t.done.includes(k) ? " checked" : ""}>${im || ""}<span>${esc(l)}</span></label>`;
+    return head() + `<h1>${esc(t.dest)}</h1><p class="mut" style="margin:4px 0 14px">${t.days} ${t.days === 1 ? "Tag" : "Tage"}, ${OCCS[t.occ][0]}, ${PACK_MODES[t.mode][0]}<br>${esc(t.wxTxt)}</p>
+    <div class="meter" role="img" aria-label="${done} von ${all} gepackt"><i style="width:${all ? done / all * 100 : 0}%"></i></div><p class="sm mut">${done} von ${all} gepackt</p>
+    ${t.looks.length ? `<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => chk(i.id, itemName(i), `<span class="pt">${pic(i)}</span>`)).join("")}</div>` : `<div class="note" style="margin-top:20px">Für Looks fehlen noch Teile im Schrank. Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}
+    <div class="sec"><h2>Außerdem</h2>${t.extra.map(x => chk(x, x)).join("")}</div>
+    ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<div class="li"><h3 class="tx">Tag ${n + 1}</h3><div class="mini">${l.map(byId).filter(Boolean).map(i => `<span title="${esc(itemName(i))}">${pic(i)}</span>`).join("")}</div></div>`).join("")}</div>` : ""}
+    <button class="btn" data-a="packnew" style="margin-top:28px">Neue Reise planen</button>`;
+  },
+  kreislauf() {
+    const n = S.items.length, act = S.items.filter(i => i.last && idle(i, today()) <= 30).length, pc = n ? Math.round(act / n * 100) : 0;
+    const old = oldItems(), g = findGaps(S.items), sum = S.sold.reduce((a, b) => a + b.price, 0);
+    return head() + `<h1>Kreislauf</h1>
+    <div style="margin-top:16px"><span class="big">${pc} %</span><div class="meter"><i style="width:${pc}%"></i></div><p class="mut sm">deines Schranks hast du in den letzten 30 Tagen getragen (${act} von ${n} Teilen).</p></div>
+    <div class="sec"><h2>Bereit für Neues</h2><p class="mut sm">Seit über 6 Monaten nicht getragen</p>
+    ${old.length ? old.map(i => `<div class="li" data-row="${i.id}" style="flex-wrap:wrap"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${lastTxt(i)}</span></div><div class="row" style="width:100%"><button class="btn main" data-a="sell" data-id="${i.id}">Inserat erstellen</button><button class="btn" data-a="restyle" data-id="${i.id}">Neu stylen</button></div></div>`).join("") : `<div class="note">Kein Schrankhüter in Sicht. Sobald ein Teil ein halbes Jahr hängt, taucht es hier auf.</div>`}
+    ${S.sold.length ? `<p style="margin-top:14px"><b>${S.sold.length} ${S.sold.length === 1 ? "Teil" : "Teile"} weitergegeben</b>, ${sum} € eingenommen</p>` : ""}</div>
+    <div class="sec"><h2>Lücke im Schrank</h2>${g.gaps.length ? `<p class="mut sm">Diese Teile passen zu dem, was du schon hast. Secondhand sucht auf Vinted.</p>` + g.gaps.map(x => { const q = `${TYPES[x.type].n.split(" / ")[0]} ${x.color}`; return `<div class="li" style="flex-wrap:wrap"><span class="th">${garment(x.type, x.color)}</span><div class="tx"><h3>${TYPES[x.type].n}, ${x.color}</h3><span class="mut sm">${x.plus} neue ${x.plus === 1 ? "Kombination" : "Kombinationen"}</span></div><div class="row" style="width:100%"><a class="btn main" target="_blank" rel="noopener" href="https://www.vinted.de/catalog?search_text=${encodeURIComponent(q)}">Secondhand</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(q + " nachhaltig fair kaufen")}">Neu und fair</a></div></div>`; }).join("") : `<div class="note">${n ? "Gerade fehlt dir nichts, das viele neue Outfits bringt." : "Fülle zuerst deinen Schrank, dann suchen wir nach Lücken."}</div>`}</div>`;
+  }
+};
+const TABS = {heute:"Heute", schrank:"Schrank", packen:"Packen", kreislauf:"Kreislauf"};
+function render() {
+  const v = $("#view");
+  if (!S.ready) { $("#tabs").hidden = true; v.innerHTML = welcome(); v.style.display = "flex"; v.style.flexDirection = "column"; return; }
+  v.style.display = ""; $("#tabs").hidden = false;
+  $("#tabs").innerHTML = Object.entries(TABS).map(([k, n]) => `<button data-a="tab" data-v="${k}"${k === U.tab ? ' aria-current="page"' : ""}>${ico(k)}${n}</button>`).join("");
+  const cs = v.querySelector(".chips"), x = cs ? cs.scrollLeft : 0, same = v.dataset.tab === U.tab;
+  v.innerHTML = V[U.tab](); v.dataset.tab = U.tab;
+  const c2 = v.querySelector(".chips"); if (same && c2) c2.scrollLeft = x;
+}
+function go(tab) { if (!S.ready) return; closeSheet(); U.tab = tab; U.unfold = true; render(); $("#view").scrollTop = 0; $("#view").focus({preventScroll:true}); }
+
+// ---------- Überlagerungen ----------
+let onClose = null, back = null;
+function sheet(title, html, o = {}) {
+  if (onClose) { const f = onClose; onClose = null; f(); }
+  $("#toast").innerHTML = "";
+  if (!$("#over").firstChild) back = document.activeElement;
+  $("#over").innerHTML = `<div class="over${o.full ? " full" : ""}"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" tabindex="-1"><div class="sh"><h2>${esc(title)}</h2>${o.noClose ? "" : `<button class="icon" data-a="close" aria-label="Schließen">${ico("x")}</button>`}</div>${html}</div></div>`;
+  $("#view").inert = $("#tabs").inert = true; onClose = o.onClose || null;
+  $("#over .sheet").focus({preventScroll:true});
+}
+function closeSheet() {
+  if (onClose) { const f = onClose; onClose = null; f(); }
+  $("#over").innerHTML = ""; $("#view").inert = $("#tabs").inert = false;
+  if (back && back.isConnected) back.focus({preventScroll:true}); back = null;
+}
+let toastT, undoFn;
+function toast(msg, undo) {
+  clearTimeout(toastT); undoFn = undo;
+  $("#toast").innerHTML = `<div class="toast"><span>${esc(msg)}</span>${undo ? `<button class="link" data-a="undo">Rückgängig</button>` : ""}</div>`;
+  toastT = setTimeout(() => { $("#toast").innerHTML = ""; }, undo ? 6500 : 4000);
+}
+// Änderung mit Rückgängig: merkt sich den Zustand vorher
+function change(msg, fn) { const old = JSON.stringify(S); fn(); save(); toast(msg, () => { S = JSON.parse(old); save(); render(); }); }
+
+// ---------- Einstieg ----------
+const welcome = () => `<div class="welcome">${LOGO}
+  <div class="rail" aria-hidden="true">${[["coat","beige"],["tee","weiß"],["dress","grün"],["blazer","navy"],["shirt","hellblau"],["sweater","salbei"]].map((g, i) => `<span style="--i:${i}">${garment(...g)}</span>`).join("")}</div>
+  <h1>Voller Schrank, aber nichts zum Anziehen?</h1>
+  <p>Du hast schon alles, was du brauchst. Lass es uns entfalten.</p>
+  <button class="btn main" data-a="start">Schrank anlegen</button>
+  <button class="btn" data-a="demos">Mit Beispielschrank testen</button></div>`;
+const demoBtns = () => `<div class="stack"><p>Fertig gefüllte Schränke zum Ausprobieren. ${S.items.length ? "<b>Dein jetziger Schrank wird dabei ersetzt.</b>" : ""}</p>
+  <button class="btn" data-a="demo" data-v="johanna">Johanna, Studentin in Berlin</button><button class="btn" data-a="demo" data-v="lennard">Lennard, Projektmanager in Köln</button></div>`;
+const profileForm = first => `<form data-f="profile" class="stack" style="gap:18px">
+  <label class="field">Vorname<input name="name" autocomplete="given-name" maxlength="30" value="${esc(S.profile.name)}"></label>
+  <label class="field">Ort für das Wetter<input name="city" autocomplete="address-level2" maxlength="60" value="${esc(S.profile.city)}"><small>Der Ort geht an den Wetterdienst Open-Meteo. Alles andere bleibt auf diesem Gerät.</small></label>
+  <label class="field">Dein Stil<select name="style">${opts(STYLES, S.profile.style)}</select></label>
+  <p class="err" role="alert" hidden></p><button class="btn main">${first ? "Weiter zum Wischen" : "Speichern"}</button></form>`;
+function loadDemo(k) {
+  const d = DEMOS[k], t = today();
+  S = {...fresh(), ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, last:addDays(t, -ago), added:addDays(t, -400)}))};
+  U.sim = null; U.day = 0; U.cat = "alle"; save(); loadWeather(); go("heute");
+}
+
+// ---------- Teile hinzufügen ----------
+const addItem = o => { const i = {id:uid(), added:today(), last:null, wears:0, ...o}; S.items.push(i); return i; };
+function addSheet() {
+  sheet("Teile hinzufügen", `<div>${[["swipe","tee","weiß","Basics wischen","Schnellster Weg, ganz ohne Fotos"],["scan","blazer","navy","Produktpass scannen","QR-Code am Etikett, alle Infos sofort da"],["photo","dress","terrakotta","Foto aufnehmen","Für Einzelstücke, Hintergrund wird entfernt"]].map(([a, t, c, n, d]) => `<button class="li" data-a="${a}"><span class="th">${garment(t, c)}</span><span class="tx"><h3>${n}</h3><span class="mut sm">${d}</span></span></button>`).join("")}</div>`);
+}
+let sw = null;
+function swipe(first) {
+  sw = {n:0, first, log:[], cols:null};
+  sheet("Hast du das?", `<div id="sw" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>`, {full:true, onClose() { sw = null; if (S.items.length) S.ready = true; save(); render(); }});
+  drawCard();
+}
+function drawCard() {
+  const el = $("#sw"), c = DECK[sw.n];
+  if (!c) {
+    const n = S.items.length;
+    el.innerHTML = `<div class="stack" style="margin:auto 0;text-align:center"><h1>${n} ${n === 1 ? "Teil hängt" : "Teile hängen"} im Schrank</h1><p>Daraus ergeben sich ${countCombos(S.items)} stimmige Kombinationen.</p><button class="btn main" data-a="swdone">Outfit für heute zeigen</button></div>`; return;
+  }
+  if (!sw.cols) sw.cols = [c[1][0]];
+  const nx = DECK[sw.n + 1];
+  el.innerHTML = `<p class="mut sm">${sw.n + 1} von ${DECK.length}. Marke und Alter sind egal.</p>
+  <div class="deck">${nx ? `<div class="card next"></div>` : ""}<div class="card cur"><span class="stamp y">Hab ich</span><span class="stamp n">Hab ich nicht</span><div class="art">${garment(c[0], sw.cols[sw.cols.length - 1] || c[1][0])}</div><h1>${TYPES[c[0]].n}</h1>
+  <div class="sw" role="group" aria-label="Farben, mehrere möglich">${c[1].map(k => `<button data-a="swcol" data-v="${k}" aria-pressed="${sw.cols.includes(k)}" aria-label="${k}"><i style="background:${COLORS[k].x}"></i></button>`).join("")}</div><p class="sm mut">${sw.cols.join(", ")}</p></div></div>
+  <div class="row"><button class="btn" data-a="swno">Hab ich nicht</button><button class="btn main" data-a="swyes">Hab ich</button></div>
+  <div class="row" style="justify-content:space-between"><button class="link" data-a="swundo"${sw.n ? "" : " style=visibility:hidden"}>Zurück</button><button class="link" data-a="swdone">Fertig</button></div>`;
+  drag(el.querySelector(".cur"));
+}
+function drag(card) {
+  let x0 = null, dx = 0;
+  const show = () => { card.style.transform = `translateX(${dx}px) rotate(${dx / 22}deg)`; card.querySelector(".y").style.opacity = Math.max(0, Math.min(1, dx / 80)); card.querySelector(".n").style.opacity = Math.max(0, Math.min(1, -dx / 80)); };
+  card.onpointerdown = e => { if (e.target.closest("button")) return; x0 = e.clientX; card.setPointerCapture(e.pointerId); card.classList.add("drag"); };
+  card.onpointermove = e => { if (x0 !== null) { dx = e.clientX - x0; show(); } };
+  card.onpointerup = card.onpointercancel = e => { if (x0 === null) return; x0 = null; card.classList.remove("drag"); if (e.type === "pointerup" && Math.abs(dx) > 85) decide(dx > 0); else { dx = 0; show(); } };
+}
+function decide(yes) {
+  if (!sw || sw.busy) return; const s = sw, c = DECK[s.n], ids = []; s.busy = true;
+  if (yes) for (const color of s.cols.length ? s.cols : [c[1][0]]) if (!S.items.some(i => i.type === c[0] && i.color === color && !i.name)) ids.push(addItem({type:c[0], color}).id);
+  s.log.push(ids); save();
+  const el = $("#sw .cur"); el.style.transform = `translateX(${yes ? 130 : -130}%) rotate(${yes ? 14 : -14}deg)`; el.style.opacity = 0;
+  setTimeout(() => { if (sw !== s) return; s.n++; s.cols = null; s.busy = false; drawCard(); }, 200);
+}
+
+// Produktpass
+let stream = null, scanOn = false;
+const stopCam = () => { scanOn = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+const loadJsQR = () => window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/jsQR.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
+async function scan() {
+  sheet("Produktpass scannen", `<div class="stack"><div class="cam"><video playsinline muted></video><p id="cammsg">Kamera wird gestartet</p></div>
+  <p class="sm">Halte den QR-Code vom Etikett in den Rahmen. Demo-Codes findest du auf der <a href="etiketten.html" target="_blank" rel="noopener">Etiketten-Seite</a>.</p>
+  <h3>Oder ein Demo-Etikett nehmen</h3><div class="grid" style="margin:0;grid-template-columns:repeat(4,1fr)">${Object.entries(DPP).map(([k, d]) => `<button class="it" data-a="dpp" data-v="${k}"><span class="th">${garment(d.type, d.color)}</span><span class="nm">${d.name}</span></button>`).join("")}</div></div>`, {onClose:stopCam});
+  const vid = $("#over video"), msg = t => { const m = $("#cammsg"); if (m) { m.textContent = t; m.hidden = !t; } };
+  scanOn = true;
+  try {
+    await loadJsQR();
+    const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    if (!scanOn || !vid.isConnected) { st.getTracks().forEach(t => t.stop()); return; }
+    stream = st; vid.srcObject = st; await vid.play(); msg("");
+  } catch (e) { msg("Keine Kamera verfügbar. Nimm unten ein Demo-Etikett."); return; }
+  const cv = document.createElement("canvas"), cx = cv.getContext("2d", {willReadFrequently:true});
+  (function tick() {
+    if (!scanOn || !vid.isConnected) return;
+    if (vid.videoWidth) {
+      const k = Math.min(1, 640 / vid.videoWidth); cv.width = vid.videoWidth * k; cv.height = vid.videoHeight * k; cx.drawImage(vid, 0, 0, cv.width, cv.height);
+      const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, {inversionAttempts:"dontInvert"});
+      if (r) { const id = dppId(r.data); if (id) { if (navigator.vibrate) navigator.vibrate(40); return showDpp(id); } msg("Dieser Code ist kein Demo-Produktpass."); }
+    }
+    setTimeout(tick, 160);
+  })();
+}
+const dppId = t => { const m = /[?&]dpp=([a-z]+)/.exec(t); return m && Object.hasOwn(DPP, m[1]) ? m[1] : null; };
+const factsHtml = d => `<dl class="facts">${[["Marke","brand"],["Material","material"],["Herkunft","origin"],["Pflege","care"],["Umwelt","impact"]].filter(f => d[f[1]]).map(f => `<dt>${f[0]}</dt><dd>${esc(d[f[1]])}</dd>`).join("")}</dl>`;
+function showDpp(id) {
+  const d = DPP[id];
+  sheet(d.name, `<div class="stack" style="gap:18px"><div class="hero unf">${garment(d.type, d.color)}</div>${factsHtml(d)}<p class="sm mut">Beispieldaten. Marke und Angaben sind erfunden.</p><button class="btn main" data-a="dppadd" data-v="${id}">In meinen Schrank</button></div>`);
+}
+
+// Foto: Freistellen direkt auf dem Gerät
+let ph = null;
+function photo(target) {
+  ph = {target:target || null, tol:38, cut:true};
+  sheet("Foto aufnehmen", `<div class="stack" id="ph"><p>Leg das Teil flach auf einen ruhigen, einfarbigen Untergrund. Den Hintergrund entfernen wir direkt auf deinem Gerät.</p>
+  <label class="btn main">Kamera öffnen<input type="file" accept="image/*" capture="environment" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+  <label class="btn">Aus Fotos wählen<input type="file" accept="image/*" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" role="alert" hidden></p></div>`, {onClose() { ph = null; }});
+}
+async function gotFile(f) {
+  const img = new Image(), url = URL.createObjectURL(f);
+  try { img.src = url; await img.decode(); } catch (e) { const er = $("#ph .err"); if (er) { er.textContent = "Dieses Bild lässt sich nicht öffnen. Versuche ein anderes Foto."; er.hidden = false; } return; } finally { URL.revokeObjectURL(url); }
+  if (!ph) return;
+  const k = Math.min(1, 420 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const x = c.getContext("2d", {willReadFrequently:true}); x.drawImage(img, 0, 0, c.width, c.height);
+  ph.src = x.getImageData(0, 0, c.width, c.height);
+  const color = process(), t = ph.target && byId(ph.target);
+  $("#ph").innerHTML = `<div class="hero checker" style="height:240px"><img class="pic" id="phimg" alt="Vorschau deines Fotos"></div>
+  <label class="chk"><input type="checkbox" data-c="cut" checked style="accent-color:var(--fir)"><span style="text-decoration:none;color:inherit">Hintergrund entfernen</span></label>
+  <label class="field">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label>
+  ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse"></label><div class="two"><label class="field">Art<select name="type">${opts(TYPES, "tee")}</select></label><label class="field">Farbe<select name="color">${Object.keys(COLORS).map(k => `<option${k === color ? " selected" : ""}>${k}</option>`).join("")}</select></label></div><button class="btn main">In meinen Schrank</button></form>`}`;
+  $("#phimg").src = ph.url;
+}
+// Flutet vom Rand aus alles, was der Randfarbe ähnelt; gibt die Hauptfarbe des Teils zurück
+function process() {
+  const {width:w, height:h, data:s} = ph.src, out = new Uint8ClampedArray(s), bg = new Uint8Array(w * h), q = [];
+  if (ph.cut) {
+    const ref = [], step = Math.max(1, Math.floor((w + h) / 40));
+    for (let x = 0; x < w; x += step) ref.push(x, (h - 1) * w + x);
+    for (let y = 0; y < h; y += step) ref.push(y * w, y * w + w - 1);
+    const cols = ref.map(p => [s[p * 4], s[p * 4 + 1], s[p * 4 + 2]]), med = [0, 1, 2].map(c => cols.map(v => v[c]).sort((a, b) => a - b)[cols.length >> 1]);
+    const like = p => Math.hypot(s[p * 4] - med[0], s[p * 4 + 1] - med[1], s[p * 4 + 2] - med[2]) < ph.tol;
+    const push = p => { if (!bg[p] && like(p)) { bg[p] = 1; q.push(p); } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (q.length) { const p = q.pop(), x = p % w; if (x) push(p - 1); if (x < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < w * (h - 1)) push(p + w); }
+  }
+  let x0 = w, y0 = h, x1 = 0, y1 = 0; const votes = {};
+  for (let p = 0; p < w * h; p++) {
+    if (bg[p]) { out[p * 4 + 3] = 0; continue; }
+    const x = p % w, y = p / w | 0;
+    if (ph.cut) { const e = (x && bg[p - 1] ? 1 : 0) + (x < w - 1 && bg[p + 1] ? 1 : 0) + (y && bg[p - w] ? 1 : 0) + (y < h - 1 && bg[p + w] ? 1 : 0); if (e > 2) { out[p * 4 + 3] = 0; continue; } if (e) out[p * 4 + 3] = 150; }
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    if (p % 7 === 0) { const n = nearest(s[p * 4], s[p * 4 + 1], s[p * 4 + 2]); votes[n] = (votes[n] || 0) + 1; }
+  }
+  if (x1 <= x0 || y1 <= y0) { x0 = y0 = 0; x1 = w - 1; y1 = h - 1; }
+  const a = document.createElement("canvas"), b = document.createElement("canvas"); a.width = w; a.height = h; a.getContext("2d").putImageData(new ImageData(out, w, h), 0, 0);
+  b.width = x1 - x0 + 1; b.height = y1 - y0 + 1; b.getContext("2d").drawImage(a, -x0, -y0);
+  ph.url = b.toDataURL("image/webp", .82);
+  return Object.entries(votes).sort((m, n) => n[1] - m[1])[0]?.[0] || "grau";
+}
+function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) { const n = parseInt(COLORS[k].x.slice(1), 16), e = (r - (n >> 16)) ** 2 + (g - (n >> 8 & 255)) ** 2 + (b - (n & 255)) ** 2; if (e < d) { d = e; best = k; } } return best; }
+
+// ---------- Einzelnes Teil ----------
+function itemSheet(id) {
+  const i = byId(id); if (!i) return;
+  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i)}</div>
+  <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd></dl>
+  ${i.material ? factsHtml(i) : ""}
+  <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
+  <button class="btn main" data-a="restyle" data-id="${i.id}">Outfit damit zeigen</button>
+  <div class="row"><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button><button class="btn" data-a="itemphoto" data-id="${i.id}">${i.photo ? "Foto ersetzen" : "Foto ergänzen"}</button></div>
+  <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`);
+}
+function pieceSheet(id) {
+  const i = byId(id), date = addDays(today(), U.day), cur = lookFor(date).p, c = TYPES[i.type].c;
+  if (planFor(date).worn) return itemSheet(id);
+  const alt = S.items.filter(x => TYPES[x.type].c === c && !cur.includes(x));
+  sheet(`${itemName(i)} tauschen`, `${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => `<button class="it" data-a="swap" data-id="${i.id}" data-to="${x.id}"><span class="th">${pic(x)}</span><span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${lastTxt(x)}</small></span></button>`).join("")}</div>` : `<p>Du hast noch keine Alternative im Schrank.</p>`}
+  <div class="stack" style="margin-top:20px">${["layer","outer","acc"].includes(c) ? `<button class="btn" data-a="swap" data-id="${i.id}" data-to="">Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${i.id}">Details ansehen</button></div>`);
+}
+function restyle(id) {
+  U.day = 0; const d = today(), pl = planFor(d);
+  if (pl.worn) { U.day = 1; }
+  const date = addDays(d, U.day), p2 = planFor(date);
+  S.plans[date] = {occ:p2.occ, idx:0, ids:null, must:id};
+  const r = lookFor(date);
+  if (!r.p || !r.p.some(i => i.id === id)) { delete S.plans[date].must; toast("Dafür fehlen noch passende Teile im Schrank."); }
+  save(); go("heute");
+}
+
+// ---------- Inserat ----------
+let ls = null;
+function sellSheet(id) {
+  const i = byId(id); if (!i) return;
+  ls = {id, brand:i.brand || "", size:"", cond:"sehrgut"};
+  const l = listing(i, ls);
+  sheet("Inserat für Vinted", `<div class="stack" style="gap:16px"><div class="hero" style="height:150px">${pic(i)}</div>
+  ${i.photo ? "" : `<div class="note">Für das echte Inserat brauchst du ein Foto.<br><button class="link" data-a="itemphoto" data-id="${id}">Foto ergänzen</button></div>`}
+  <div class="two"><label class="field">Marke<input data-c="ls" name="brand" maxlength="40" value="${esc(ls.brand)}"></label><label class="field">Größe<input data-c="ls" name="size" maxlength="12"></label></div>
+  <div class="two"><label class="field">Zustand<select data-c="ls" name="cond">${opts(CONDS, ls.cond)}</select></label><label class="field">Preis in €<input id="lsp" type="number" inputmode="numeric" min="1" max="9999" value="${priceFor(i, ls.cond)}"></label></div>
+  <p class="sm mut">Der Preis ist ein grober Richtwert nach Art und Zustand, keine Auswertung von Vinted.</p>
+  <label class="field">Titel<input id="lst" value="${esc(l.title)}"></label><label class="field">Beschreibung<textarea id="lsx">${esc(l.text)}</textarea></label>
+  <button class="btn main" data-a="copy">Text kopieren</button>
+  <a class="btn" target="_blank" rel="noopener" href="https://www.vinted.de/items/new">Vinted öffnen</a>
+  <button class="btn dark" data-a="sold" data-id="${id}">Als verkauft markieren</button></div>`);
+}
+
+// ---------- Packen ----------
+let pk = {occ:"freizeit", mode:"tag", gear:"wandern", days:3, dest:"", clim:"auto", start:""};
+const packForm = () => `<form data-f="pack" class="stack" style="gap:20px">
+  <label class="field">Reiseziel<input name="dest" required maxlength="60" value="${esc(pk.dest)}"></label>
+  <div class="two"><label class="field">Abreise<input type="date" name="start" min="${today()}" value="${pk.start || today()}" required></label><label class="field">Tage<input type="number" inputmode="numeric" name="days" min="1" max="21" value="${pk.days}" required></label></div>
+  <div class="field">Wofür?${chips(OCCS, pk.occ, "pkocc", 1)}</div>
+  <div class="field">Packstil${chips(PACK_MODES, pk.mode, "pkmode", 1)}<small>${PACK_MODES[pk.mode][1]}</small></div>
+  ${pk.mode === "spezial" ? `<div class="field">Aktivität${chips(GEAR, pk.gear, "pkgear", 1)}</div>` : ""}
+  <label class="field">Wetter<select name="clim">${opts({auto:"Vorhersage nutzen", warm:"Warm, um 26 °C", mild:"Mild, um 16 °C", kalt:"Kalt, um 3 °C"}, pk.clim)}</select><small>Die Vorhersage reicht 16 Tage weit. Das Reiseziel geht dafür an Open-Meteo.</small></label>
+  <p class="err" role="alert" hidden></p><button class="btn main">Packliste erstellen</button></form>`;
+const readPack = f => { for (const k of ["dest", "start", "clim"]) pk[k] = f.elements[k].value.trim(); pk.days = Math.min(21, Math.max(1, parseInt(f.elements.days.value) || 1)); };
+async function makePack(f, err) {
+  readPack(f); let days = null, txt;
+  if (pk.clim === "auto") {
+    let g; try { g = await geocode(pk.dest); } catch (e) { return err("Das Wetter ist gerade nicht erreichbar. Wähle beim Wetter Warm, Mild oder Kalt."); }
+    if (!g) return err("Diesen Ort kennt der Wetterdienst nicht. Prüfe die Schreibweise oder wähle das Wetter selbst.");
+    try { days = (await forecast(g.lat, g.lon)).filter(d => d.date >= pk.start).slice(0, pk.days); } catch (e) { return err("Das Wetter ist gerade nicht erreichbar. Wähle beim Wetter Warm, Mild oder Kalt."); }
+    if (!days.length) return err("Für dieses Datum gibt es noch keine Vorhersage. Wähle beim Wetter Warm, Mild oder Kalt.");
+    const wet = days.filter(d => d.wet).length;
+    txt = `${g.city}: ${Math.round(Math.min(...days.map(d => d.min)))} bis ${Math.round(Math.max(...days.map(d => d.max)))} °C, ${wet ? wet + (wet === 1 ? " Regentag" : " Regentage") : "trocken"}${days.length < pk.days ? `. Vorhersage nur für ${days.length} ${days.length === 1 ? "Tag" : "Tage"}` : ""}`;
+  } else { const t = {warm:26, mild:16, kalt:3}[pk.clim]; days = [{temp:t, wet:false}]; txt = `Angenommen: um ${t} °C`; }
+  const r = packTrip(S.items, pk, {today:today(), style:S.profile.style, weather:n => days[Math.min(n, days.length - 1)]});
+  S.pack = {...pk, ...r, wxTxt:txt, done:[]}; save(); if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
+}
+
+// ---------- Aktionen ----------
+const A = {
+  tab:b => go(b.dataset.v), close:closeSheet, undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
+  start() { sheet("Kurz zu dir", profileForm(true)); }, demos() { sheet("Beispielschrank", demoBtns()); }, demo:b => loadDemo(b.dataset.v),
+  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><button class="link" style="color:var(--err)" data-a="reset">Alle Daten löschen und neu starten</button><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p></div>`); },
+  reset() { change("Alles gelöscht", () => { S = fresh(); }); U.sim = null; closeSheet(); render(); },
+  day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
+  occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
+  next() { const d = addDays(today(), U.day), p = planFor(d); S.plans[d] = {occ:p.occ, idx:p.idx + 1, ids:null, must:p.must}; save(); U.unfold = true; render(); },
+  fix() { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id)}; save(); render(); toast("Outfit eingeplant"); },
+  wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(i => { i.last = d; i.wears++; }); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
+  piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id),
+  swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
+  restyle:b => restyle(b.dataset.id), sell:b => sellSheet(b.dataset.id), itemphoto:b => photo(b.dataset.id),
+  del(b) { const id = b.dataset.id; change("Teil entfernt", () => { S.items = S.items.filter(i => i.id !== id); }); closeSheet(); render(); },
+  cat(b) { U.cat = b.dataset.v; render(); }, add:addSheet, swipe:() => swipe(false), scan, photo:() => photo(),
+  weather() { const w = U.sim || {temp:Math.round(dayWeather(addDays(today(), U.day)).temp), wet:dayWeather(addDays(today(), U.day)).wet}; sheet("Wetter ausprobieren", `<form data-f="sim" class="stack" style="gap:18px"><p>Stell ein Wetter ein und sieh, wie sich dein Outfit ändert.</p><label class="field"><span>Gefühlt <output id="simt">${w.temp}</output> °C</span><input type="range" name="temp" min="-8" max="34" value="${w.temp}" data-c="simt"></label><label class="chk"><input type="checkbox" name="wet"${w.wet ? " checked" : ""}><span style="text-decoration:none;color:inherit">Es regnet</span></label><button class="btn main">Outfit anpassen</button><button type="button" class="btn" data-a="real">Echtes Wetter nutzen</button></form>`); },
+  real() { U.sim = null; closeSheet(); clearOpen(); if (S.profile.lat === null) { toast("Trag im Profil deinen Ort ein."); render(); } else { U.unfold = true; render(); loadWeather(); } },
+  swcol(b) { const k = b.dataset.v, i = sw.cols.indexOf(k); if (i >= 0) sw.cols.splice(i, 1); else sw.cols.push(k); if (!sw.cols.length) sw.cols = [k]; drawCard(); $(`#sw [data-v="${k}"]`).focus(); },
+  swyes:() => decide(true), swno:() => decide(false),
+  swundo() { if (sw.busy || !sw.n) return; const ids = sw.log.pop(); S.items = S.items.filter(i => !ids.includes(i.id)); sw.n--; sw.cols = null; drawCard(); },
+  swdone() { S.ready = true; save(); go("heute"); },
+  dpp:b => showDpp(b.dataset.v),
+  dppadd(b) { const {impact, ...d} = DPP[b.dataset.v]; addItem({...d, impact}); save(); closeSheet(); if (S.ready) go("schrank"); toast(`${d.name} hängt jetzt in deinem Schrank`); },
+  phsave() { const t = byId(ph.target); if (!t) return; const old = t.photo; t.photo = ph.url; if (!save()) { t.photo = old; return; } render(); itemSheet(t.id); },
+  async copy() { const t = $("#lst").value + "\n\n" + $("#lsx").value; try { await navigator.clipboard.writeText(t); toast("Titel und Beschreibung kopiert"); } catch (e) { $("#lsx").select(); toast("Kopieren blockiert. Der Text ist markiert, kopiere ihn von Hand."); } },
+  sold(b) {
+    const id = b.dataset.id, price = Math.max(0, Math.round(+$("#lsp").value) || 0); closeSheet(); if (U.tab !== "kreislauf") go("kreislauf");
+    const row = $(`[data-row="${id}"]`), end = () => { change(`Verkauft für ${price} €. Platz für Neues!`, () => { const i = byId(id); S.sold.push({name:itemName(i), price, date:today()}); S.items = S.items.filter(x => x.id !== id); }); if (U.tab === "kreislauf") render(); };
+    if (row && !matchMedia("(prefers-reduced-motion:reduce)").matches) { row.classList.add("gone"); setTimeout(end, 520); } else end();
+  },
+  packnew() { const old = S.pack; S.pack = null; save(); render(); $("#view").scrollTop = 0; toast("Bereit für die nächste Reise", () => { S.pack = old; save(); render(); }); },
+  pkocc:b => rePack("occ", b), pkmode:b => rePack("mode", b), pkgear:b => rePack("gear", b),
+  async tour(b) {
+    const v = b.dataset.v; if (!S.ready) loadDemo("johanna");
+    if (v === "swipe") { go("schrank"); swipe(false); } else if (v === "scan") { go("schrank"); scan(); } else if (v === "gap") { go("kreislauf"); const h = [...document.querySelectorAll("#view h2")].pop(); h.scrollIntoView({block:"start"}); } else go(v);
+  }
+};
+const rePack = (k, b) => { readPack(b.closest("form")); pk[k] = b.dataset.v; const y = $("#view").scrollTop; render(); $("#view").scrollTop = y; };
+// Wetter geändert: noch nicht getragene Pläne neu berechnen
+const clearOpen = () => { for (const d in S.plans) if (!S.plans[d].worn) { S.plans[d].ids = null; S.plans[d].idx = 0; } save(); };
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"); if (b) return A[b.dataset.a](b);
+  if (e.target.classList.contains("over") && !e.target.classList.contains("full")) closeSheet();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && $("#over").firstChild) closeSheet();
+  if (sw && DECK[sw.n] && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); decide(e.key === "ArrowRight"); }
+});
+document.addEventListener("input", e => {
+  const c = e.target.dataset.c;
+  if (c === "simt") $("#simt").value = e.target.value;
+  if (c === "tol" && ph) { ph.tol = +e.target.value; process(); $("#phimg").src = ph.url; }
+  if (c === "ls" && ls) { const i = byId(ls.id); ls[e.target.name] = e.target.value.trim(); const l = listing(i, ls); $("#lst").value = l.title; $("#lsx").value = l.text; if (e.target.name === "cond") $("#lsp").value = priceFor(i, ls.cond); }
+});
+document.addEventListener("change", e => {
+  const el = e.target, c = el.dataset.c;
+  if (c === "file" && el.files[0]) gotFile(el.files[0]);
+  if (c === "cut" && ph) { ph.cut = el.checked; process(); $("#phimg").src = ph.url; }
+  if (c === "last" && el.value) { const i = byId(el.dataset.id); i.last = addDays(today(), -el.value); if (el.value === "0") i.wears++; save(); render(); itemSheet(i.id); }
+  if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value; render(); [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
+});
+document.addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target, k = f.dataset.f, er = f.querySelector(".err"), btn = f.querySelector(".btn.main");
+  const err = t => { er.textContent = t; er.hidden = false; };
+  if (er) er.hidden = true;
+  if (k === "sim") { U.sim = {temp:+f.elements.temp.value, wet:f.elements.wet.checked}; clearOpen(); closeSheet(); U.unfold = true; render(); }
+  if (k === "photo") { const i = addItem({type:f.elements.type.value, color:f.elements.color.value, name:f.elements.name.value.trim() || undefined, photo:ph.url}); if (!save()) { S.items = S.items.filter(x => x !== i); return; } closeSheet(); go("schrank"); toast("Dein Teil hängt jetzt im Schrank"); }
+  if (k === "pack") { btn.disabled = true; btn.textContent = "Packliste wird erstellt"; await makePack(f, err); if (btn.isConnected) { btn.disabled = false; btn.textContent = "Packliste erstellen"; } }
+  if (k === "profile") {
+    const city = f.elements.city.value.trim(), p = {...S.profile, name:f.elements.name.value.trim(), style:f.elements.style.value};
+    if (!city) Object.assign(p, {city:"", lat:null, lon:null});
+    else if (city !== S.profile.city || p.lat === null) {
+      btn.disabled = true; let g, off;
+      try { g = await geocode(city); } catch (x) { off = true; }
+      btn.disabled = false; if (!f.isConnected) return;
+      if (!g) return err(off ? "Der Wetterdienst ist gerade nicht erreichbar. Lass den Ort leer und trag ihn später im Profil nach." : "Diesen Ort kennt der Wetterdienst nicht. Prüfe die Schreibweise oder lass das Feld leer.");
+      Object.assign(p, g);
+    }
+    S.profile = p; save(); loadWeather();
+    if (!S.ready) swipe(true); else { closeSheet(); U.unfold = true; render(); toast("Gespeichert"); }
+  }
+});
+
+$("#tour").innerHTML = `${LOGO}<h1>Dein Schrank. Neu entfaltet.</h1><p>Klickbarer Prototyp von unfld, dem digitalen Kleiderschrank.</p><ol>${[["swipe","Basics wischen","Schrank füllen ohne Fotos"],["scan","Produktpass scannen","Alle Infos per QR-Code am Etikett"],["heute","Outfit für heute","Passend zu Wetter, Anlass und Stil"],["packen","Pack-Assistent","Packliste mit fertigen Looks"],["kreislauf","Verkaufen statt horten","Fertiges Inserat für Schrankhüter"],["gap","Lücke finden","Welches Teil die meisten Outfits bringt"]].map(([v, n, d]) => `<li><button data-a="tour" data-v="${v}">${n}<span>${d}</span></button></li>`).join("")}</ol><a class="link" href="etiketten.html" target="_blank" rel="noopener">Demo-Etiketten zum Scannen</a>`;
+render(); loadWeather();
+{ const id = dppId(location.search); if (id) { history.replaceState(null, "", location.pathname); showDpp(id); } }
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(() => {});

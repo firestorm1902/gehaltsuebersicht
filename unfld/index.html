@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>unfld: Dein Schrank. Neu entfaltet.</title>
+<meta name="description" content="Prototyp: digitaler Kleiderschrank mit Outfits nach Wetter, Packlisten und Verkaufshilfe.">
+<meta name="theme-color" content="#efeee7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="unfld">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="stage">
+  <aside class="tour" id="tour" aria-label="Rundgang"></aside>
+  <div class="phone" id="phone">
+    <main class="view" id="view" tabindex="-1"></main>
+    <nav class="tabs" id="tabs" aria-label="Bereiche"></nav>
+    <div id="over"></div>
+    <div id="toast" role="status"></div>
+  </div>
+</div>
+<script src="kleidung.js"></script>
+<script src="logik.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

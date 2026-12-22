@@ -1,0 +1,165 @@
+// Regeln hinter unfld: Outfits, Lücken, Packliste, Inserat. Ohne DOM, damit separat testbar.
+"use strict";
+const DAY = 864e5, OLD_DAYS = 180;
+const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const addDays = (s, n) => { const d = new Date(s + "T12:00"); d.setDate(d.getDate() + n); return iso(d); };
+const daysBetween = (a, b) => Math.round((new Date(b + "T12:00") - new Date(a + "T12:00")) / DAY);
+const OCCS = {freizeit:["Freizeit",2], uni:["Uni",2.2], buero:["Büro",3.2], date:["Date",3], feier:["Feier",3.7], sport:["Sport",1.2]};
+const STYLES = {minimal:["Minimalistisch",0], laessig:["Lässig",-.35], klassisch:["Klassisch",.4], farbe:["Farbenfroh",0]};
+const idle = (it, today) => Math.max(0, daysBetween(it.last || it.added, today));
+const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
+
+// Farbharmonie zweier Farben: neutral passt immer, Bunt nur bei verwandtem Ton
+function harmony(a, b) {
+  const x = COLORS[a].h, y = COLORS[b].h;
+  if (x === null && y === null) return a === b && a !== "schwarz" ? .55 : .8;
+  if (x === null || y === null) return 1;
+  let d = Math.abs(x - y); d = Math.min(d, 360 - d);
+  return d <= 35 ? .7 : -.6;
+}
+const warmthTarget = t => Math.min(12, Math.max(1.5, 11 - t * .36));
+
+// Bewertet alle Kombinationen und liefert die besten n, die sich voneinander unterscheiden
+function buildLooks(items, ctx) {
+  const {temp, wet = false, occ = "freizeit", style = "minimal", today, seed = "", must = null, bias = () => 0, n = 8} = ctx;
+  const want = OCCS[occ][1] + STYLES[style][1], target = warmthTarget(temp);
+  const val = new Map(items.map(i => {
+    const t = TYPES[i.type], id = idle(i, today), neutral = COLORS[i.color].h === null;
+    let s = -Math.abs(t.f - want) * (occ === "sport" ? 2.4 : 1.1) + Math.min(id / 90, 1) * .7 - (id < 2 ? .5 : 0) + hash(i.id + seed) * .5 + bias(i);
+    if (style === "farbe" && !neutral) s += .5;
+    if (style === "minimal" && neutral) s += .25;
+    if (wet && i.type === "sandal") s -= 5;
+    if (wet && i.type === "boots") s += .5;
+    if (wet && i.type === "raincoat") s += 1.2;
+    return [i, s];
+  }));
+  const mustCat = must && TYPES[must.type].c;
+  const pool = (c, k) => mustCat === c ? [must] : items.filter(i => TYPES[i.type].c === c).sort((a, b) => val.get(b) - val.get(a)).slice(0, k);
+  // Je Typ-Gruppe begrenzen, Wärme aber mischen: warme und leichte Teile sollen beide im Topf sein
+  const tops = pool("top", 14), bottoms = pool("bottom", 10), dresses = pool("dress", 6), shoes = pool("shoes", 6);
+  const opt = (c, k) => mustCat === c ? [must] : [null, ...pool(c, k)];
+  const layers = opt("layer", 5), outers = opt("outer", 5);
+  let bases = [];
+  if (mustCat !== "dress") for (const t of tops) for (const b of bottoms) bases.push([t, b]);
+  if (mustCat !== "top" && mustCat !== "bottom") for (const d of dresses) bases.push([d]);
+  const all = [];
+  for (const base of bases) for (const sh of shoes.length ? shoes : [null]) for (const la of layers) for (const ou of outers) {
+    const p = [...base, sh, la, ou].filter(Boolean);
+    let w = 0, v = 0, lo = 9, hi = 0, h = 0, c = 0;
+    for (const i of p) { const t = TYPES[i.type]; w += t.w; v += val.get(i); lo = Math.min(lo, t.f); hi = Math.max(hi, t.f); }
+    for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) { h += harmony(p[i].color, p[j].color); c++; }
+    const gap = w - target;
+    let s = v / p.length * 2 + (c ? h / c * 1.3 : 0) - Math.abs(gap) * (gap < 0 ? .75 : .55) - Math.max(0, hi - lo - 1.2) * .8;
+    if (!ou && temp < 11) s -= 2;
+    if (!ou && wet) s -= .6;
+    if (la && (p[0].type === "sweater" || p[0].type === "hoodie")) s -= .8;
+    all.push({p, s});
+  }
+  all.sort((a, b) => b.s - a.s);
+  const out = [];
+  for (const min of [2, 1]) for (const a of all) {
+    if (out.length >= n) break;
+    if (out.every(o => a.p.filter(i => !o.includes(i)).length >= min)) out.push(a.p);
+  }
+  // Extras zum Schluss
+  const acc = items.filter(i => TYPES[i.type].c === "acc").sort((a, b) => val.get(b) - val.get(a));
+  return out.map(p => {
+    const add = t => { const i = must && must.type === t ? must : acc.find(x => x.type === t); if (i && !p.includes(i)) p.push(i); };
+    if (temp < 8) add("scarf");
+    if (temp < 3) add("beanie");
+    if (occ !== "sport") add("bag");
+    if (mustCat === "acc") add(must.type);
+    return p;
+  });
+}
+
+const itemName = i => i.name || `${TYPES[i.type].n}, ${i.color}`;
+
+function whyText(p, ctx) {
+  const {temp, wet, occ, today} = ctx, has = t => p.find(i => i.type === t), out = [];
+  const names = a => a.map(i => TYPES[i.type].n).join(" und ");
+  if (wet) {
+    const dry = [has("raincoat"), has("boots")].filter(Boolean);
+    out.push(dry.length ? `Es wird nass: ${names(dry)} ${dry.length > 1 || dry[0].type === "boots" ? "halten" : "hält"} dich trocken.` : "Es wird nass: Nimm einen Schirm mit.");
+  } else {
+    const warm = p.filter(i => ["sweater", "hoodie", "coat", "puffer", "scarf", "cardigan"].includes(i.type)).slice(0, 2);
+    if (temp < 12 && warm.length) out.push(`${names(warm)} ${warm.length > 1 ? "wärmen" : "wärmt"} dich bei gefühlt ${Math.round(temp)} °C.`);
+    else if (temp >= 20) out.push(`Leicht genug für gefühlt ${Math.round(temp)} °C.`);
+    else out.push(`Passend für gefühlt ${Math.round(temp)} °C.`);
+  }
+  const w = p.reduce((s, i) => s + TYPES[i.type].w, 0);
+  if (warmthTarget(temp) - w > 1.8) out.push("Dir fehlt dafür noch etwas Wärmeres im Schrank.");
+  const old = p.filter(i => i.last).sort((a, b) => idle(b, today) - idle(a, today))[0];
+  if (old && idle(old, today) > 60) out.push(`Wieder dabei nach ${Math.round(idle(old, today) / 30)} Monaten: ${itemName(old)}.`);
+  const col = p.filter(i => COLORS[i.color].h !== null);
+  if (col.length === 1) out.push(`${COLORS[col[0].color] && col[0].color[0].toUpperCase() + col[0].color.slice(1)} setzt den Akzent, der Rest bleibt ruhig.`);
+  return out.join(" ");
+}
+
+// Wie viele stimmige Grund-Outfits (Ober- + Unterteil + Schuhe) gibt der Schrank her?
+function countCombos(items) {
+  const c = k => items.filter(i => TYPES[i.type].c === k), ok = (...p) => {
+    const f = p.map(i => TYPES[i.type].f);
+    if (Math.max(...f) - Math.min(...f) > 1.4) return false;
+    for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) if (harmony(p[i].color, p[j].color) < 0) return false;
+    return true;
+  };
+  let n = 0; const S = c("shoes");
+  for (const s of S) { for (const t of c("top")) for (const b of c("bottom")) if (ok(t, b, s)) n++; for (const d of c("dress")) if (ok(d, s)) n++; }
+  return n;
+}
+function findGaps(items, n = 3) {
+  const base = countCombos(items), res = [];
+  for (const [type, cols] of DECK) {
+    if (!["top", "bottom", "dress", "shoes"].includes(TYPES[type].c)) continue;
+    let best = null;
+    for (const color of cols) {
+      if (items.some(i => i.type === type && i.color === color)) continue;
+      const plus = countCombos([...items, {type, color}]) - base;
+      if (plus > 0 && (!best || plus > best.plus)) best = {type, color, plus};
+    }
+    if (best) res.push(best);
+  }
+  res.sort((a, b) => b.plus - a.plus);
+  // höchstens ein Vorschlag je Kategorie
+  const seen = new Set();
+  return {base, gaps: res.filter(r => !seen.has(TYPES[r.type].c) && seen.add(TYPES[r.type].c)).slice(0, n)};
+}
+
+const PACK_MODES = {tag:["1 Outfit pro Tag","Jeden Tag ein eigener Look"], minimal:["Minimalgepäck","So wenige Teile wie möglich"], eco:["Eco-Modus","Teile mehrfach tragen, Vergessenes zuerst"], spezial:["Spezialgepäck","Mit Ausrüstung für deine Aktivität"]};
+const GEAR = {baden:["Baden",["Badesachen","Strandtuch","Sonnencreme"]], wandern:["Wandern",["Wanderschuhe","Tagesrucksack","Trinkflasche","Blasenpflaster"]], ski:["Wintersport",["Skiunterwäsche","Handschuhe","Skibrille","Skisocken"]], business:["Business",["Laptop und Ladegerät","Kleidersack","Visitenkarten"]]};
+function packTrip(items, trip, ctx) {
+  const used = new Map(), looks = [];
+  const reuse = {tag:-1.6, minimal:2.2, eco:1, spezial:-.4}[trip.mode];
+  for (let d = 0; d < trip.days; d++) {
+    const day = ctx.weather(d);
+    const bias = i => {
+      const u = used.get(i) || 0, c = TYPES[i.type].c, big = c === "shoes" || c === "outer";
+      let s = u ? (big ? Math.max(1.5, reuse) : c === "bottom" ? reuse + .8 : c === "top" && u >= 2 ? -1.5 : reuse) : 0;
+      if (trip.mode === "eco" && idle(i, ctx.today) > 90) s += .8;
+      return s;
+    };
+    const [p] = buildLooks(items, {...day, occ: trip.occ, style: ctx.style, today: ctx.today, seed: "t" + (trip.mode === "minimal" ? "" : d), bias, n: 1});
+    if (!p) break;
+    p.forEach(i => used.set(i, (used.get(i) || 0) + 1));
+    looks.push(p.map(i => i.id));
+  }
+  const wash = trip.mode === "minimal" ? Math.min(trip.days, 4) : trip.days;
+  const extra = [`${wash + (trip.mode === "minimal" ? 0 : 1)} × Unterwäsche`, `${wash} × Socken`, "Schlafsachen", "Kulturbeutel", "Ladekabel"];
+  if (wash < trip.days) extra.push("Reisewaschmittel");
+  if (trip.mode === "spezial") extra.push(...GEAR[trip.gear][1]);
+  return {looks, ids: [...used.keys()].map(i => i.id), extra};
+}
+
+const CONDS = {neu:["Neu mit Etikett",1.5], sehrgut:["Sehr gut",1], gut:["Gut",.75], ok:["Zufriedenstellend",.5]};
+const priceFor = (it, cond) => Math.max(3, Math.round(TYPES[it.type].p * CONDS[cond][1]));
+function listing(it, o) {
+  const t = TYPES[it.type], base = it.name || t.n;
+  const title = [base, o.brand, it.color, o.size && "Gr. " + o.size].filter(Boolean).join(", ");
+  const worn = it.wears > 0 ? `Von mir ${it.wears === 1 ? "einmal" : it.wears + "-mal"} getragen.` : "Bei mir kaum getragen.";
+  const lines = [`${base} in ${it.color}${o.brand ? " von " + o.brand : ""}${o.size ? ", Größe " + o.size : ""}.`, "", `Zustand: ${CONDS[o.cond][0]}. ${o.cond === "neu" ? "Ungetragen." : worn}`];
+  if (it.material) lines.push(`Material: ${it.material}`);
+  if (it.care) lines.push(`Pflege: ${it.care}`);
+  lines.push("", "Hängt bei mir nur noch im Schrank und darf jetzt woanders getragen werden.", "", `#${t.n.split(" ")[0].toLowerCase()} #${it.color} #secondhand`);
+  return {title, text: lines.join("\n")};
+}
