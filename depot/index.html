@@ -186,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.26.0";
+const VERSION = "1.27.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -818,15 +818,28 @@ function vCosts(v){
   barChart($("#c1"), ys, [{name:"Gebühren", color:"var(--s1)", values:ys.map(y=>years[y].f)},{name:"Steuern", color:"var(--s2)", values:ys.map(y=>years[y].t)}]);
 }
 
+// Positionen sortieren: Wert, Ertrag in €, Ertrag in %, Name. Nochmal tippen dreht die Reihenfolge um.
+const POS_SORTS = [["wert","Wert"],["eur","Ertrag €"],["pct","Ertrag %"],["name","Name"]];
+let posSort = localStorage.getItem("depot.posSort") || "wert", posDir = localStorage.getItem("depot.posDir") || "desc";
+function sortPos(H){
+  const f = {wert: h => h.value, eur: h => h.value - h.cost, pct: h => h.cost > 0 ? (h.value - h.cost) / h.cost : null, name: h => h.name}[posSort] || (h => h.value);
+  const dir = posDir === "asc" ? 1 : -1;
+  return H.slice().sort((a, b) => {
+    const x = f(a), y = f(b);
+    if(x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1; // ohne Einstand (z. B. Einbuchung) ans Ende
+    return (typeof x === "string" ? x.localeCompare(y, "de") : x - y) * dir;
+  });
+}
 function vDepot(v){
-  const H = A.holdings;
+  const H = A.holdings, HS = sortPos(H);
   const byClass = {}; H.forEach(h => { const k = h.assetClass || "Unbekannt"; byClass[k] = (byClass[k]||0) + h.value; });
   v.innerHTML = `<div class="tiles">${tile("Positionen", H.length)}${tile("Wert (geschätzt)", fmtE(A.value))}${tile("Einstand", fmtE(A.costOpen))}${tile("Nicht realisiert", fmtE(A.value-A.costOpen), cls(A.value-A.costOpen))}</div>
   <div class="card"><div class="row"><h2 style="margin:0">Positionen</h2><span class="spacer"></span><button class="ghost" id="shotBtn">${luIcon("camera")} Screenshot</button><button class="ghost" id="liveBtn"${fetching ? ' disabled aria-busy="true"' : ""}>${fetching ? '<span class="fx-busy"><span class="fx-spin" aria-hidden="true"></span>Lädt …</span>' : "Kurse aktualisieren"}</button></div>
   <input type="file" id="shotIn" accept="image/*" multiple class="hidden"><p class="muted hidden" id="shotStatus"></p>
   <p class="note">Kurse: ETFs und Aktien von Eulerpool (stündlich werktags über GitHub geholt), Krypto live von CoinGecko, oder per „📷 Screenshot“ direkt aus Trade Republic; Quelle und Uhrzeit stehen unter dem Kurs. Ohne Kurs: letzter Kurs aus deinen Buchungen (Datum) oder dein eigener Eintrag („manuell“). Ein eigener Eintrag hat Vorrang; Feld leeren, um wieder Live-/Buchungskurs zu nutzen.</p>
+  <div class="row" style="gap:8px;align-items:center;margin:4px 0 2px"><span class="muted" style="font-size:13px">Sortieren</span><div class="fchips fade-x" id="posSort" role="group" aria-label="Positionen sortieren" style="margin:0">${POS_SORTS.map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${k === posSort}"${k === posSort ? ` aria-label="${l}, ${posDir === "asc" ? "aufsteigend" : "absteigend"} – nochmal tippen zum Umdrehen"` : ""}>${l}${k === posSort ? (posDir === "asc" ? " ↑" : " ↓") : ""}</button>`).join("")}</div></div>
   <div class="tablewrap fade-x"><table><tr><th>Wertpapier</th><th class="n">Stück</th><th class="n">Einstand</th><th class="n">Ø Kaufkurs</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th></tr>
-  ${H.map(h=>{const pnl = h.value - h.cost; return `<tr><td><button type="button" class="poslink" data-pos="${esc(h.key)}" aria-label="${esc(h.name)}: Entwicklung ansehen"><b style="font-weight:500">${esc(h.name)}</b>${luIcon("chevron-right")}</button><br><span class="muted">${esc(h.symbol)}</span></td><td class="n">${fmtN(h.qty)}</td><td class="n">${fmtE(h.cost)}</td><td class="n">${fmtE(h.cost/h.qty)}</td>
+  ${HS.map(h=>{const pnl = h.value - h.cost; return `<tr><td><button type="button" class="poslink" data-pos="${esc(h.key)}" aria-label="${esc(h.name)}: Entwicklung ansehen"><b style="font-weight:500">${esc(h.name)}</b>${luIcon("chevron-right")}</button><br><span class="muted">${esc(h.symbol)}</span></td><td class="n">${fmtN(h.qty)}</td><td class="n">${fmtE(h.cost)}</td><td class="n">${fmtE(h.cost/h.qty)}</td>
     <td class="n"><input class="price" type="number" step="any" data-k="${esc(h.key)}" value="${h.price?+h.price.toFixed(4):""}"><br><span class="muted">${h.manual?"manuell":h.live?(h.live.stale?"alt ":"")+(h.live.src||"live").replace(" (Screenshot)", " 📷").split(" · ")[0]+" "+new Date(h.live.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):esc(h.lastDate)}</span></td>
     <td class="n">${fmtE(h.value)}</td><td class="n ${cls(pnl)}">${fmtE(pnl)}<br><span class="muted">${h.cost?(pnl/h.cost*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" %":""}</span></td></tr>`}).join("")}</table></div></div>
   <div class="card"><h2>Aufteilung nach Position</h2><div id="h1"></div></div>
@@ -835,6 +848,13 @@ function vDepot(v){
   ${A.realized.slice().reverse().map(r=>`<tr><td>${r.date}</td><td><button type="button" class="poslink" data-pos="${esc(r.key)}"><b style="font-weight:500">${esc(r.name)}</b>${luIcon("chevron-right")}</button>${r.incomplete?' <span class="pill">Kauf fehlt in Datei</span>':""}</td><td class="n">${fmtN(r.qty)}</td><td class="n">${fmtE(r.proceeds)}</td><td class="n">${fmtE(r.cost)}</td><td class="n ${cls(r.pnl)}">${fmtE(r.pnl)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Keine Verkäufe im Zeitraum.</td></tr>'}</table></div>
   <p class="note">Vereinfachte Berechnung vor Gebühren und Steuern. Für die Steuererklärung gilt die Jahressteuerbescheinigung von Trade Republic.</p></div>`;
   v.querySelectorAll(".poslink").forEach(b => b.addEventListener("click", () => openPos(b.dataset.pos)));
+  $("#posSort").addEventListener("click", e => {
+    const b = e.target.closest("button[data-s]"); if(!b) return;
+    if(b.dataset.s === posSort) posDir = posDir === "asc" ? "desc" : "asc";
+    else { posSort = b.dataset.s; posDir = posSort === "name" ? "asc" : "desc"; } // Name A–Z, sonst Bestes zuerst
+    try{ localStorage.setItem("depot.posSort", posSort); localStorage.setItem("depot.posDir", posDir); }catch(x){}
+    APPFX.haptic(8); const y = scrollY; render(); scrollTo(0, y); $("#posSort [aria-pressed=true]").focus({preventScroll: true});
+  });
   $("#liveBtn").addEventListener("click", () => fetchLivePrices(true));
   $("#shotBtn").addEventListener("click", () => $("#shotIn").click());
   $("#shotIn").addEventListener("change", importShots);
