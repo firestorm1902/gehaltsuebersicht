@@ -1,11 +1,11 @@
 // unfld – Oberfläche. Daten liegen nur im localStorage dieses Geräts.
 "use strict";
-const APP_VERSION = "0.3.1"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
+const APP_VERSION = "0.4.0"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
 const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal"}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null});
+const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal"}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, cal:null, sound:true});
 let S = fresh();
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.items)) S = {...S, ...r}; } catch (e) {}
 function save() {
@@ -20,6 +20,7 @@ const I = {
   schrank:'<path d="M12 10V8.500c0-1.200 2-1.500 2-3.300A2 2 0 0 0 10 5M12 10L3 16.500c-1 .8-.5 2.500.8 2.500h16.400c1.300 0 1.800-1.700.8-2.500z"/>',
   packen:'<rect x="4" y="7" width="16" height="13" rx="2.500"/><path d="M9 7V4.500h6V7M9 11v5M15 11v5"/>',
   kreislauf:'<path d="M4.500 12a7.500 7.500 0 0 1 13-5.100L20 9.500M20 4.500v5h-5M19.500 12a7.500 7.500 0 0 1-13 5.100L4 14.500M4 19.500v-5h5"/>',
+  cal:'<rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M8 14h3"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>', user:'<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>',
   cloud:'<path d="M7 18a4 4 0 0 1-.3-8A5.500 5.500 0 0 1 17 9.500a4.200 4.200 0 0 1 0 8.500z"/>',
@@ -63,7 +64,15 @@ function dayWeather(date) {
 
 // ---------- Hauptansichten ----------
 const head = () => `<div class="top">${LOGO}<button class="icon" data-a="profile" aria-label="Profil und Einstellungen">${ico("user")}</button></div>`;
-const planFor = date => S.plans[date] || {occ:S.occ, idx:0, ids:null};
+const calOn = date => calDay(S.cal && S.cal.events, date);
+// Ohne eigene Wahl bestimmt der Kalender den Anlass, sonst der zuletzt gewählte
+const planFor = date => S.plans[date] || {occ:calOn(date).occ || S.occ, idx:0, ids:null};
+function calRow(date, occ) {
+  const c = calOn(date), e = c.lead || c.list[0], more = c.list.length - 1;
+  const main = !S.cal ? "Kalender hinzufügen" : e ? (e.time ? e.time + " " : "") + e.title : "Keine Termine";
+  const sub = !S.cal ? "Dann passt der Anlass zu deinen Terminen" : !e ? "Anlass frei wählbar" : (c.occ === occ ? `Bestimmt den Anlass: ${OCCS[occ][0]}` : c.occ ? `Du hast ${OCCS[occ][0]} gewählt` : "Kein Anlass erkannt, wähle ihn selbst") + (more > 0 ? `, ${more} ${more === 1 ? "weiterer Termin" : "weitere Termine"}` : "");
+  return `<button class="wx cal" data-a="cal">${ico("cal")}<span><b>${esc(main)}</b><small>${esc(sub)}</small></span></button>`;
+}
 function lookFor(date) {
   const pl = planFor(date), w = dayWeather(date);
   const ctx = {temp:w.temp, wet:w.wet, occ:pl.occ, style:S.profile.style, today:today(), seed:date, must:pl.must && byId(pl.must)};
@@ -87,6 +96,7 @@ const V = {
     return head() + `<h1>${hi}</h1>
     <div class="days">${[0,1,2,3,4,5,6].map(n => { const d = new Date(addDays(today(), n) + "T12:00"); return `<button data-a="day" data-v="${n}" aria-pressed="${n === U.day}" aria-label="${d.toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"})}">${n ? d.toLocaleDateString("de-DE", {weekday:"short"}).replace(".", "") : "Heute"}<b>${d.getDate()}</b></button>`; }).join("")}</div>
     <button class="wx" data-a="weather">${ico(w.icon)}<span><b>${w.main}</b><small>${esc(w.sub)}</small></span></button>
+    ${calRow(date, pl.occ)}
     ${chips(OCCS, pl.occ, "occ")}
     ${p ? `<section class="look" aria-label="Outfit-Vorschlag">${layout(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p></section>
     ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div>`}`
@@ -216,7 +226,7 @@ const profileForm = first => `<form data-f="profile" class="stack" style="gap:18
   <p class="err" role="alert" hidden></p><button class="btn main">${first ? "Weiter zum Wischen" : "Speichern"}</button></form>`;
 function loadDemo(k) {
   const d = DEMOS[k], t = today();
-  S = {...fresh(), ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, last:addDays(t, -ago), added:addDays(t, -400)}))};
+  S = {...fresh(), sound:S.sound, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, last:addDays(t, -ago), added:addDays(t, -400)}))};
   U.sim = null; U.day = 0; U.cat = "alle"; save(); loadWeather(); go("heute");
 }
 
@@ -287,6 +297,7 @@ async function scan() {
   try { const p = await navigator.permissions.query({name:"camera"}); if (p.state === "granted" && $("#cammsg")) camOn(); } catch (e) {}
 }
 async function camOn() {
+  if (S.sound) wach();
   const vid = $("#over video"), msg = t => { const m = $("#cammsg"); if (m) { m.innerHTML = t ? `<p>${esc(t)}</p>` : ""; m.hidden = !t; } };
   if (!vid || scanOn) return; scanOn = true; msg("Kamera wird gestartet");
   try {
@@ -309,23 +320,26 @@ async function camOn() {
 const dppId = t => { const m = /[?&]dpp=([a-z]+)/.exec(t); return m && Object.hasOwn(DPP, m[1]) ? m[1] : null; };
 const factsHtml = d => `<dl class="facts">${[["Marke","brand"],["Material","material"],["Herkunft","origin"],["Pflege","care"],["Umwelt","impact"]].filter(f => d[f[1]]).map(f => `<dt>${f[0]}</dt><dd>${esc(d[f[1]])}</dd>`).join("")}</dl>`;
 function showDpp(id) {
+  if (S.sound) pling();
   const d = DPP[id];
   sheet(d.name, `<div class="stack" style="gap:18px"><div class="hero unf">${garment(d.type, d.color)}</div>${factsHtml(d)}<p class="sm mut">Beispieldaten. Marke und Angaben sind erfunden.</p><button class="btn main stick" data-a="dppadd" data-v="${id}">In meinen Schrank</button></div>`);
 }
 
 // Foto: Freistellen direkt auf dem Gerät
 let ph = null;
-function photo(target) {
-  ph = {target:target || null, tol:38, cut:true};
+function photo(target, sell) {
+  ph = {target:target || null, sell, tol:38, cut:true};
   sheet("Foto aufnehmen", `<div class="stack" id="ph"><p>Leg das Teil flach auf einen ruhigen, einfarbigen Untergrund. Den Hintergrund entfernen wir direkt auf deinem Gerät.</p>
   <label class="btn main">Kamera öffnen<input type="file" accept="image/*" capture="environment" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label>
   <label class="btn">Aus Fotos wählen<input type="file" accept="image/*" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" role="alert" hidden></p></div>`, {onClose() { ph = null; }});
 }
+// Größer nur dort, wo der Browser platzsparendes WebP schreiben kann (Safari nicht)
+const PHOTO_MAX = document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp") ? 640 : 420;
 async function gotFile(f) {
   const img = new Image(), url = URL.createObjectURL(f);
   try { img.src = url; await img.decode(); } catch (e) { const er = $("#ph .err"); if (er) { er.textContent = "Dieses Bild lässt sich nicht öffnen. Versuche ein anderes Foto."; er.hidden = false; } return; } finally { URL.revokeObjectURL(url); }
   if (!ph) return;
-  const k = Math.min(1, 420 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+  const k = Math.min(1, PHOTO_MAX / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
   const x = c.getContext("2d", {willReadFrequently:true}); x.drawImage(img, 0, 0, c.width, c.height);
   ph.src = x.getImageData(0, 0, c.width, c.height);
@@ -400,8 +414,8 @@ function sellSheet(id) {
   const i = byId(id); if (!i) return;
   ls = {id, brand:i.brand || "", size:"", cond:"sehrgut"};
   const l = listing(i, ls);
-  sheet("Inserat für Vinted", `<div class="stack" style="gap:16px"><div class="hero" style="height:150px">${pic(i)}</div>
-  ${i.photo ? "" : `<div class="note">Für das echte Inserat brauchst du ein Foto.<br><button class="link" data-a="itemphoto" data-id="${id}">Foto ergänzen</button></div>`}
+  sheet("Inserat für Vinted", `<div class="stack" style="gap:16px">${i.photo ? `<div class="shot" id="lsimg"><img alt="Bild für das Inserat"><div class="stack"><button class="btn" data-a="imgsave">Bild speichern</button><button class="btn" data-a="imgshare" hidden>Bild teilen</button></div></div>`
+    : `<div class="hero" style="height:150px">${pic(i)}</div><div class="note" id="lsimg">Das ist nur ein Beispielbild. Für dein Inserat brauchst du ein eigenes Foto.<br><button class="link" data-a="itemphoto" data-id="${id}">Foto aufnehmen</button></div>`}
   <div class="two"><label class="field">Marke<input data-c="ls" name="brand" maxlength="40" value="${esc(ls.brand)}"></label><label class="field">Größe<input data-c="ls" name="size" maxlength="12"></label></div>
   <div class="two"><label class="field">Zustand<select data-c="ls" name="cond">${opts(CONDS, ls.cond)}</select></label><label class="field">Preis in €<input id="lsp" type="number" inputmode="numeric" min="1" max="9999" value="${priceFor(i, ls.cond)}"></label></div>
   <p class="sm mut">Der Preis ist ein grober Richtwert nach Art und Zustand, keine Auswertung von Vinted.</p>
@@ -409,7 +423,45 @@ function sellSheet(id) {
   <button class="btn main copy" data-a="copy"><span>Text kopieren</span><span aria-hidden="true">${TICK}Kopiert</span></button><span id="copied" class="vh" role="status"></span>
   <a class="btn" target="_blank" rel="noopener" href="https://www.vinted.de/items/new">Vinted öffnen</a>
   <button class="btn dark" data-a="sold" data-id="${id}">Als verkauft markieren</button></div>`);
+  if (i.photo) shot(i, ls);
 }
+// Inseratsbild: eigenes Foto mittig auf weißem Quadrat, als JPEG
+async function shot(i, me) {
+  try {
+    const img = new Image(); img.src = i.photo; await img.decode();
+    const n = 1080, c = document.createElement("canvas"), x = c.getContext("2d"), k = n * .9 / Math.max(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+    c.width = c.height = n; x.fillStyle = "#fff"; x.fillRect(0, 0, n, n); x.imageSmoothingQuality = "high"; x.drawImage(img, (n - w) / 2, (n - h) / 2, w, h);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", .9)); if (!blob || ls !== me || !$("#lsimg img")) return;
+    me.file = new File([blob], `unfld-${itemName(i).toLowerCase().replace(/[^a-z0-9äöüß]+/g, "-").replace(/^-|-$/g, "") || "teil"}.jpg`, {type:"image/jpeg"});
+    const u = URL.createObjectURL(blob), im = $("#lsimg img"); im.onload = im.onerror = () => URL.revokeObjectURL(u); im.src = u;
+    $("[data-a=imgshare]").hidden = !(navigator.canShare && navigator.canShare({files:[me.file]}));
+  } catch (e) { toast("Das Bild lässt sich nicht aufbereiten."); }
+}
+
+// ---------- Kalender ----------
+const calDate = d => new Date(d + "T12:00").toLocaleDateString("de-DE", {weekday:"short", day:"numeric", month:"numeric"});
+function calSheet() {
+  const t = today(), end = addDays(t, 13), l = S.cal ? S.cal.events.filter(e => e.date >= t && e.date <= end) : [];
+  sheet("Dein Kalender", `<div class="stack" style="gap:18px"><p>Aus deinen Terminen lesen wir den Anlass ab. Alles bleibt auf diesem Gerät.</p>
+  ${S.cal && S.cal.demo ? `<div class="note">Das sind Beispieltermine. Eigene Termine ersetzen sie.</div>` : ""}
+  ${S.cal ? `<div><h3>Nächste 14 Tage</h3>${l.length ? l.map(e => { const o = e.time && calOcc(e.title); return `<div class="li"><div class="tx"><b>${esc(e.title)}</b><br><span class="mut sm">${calDate(e.date)}${e.time ? ", " + e.time + " Uhr" : ", ganztägig"}</span></div><span class="tag${o ? "" : " no"}">${o ? OCCS[o][0] : "Kein Anlass"}</span></div>`; }).join("") : `<p class="mut">Keine Termine.</p>`}</div>` : ""}
+  <div class="stack"><h3>Kalenderdatei laden</h3><p class="sm mut">Google Kalender am Computer: Einstellungen, dann Import und Export. Apple Kalender am Mac: Ablage, dann Exportieren. Die Datei (.ics oder .zip) ist eine Momentaufnahme. Lade sie neu, wenn sich viel ändert.</p>
+  <label class="btn main">Datei wählen<input type="file" data-c="calfile" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" id="calerr" role="alert" hidden></p></div>
+  <form data-f="cal" class="stack"><h3>Termin eintragen</h3><label class="field">Was<input name="title" required maxlength="80" placeholder="z. B. Vorlesung"></label><div class="two"><label class="field">Tag<input type="date" name="date" required min="${t}" value="${addDays(t, U.day)}"></label><label class="field">Uhrzeit<input type="time" name="time" required value="10:00"></label></div><p class="err" role="alert" hidden></p><button class="btn">Eintragen</button></form>
+  ${S.cal ? `<button class="link" style="justify-self:center;color:var(--err)" data-a="calclear">${S.cal.demo ? "Beispieltermine" : "Kalender"} entfernen</button>` : ""}</div>`);
+}
+// Offene Tage neu berechnen, eingeplante und getragene Outfits behalten
+const calFree = () => { for (const d in S.plans) if (d >= today() && !S.plans[d].worn && !S.plans[d].ids) delete S.plans[d]; };
+async function gotCal(f) {
+  const err = t => { const e = $("#calerr"); if (e) { e.textContent = t; e.hidden = false; shake(e); } };
+  if (f.size > 3e7) return err("Diese Datei ist zu groß.");
+  let ev = [], ok = false;
+  try { for (const t of await calTexts(await f.arrayBuffer())) { const p = parseIcs(t, today(), addDays(today(), 60)); if (p) { ok = true; ev.push(...p); } } } catch (e) { ok = false; }
+  if (!$("#calerr")) return;
+  if (!ok) return err("Darin steckt kein lesbarer Kalender. Wähle eine .ics-Datei oder den .zip-Export von Google.");
+  setCal(ev.length ? `${ev.length} ${ev.length === 1 ? "Termin" : "Termine"} für die nächsten 60 Tage geladen` : "Kalender geladen, aber ohne Termine in den nächsten 60 Tagen", () => { S.cal = {events:ev.slice(0, 500)}; });
+}
+function setCal(msg, fn) { closeSheet(); change(msg, () => { fn(); calFree(); }); U.unfold = true; render(); }
 
 // ---------- Packen ----------
 let pk = {occ:"freizeit", mode:"tag", gear:"wandern", days:3, dest:"", clim:"auto", start:""};
@@ -440,7 +492,7 @@ async function makePack(f, err, ok) {
 const A = {
   tab(b) { if (b.dataset.v === U.tab) $("#view").scrollTo({top:0, behavior:calm() ? "auto" : "smooth"}); else go(b.dataset.v); }, close:() => closeSheet(), camon:() => camOn(), undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
   start() { sheet("Kurz zu dir", profileForm(true)); }, demos() { sheet("Beispielschrank", demoBtns()); }, demo:b => loadDemo(b.dataset.v),
-  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
+  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><label class="chk"><input type="checkbox" data-c="sound"${S.sound ? " checked" : ""}><span style="text-decoration:none;color:inherit">Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
   holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
@@ -449,9 +501,12 @@ const A = {
   wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(i => { i.last = d; i.wears++; }); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
   piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id),
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
-  restyle:b => restyle(b.dataset.id), sell:b => sellSheet(b.dataset.id), itemphoto:b => photo(b.dataset.id),
+  restyle:b => restyle(b.dataset.id), sell:b => sellSheet(b.dataset.id), itemphoto:b => photo(b.dataset.id, !!b.closest("#lsimg")),
   del(b) { const id = b.dataset.id; change("Teil entfernt", () => { S.items = S.items.filter(i => i.id !== id); }); closeSheet(); flip(render); },
   cat(b) { U.cat = b.dataset.v; render(); }, add:addSheet, swipe:() => swipe(false), scan, photo:() => photo(),
+  cal:() => calSheet(), calclear() { setCal("Kalender entfernt", () => { S.cal = null; }); },
+  imgsave() { if (!ls || !ls.file) return; const u = URL.createObjectURL(ls.file), a = document.createElement("a"); a.href = u; a.download = ls.file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000); toast("Bild gespeichert"); },
+  async imgshare() { if (!ls || !ls.file) return; try { await navigator.share({files:[ls.file], title:$("#lst").value}); } catch (e) { if (e.name !== "AbortError") toast("Teilen klappt hier nicht. Speichere das Bild stattdessen."); } },
   weather() { const w = U.sim || {temp:Math.round(dayWeather(addDays(today(), U.day)).temp), wet:dayWeather(addDays(today(), U.day)).wet}; sheet("Wetter ausprobieren", `<form data-f="sim" class="stack" style="gap:18px"><p>Stell ein Wetter ein und sieh, wie sich dein Outfit ändert.</p><label class="field"><span>Gefühlt <output id="simt">${w.temp}</output> °C</span><input type="range" name="temp" min="-8" max="34" value="${w.temp}" data-c="simt"></label><label class="chk"><input type="checkbox" name="wet"${w.wet ? " checked" : ""}><span style="text-decoration:none;color:inherit">Es regnet</span></label><button class="btn main">Outfit anpassen</button><button type="button" class="btn" data-a="real">Echtes Wetter nutzen</button></form>`); },
   real() { U.sim = null; closeSheet(); clearOpen(); if (S.profile.lat === null) { toast("Trag im Profil deinen Ort ein."); render(); } else { U.unfold = true; render(); loadWeather(); } },
   swcol(b) { if (sw.m.fly) return; const k = b.dataset.v, i = sw.cols.indexOf(k); if (i >= 0) sw.cols.splice(i, 1); else sw.cols.push(k); if (!sw.cols.length) sw.cols = [k]; drawCard(); $(`#sw [data-v="${k}"]`).focus(); },
@@ -460,7 +515,7 @@ const A = {
   swdone() { if (sw && sw.m && sw.m.fly) sw.m.fly(); S.ready = true; save(); go("heute"); },
   dpp:b => showDpp(b.dataset.v),
   dppadd(b) { const {impact, ...d} = DPP[b.dataset.v]; addItem({...d, impact}); save(); closeSheet(); if (S.ready) go("schrank"); toast(`${d.name} hängt jetzt in deinem Schrank`); },
-  phsave() { const t = byId(ph.target); if (!t) return; const old = t.photo; t.photo = ph.url; if (!save()) { t.photo = old; return; } render(); itemSheet(t.id); },
+  phsave() { const t = byId(ph.target), sell = ph.sell; if (!t) return; const old = t.photo; t.photo = ph.url; if (!save()) { t.photo = old; return; } render(); sell ? sellSheet(t.id) : itemSheet(t.id); },
   async copy(b) { const t = $("#lst").value + "\n\n" + $("#lsx").value; try { await navigator.clipboard.writeText(t); buzz(15); b.classList.add("ok"); $("#copied").textContent = "Titel und Beschreibung kopiert"; clearTimeout(b.t); b.t = setTimeout(() => { b.classList.remove("ok"); const c = $("#copied"); if (c) c.textContent = ""; }, 1800); } catch (e) { $("#lsx").select(); toast("Kopieren blockiert. Der Text ist markiert, kopiere ihn von Hand."); } },
   sold(b) {
     const id = b.dataset.id, price = Math.max(0, Math.round(+$("#lsp").value) || 0); closeSheet(); if (U.tab !== "kreislauf") go("kreislauf");
@@ -496,6 +551,8 @@ document.addEventListener("invalid", e => shake(e.target), true);
 document.addEventListener("change", e => {
   const el = e.target, c = el.dataset.c;
   if (c === "file" && el.files[0]) gotFile(el.files[0]);
+  if (c === "calfile" && el.files[0]) { gotCal(el.files[0]); el.value = ""; }
+  if (c === "sound") { S.sound = el.checked; save(); if (S.sound) pling(); }
   if (c === "cut" && ph) { ph.cut = el.checked; process(); $("#phimg").src = ph.url; }
   if (c === "last" && el.value) { const i = byId(el.dataset.id); i.last = addDays(today(), -el.value); if (el.value === "0") i.wears++; save(); render(); itemSheet(i.id); }
   if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value; render(); [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
@@ -505,6 +562,11 @@ document.addEventListener("submit", async e => {
   const err = (t, field) => { er.textContent = t; er.hidden = false; if (field) { field.setAttribute("aria-invalid", "true"); field.focus(); } shake(field || btn); };
   if (er) er.hidden = true; f.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
   if (k === "sim") { U.sim = {temp:+f.elements.temp.value, wet:f.elements.wet.checked}; clearOpen(); closeSheet(); U.unfold = true; render(); }
+  if (k === "cal") {
+    const e = {date:f.elements.date.value, time:f.elements.time.value, title:f.elements.title.value.trim()}; if (!e.title) return err("Trag ein, was ansteht.", f.elements.title);
+    U.day = Math.max(0, Math.min(6, daysBetween(today(), e.date)));
+    setCal(calOcc(e.title) ? `Eingetragen, Anlass: ${OCCS[calOcc(e.title)][0]}` : "Eingetragen. Den Anlass wählst du selbst.", () => { S.cal = {events:[...(S.cal && !S.cal.demo ? S.cal.events : []), e]}; });
+  }
   if (k === "photo") { const i = addItem({type:f.elements.type.value, color:f.elements.color.value, name:f.elements.name.value.trim() || undefined, photo:ph.url}); if (!save()) { S.items = S.items.filter(x => x !== i); return; } closeSheet(); go("schrank"); toast("Dein Teil hängt jetzt im Schrank"); }
   if (k === "pack") { busy(btn, true); await makePack(f, t => err(t, f.elements.dest), () => success(btn)); if (btn.isConnected) busy(btn, false); }
   if (k === "profile") {

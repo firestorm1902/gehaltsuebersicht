@@ -36,6 +36,18 @@ function shake(el) {
 // Button: Ladekreis bei gleicher Breite, danach kurz ein Haken
 function busy(b, on) { b.disabled = on; b.classList.toggle("busy", on); b.setAttribute("aria-busy", on); }
 async function success(b) { b.classList.remove("busy"); b.classList.add("done"); b.insertAdjacentHTML("beforeend", TICK); buzz(15); await new Promise(r => setTimeout(r, 480)); }
+// Kurzer Zweiklang beim Scannen. Der Ton braucht vorher eine Berührung, daher wach() beim Tippen.
+let tone;
+function wach() { try { tone ||= new (window.AudioContext || window.webkitAudioContext)(); if (tone.state === "suspended") tone.resume(); } catch (e) {} }
+function pling() {
+  wach(); if (!tone) return;
+  const t = tone.currentTime + .02;
+  for (const [f, at, vol] of [[1174.7, 0, .13], [1760, .09, .11], [3520, .09, .025]]) {
+    const o = tone.createOscillator(), g = tone.createGain(); o.frequency.value = f; o.connect(g).connect(tone.destination);
+    g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(vol, t + at + .008); g.gain.exponentialRampToValueAtTime(.0001, t + at + .7);
+    o.start(t + at); o.stop(t + at + .75);
+  }
+}
 // Weicher Rand nur an der Seite, an der noch Inhalt kommt
 function edges(root = document) { for (const e of root.querySelectorAll(".chips:not(.wrap)")) edge(e); }
 function edge(e) { e.style.setProperty("--l", e.scrollLeft > 4 ? "28px" : "0px"); e.style.setProperty("--r", e.scrollLeft < e.scrollWidth - e.clientWidth - 4 ? "28px" : "0px"); }

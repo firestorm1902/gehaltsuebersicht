@@ -68,6 +68,11 @@ const DEMOS = {
     ["sneaker","weiß",3,50],["loafer","braun",18,13],["boots","braun",205,3],["scarf","navy",7,12],["bag","schwarz",3,55]]}
 };
 
+// Beispieltermine: [in wie vielen Tagen, Uhrzeit, Titel]
+const DEMO_CAL = {
+  johanna:[[0,"10:15","Seminar Nachhaltigkeit"],[1,"14:00","Lerngruppe"],[1,"19:30","Dinner mit Alex"],[2,"18:00","Yoga"],[4,"20:00","Geburtstagsparty Mia"]],
+  lennard:[[0,"09:30","Kundenmeeting"],[1,"09:00","Team-Workshop"],[1,"18:30","Training"],[3,"19:00","Theater"],[5,"18:00","Firmenfeier"]]
+};
 // ---------- Zeichnungen (viewBox 100 × 100) ----------
 const LS = "M36 14C41 21 59 21 64 14L77 19Q82 22 84 30L94 77L81 80L74 46V87H26V46L19 80L6 77L16 30Q18 22 23 19Z";
 const COATP = "M38 9H62L74 14Q79 17 81 25L89 66L78 69L73 40L77 94H23L27 40L22 69L11 66L19 25Q21 17 26 14Z";
