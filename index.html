@@ -20,6 +20,7 @@ a.app:active{transform:scale(.98)}
 a.app svg{width:64px;height:64px;flex:0 0 64px;border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .nm{font-weight:650;font-size:17px}
 .ds{color:var(--mut);font-size:13.5px;margin-top:2px}
+.meta{color:var(--mut);font-size:12px;margin-top:6px;min-height:1.3em;font-variant-numeric:tabular-nums}.meta b{font-weight:600;color:var(--g-acc,inherit)}
 .tag{display:inline-block;font-size:11.5px;color:var(--mut);border:1px solid var(--rule);border-radius:99px;padding:1px 8px;margin-top:6px}
 .empty{color:var(--mut);text-align:center;padding:20px;display:none}
 /* ===== Design wie Gehalt-App ===== */
@@ -48,7 +49,7 @@ a.app{--app-ico-r:16px;--app-pad:14px;border:0;border-radius:calc(var(--app-ico-
 </head>
 <body>
 <script src="apps-nav.js"></script>
-<script>const APP_VERSION = "1.10.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "1.11.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 <div class="wrap">
   <h1>Meine Apps <span id="appVersion" style="display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:4px 9px;border-radius:99px;vertical-align:middle;margin-left:8px;border:1px solid var(--rule);color:var(--mut)"></span></h1>
@@ -76,8 +77,40 @@ const grid = document.getElementById("grid");
 grid.innerHTML = N.apps.filter(a => a[2] !== "start").map(a => {
   const i = INFO[a[2]] || ["", ""];
   return `<a class="app" href="${new URL(a[0], N.root).pathname}"><svg viewBox="0 0 64 64" aria-hidden="true">${N.icons[a[2]]}</svg>
-    <div><div class="nm">${esc(a[1])}</div><div class="ds">${esc(i[0])}</div>${i[1] ? `<span class="tag">${esc(i[1])}</span>` : ""}</div></a>`;
+    <div><div class="nm">${esc(a[1])}</div><div class="ds">${esc(i[0])}</div>${i[1] ? `<span class="tag">${esc(i[1])}</span>` : ""}<div class="meta" data-meta="${a[2]}"></div></div></a>`;
 }).join("");
+// Version und letzte Änderung je App: Version aus der App selbst, Datum aus GitHub (letzter Commit im App-Ordner)
+(() => {
+  const KEY = "start.meta", apps = N.apps.filter(a => a[2] !== "start");
+  const show = m => apps.forEach(a => { const el = grid.querySelector(`[data-meta="${a[2]}"]`), o = m[a[2]]; if(!el || !o) return;
+    el.innerHTML = (o.v ? `<b>v${esc(o.v)}</b>` : "") + (o.d ? (o.v ? " · " : "") + "aktualisiert " + when(o.d) : ""); });
+  const when = iso => { const d = new Date(iso), t = new Date(); t.setHours(0,0,0,0); const dd = new Date(d); dd.setHours(0,0,0,0);
+    const n = Math.round((t - dd) / 864e5); return n === 0 ? "heute" : n === 1 ? "gestern" : n < 7 ? `vor ${n} Tagen` : d.toLocaleDateString("de-DE"); };
+  let cache = {}; try{ cache = JSON.parse(localStorage.getItem(KEY) || "{}"); }catch(e){}
+  if(cache.m) show(cache.m);
+  const m = Object.assign({}, cache.m || {});
+  // GitHub Pages: besitzer.github.io/repo/ → Repo für die Commit-Abfrage (öffentlich, ohne Anmeldung)
+  const gh = /^([^.]+)\.github\.io$/.exec(location.hostname), repo = location.pathname.split("/").filter(Boolean)[0];
+  const ghOk = gh && repo && Date.now() - (cache.ghTs || 0) > 3 * 36e5; // höchstens alle 3 Stunden (GitHub-Limit)
+  Promise.all(apps.map(async a => {
+    const url = new URL(a[0], N.root), dir = url.pathname.replace(/^\/[^/]+\//, "").replace(/\/$/, "");
+    try{
+      const r = await fetch(url.pathname + (url.pathname.endsWith("/") ? "index.html" : ""), {cache: "no-cache"});
+      const t = await r.text(), v = /(?:APP_)?VERSION\s*=\s*["']([\d.]+)["']/.exec(t);
+      m[a[2]] = Object.assign(m[a[2]] || {}, v ? {v: v[1]} : {});
+      if(!gh && r.headers.get("last-modified")) m[a[2]].d = new Date(r.headers.get("last-modified")).toISOString();
+    }catch(e){}
+    if(ghOk && dir){
+      try{
+        const r = await fetch(`https://api.github.com/repos/${gh[1]}/${repo}/commits?path=${encodeURIComponent(dir)}&per_page=1`, {headers: {Accept: "application/vnd.github+json"}, referrerPolicy: "no-referrer", credentials: "omit"});
+        if(r.ok){ const j = await r.json(); const d = j[0] && j[0].commit && (j[0].commit.committer || j[0].commit.author).date; if(d) m[a[2]] = Object.assign(m[a[2]] || {}, {d}); }
+      }catch(e){}
+    }
+  })).then(() => {
+    show(m);
+    try{ localStorage.setItem(KEY, JSON.stringify({m, ghTs: ghOk ? Date.now() : cache.ghTs || 0})); }catch(e){}
+  });
+})();
 // Installations-Knopf (Chrome/Edge/Android); jede App ist zusätzlich einzeln installierbar
 let installEvt = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; document.getElementById("installBtn").hidden = false; });
