@@ -1,6 +1,6 @@
 // unfld – Oberfläche. Daten liegen nur im localStorage dieses Geräts.
 "use strict";
-const APP_VERSION = "0.1.1"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
+const APP_VERSION = "0.2.0"; // bei jeder Änderung hier UND in sw.js (CACHE) erhöhen
 const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
@@ -45,7 +45,8 @@ async function forecast(lat, lon) {
   const d = r.daily; return d.time.map((date, i) => ({date, code:d.weather_code[i], max:d.temperature_2m_max[i], min:d.temperature_2m_min[i], temp:d.apparent_temperature_max[i] * .7 + d.apparent_temperature_min[i] * .3, wet:d.precipitation_sum[i] >= 1})).filter(x => x.max !== null);
 }
 async function loadWeather() {
-  const p = S.profile; U.wx = null; U.wxErr = false;
+  const p = S.profile, at = p.lat + "," + p.lon; U.wxErr = false;
+  if (U.wxAt !== at) { U.wx = null; U.wxAt = at; }
   if (p.lat === null) return;
   try { const w = await forecast(p.lat, p.lon); if (S.profile.lat === p.lat) U.wx = w; } catch (e) { U.wxErr = true; }
   if (U.tab === "heute" && S.ready) render();
@@ -87,7 +88,7 @@ const V = {
     <button class="wx" data-a="weather">${ico(w.icon)}<span><b>${w.main}</b><small>${esc(w.sub)}</small></span></button>
     ${chips(OCCS, pl.occ, "occ")}
     ${p ? `<section class="look" aria-label="Outfit-Vorschlag">${layout(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p></section>
-    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="stack"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Für diesen Tag einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div>`}`
+    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div>`}`
     : `<div class="look stack" style="padding:24px 20px"><h2>Noch kein Outfit möglich</h2><p>Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</p><button class="btn main" data-a="add">Teile hinzufügen</button></div>`}
     ${old && !U.day ? `<div class="sec"><h2>Lange nicht gesehen</h2><button class="li" data-a="item" data-id="${old.id}"><span class="th">${pic(old)}</span><span class="tx"><h3>${esc(itemName(old))}</h3><span class="mut sm">${lastTxt(old)}</span></span></button></div>` : ""}`;
   },
@@ -98,7 +99,7 @@ const V = {
     l.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
     return head() + `<h1>Dein Schrank</h1><p class="mut" style="margin:4px 0 16px">${S.items.length} ${S.items.length === 1 ? "Teil" : "Teile"}, ${countCombos(S.items)} stimmige Kombinationen</p>
     <button class="btn main" data-a="add" style="margin-bottom:18px">Teile hinzufügen</button>
-    ${S.items.length ? chips(cats, U.cat, "cat") + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${lastTxt(i)}</small></span></button>`).join("")}</div>` : `<p>Hier hängt noch nichts. Am schnellsten geht es mit Wischen: rechts heißt „hab ich“, links heißt „hab ich nicht“.</p>`}`;
+    ${S.items.length ? chips(cats, U.cat, "cat") + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${lastTxt(i)}</small></span></button>`).join("")}</div>` : `<p>Hier hängt noch nichts. Am schnellsten geht es mit Wischen: rechts heißt „hab ich“, links heißt „hab ich nicht“.</p>`}`;
   },
   packen() {
     const t = S.pack;
@@ -106,7 +107,7 @@ const V = {
     const its = t.ids.map(byId).filter(Boolean), all = its.length + t.extra.length, done = its.filter(i => t.done.includes(i.id)).length + t.extra.filter(x => t.done.includes(x)).length;
     const chk = (k, l, im) => `<label class="chk"><input type="checkbox" data-c="pack" value="${esc(k)}"${t.done.includes(k) ? " checked" : ""}>${im || ""}<span>${esc(l)}</span></label>`;
     return head() + `<h1>${esc(t.dest)}</h1><p class="mut" style="margin:4px 0 14px">${t.days} ${t.days === 1 ? "Tag" : "Tage"}, ${OCCS[t.occ][0]}, ${PACK_MODES[t.mode][0]}<br>${esc(t.wxTxt)}</p>
-    <div class="meter" role="img" aria-label="${done} von ${all} gepackt"><i style="width:${all ? done / all * 100 : 0}%"></i></div><p class="sm mut">${done} von ${all} gepackt</p>
+    ${meter("pack", all ? done / all * 100 : 0, `${done} von ${all} gepackt`)}<p class="sm mut">${done} von ${all} gepackt</p>
     ${t.looks.length ? `<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => chk(i.id, itemName(i), `<span class="pt">${pic(i)}</span>`)).join("")}</div>` : `<div class="note" style="margin-top:20px">Für Looks fehlen noch Teile im Schrank. Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}
     <div class="sec"><h2>Außerdem</h2>${t.extra.map(x => chk(x, x)).join("")}</div>
     ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<div class="li"><h3 class="tx">Tag ${n + 1}</h3><div class="mini">${l.map(byId).filter(Boolean).map(i => `<span title="${esc(itemName(i))}">${pic(i)}</span>`).join("")}</div></div>`).join("")}</div>` : ""}
@@ -116,11 +117,11 @@ const V = {
     const n = S.items.length, act = S.items.filter(i => i.last && idle(i, today()) <= 30).length, pc = n ? Math.round(act / n * 100) : 0;
     const old = oldItems(), g = findGaps(S.items), sum = S.sold.reduce((a, b) => a + b.price, 0);
     return head() + `<h1>Kreislauf</h1>
-    <div style="margin-top:16px"><span class="big">${pc} %</span><div class="meter"><i style="width:${pc}%"></i></div><p class="mut sm">deines Schranks hast du in den letzten 30 Tagen getragen (${act} von ${n} Teilen).</p></div>
+    <div style="margin-top:16px"><span class="big">${digits("pc", pc)} %</span>${meter("pcm", pc, pc + " Prozent")}<p class="mut sm">deines Schranks hast du in den letzten 30 Tagen getragen (${act} von ${n} Teilen).</p></div>
     <div class="sec"><h2>Bereit für Neues</h2><p class="mut sm">Seit über 6 Monaten nicht getragen</p>
-    ${old.length ? old.map(i => `<div class="li" data-row="${i.id}" style="flex-wrap:wrap"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${lastTxt(i)}</span></div><div class="row" style="width:100%"><button class="btn main" data-a="sell" data-id="${i.id}">Inserat erstellen</button><button class="btn" data-a="restyle" data-id="${i.id}">Neu stylen</button></div></div>`).join("") : `<div class="note">Kein Schrankhüter in Sicht. Sobald ein Teil ein halbes Jahr hängt, taucht es hier auf.</div>`}
+    ${old.length ? old.map(i => `<div class="li" data-k="${i.id}" data-row="${i.id}" style="flex-wrap:wrap"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${lastTxt(i)}</span></div><div class="row" style="width:100%"><button class="btn main" data-a="sell" data-id="${i.id}">Inserat erstellen</button><button class="btn" data-a="restyle" data-id="${i.id}">Neu stylen</button></div></div>`).join("") : `<div class="note">Kein Schrankhüter in Sicht. Sobald ein Teil ein halbes Jahr hängt, taucht es hier auf.</div>`}
     ${S.sold.length ? `<p style="margin-top:14px"><b>${S.sold.length} ${S.sold.length === 1 ? "Teil" : "Teile"} weitergegeben</b>, ${sum} € eingenommen</p>` : ""}</div>
-    <div class="sec"><h2>Lücke im Schrank</h2>${g.gaps.length ? `<p class="mut sm">Diese Teile passen zu dem, was du schon hast. Secondhand sucht auf Vinted.</p>` + g.gaps.map(x => { const q = `${TYPES[x.type].n.split(" / ")[0]} ${x.color}`; return `<div class="li" style="flex-wrap:wrap"><span class="th">${garment(x.type, x.color)}</span><div class="tx"><h3>${TYPES[x.type].n}, ${x.color}</h3><span class="mut sm">${x.plus} neue ${x.plus === 1 ? "Kombination" : "Kombinationen"}</span></div><div class="row" style="width:100%"><a class="btn main" target="_blank" rel="noopener" href="https://www.vinted.de/catalog?search_text=${encodeURIComponent(q)}">Secondhand</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(q + " nachhaltig fair kaufen")}">Neu und fair</a></div></div>`; }).join("") : `<div class="note">${n ? "Gerade fehlt dir nichts, das viele neue Outfits bringt." : "Fülle zuerst deinen Schrank, dann suchen wir nach Lücken."}</div>`}</div>`;
+    <div class="sec" data-k="gap"><h2>Lücke im Schrank</h2>${g.gaps.length ? `<p class="mut sm">Diese Teile passen zu dem, was du schon hast. Secondhand sucht auf Vinted.</p>` + g.gaps.map(x => { const q = `${TYPES[x.type].n.split(" / ")[0]} ${x.color}`; return `<div class="li" style="flex-wrap:wrap"><span class="th">${garment(x.type, x.color)}</span><div class="tx"><h3>${TYPES[x.type].n}, ${x.color}</h3><span class="mut sm">${x.plus} neue ${x.plus === 1 ? "Kombination" : "Kombinationen"}</span></div><div class="row" style="width:100%"><a class="btn main" target="_blank" rel="noopener" href="https://www.vinted.de/catalog?search_text=${encodeURIComponent(q)}">Secondhand</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(q + " nachhaltig fair kaufen")}">Neu und fair</a></div></div>`; }).join("") : `<div class="note">${n ? "Gerade fehlt dir nichts, das viele neue Outfits bringt." : "Fülle zuerst deinen Schrank, dann suchen wir nach Lücken."}</div>`}</div>`;
   }
 };
 const TABS = {heute:"Heute", schrank:"Schrank", packen:"Packen", kreislauf:"Kreislauf"};
@@ -128,26 +129,65 @@ function render() {
   const v = $("#view");
   if (!S.ready) { $("#tabs").hidden = true; v.innerHTML = welcome(); v.style.display = "flex"; v.style.flexDirection = "column"; return; }
   v.style.display = ""; $("#tabs").hidden = false;
-  $("#tabs").innerHTML = Object.entries(TABS).map(([k, n]) => `<button data-a="tab" data-v="${k}"${k === U.tab ? ' aria-current="page"' : ""}>${ico(k)}${n}</button>`).join("");
+  const names = Object.keys(TABS), tb = $("#tabs");
+  if (!tb.firstChild) tb.innerHTML = `<i class="ind"></i>` + names.map(k => `<button data-a="tab" data-v="${k}">${ico(k)}${TABS[k]}</button>`).join("");
+  tb.querySelectorAll("button").forEach(b => b.dataset.v === U.tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  const ind = tb.firstChild, at = names.indexOf(U.tab);
+  if (ind.dataset.at !== String(at)) { ind.style.transform = `translateX(${at * 100}%)`; if (ind.dataset.at && !calm()) ind.animate([{scale:"1 1"}, {scale:"1.350 .92", offset:.4}, {scale:"1 1"}], {duration:380, easing:"ease-out"}); ind.dataset.at = at; }
   const cs = v.querySelector(".chips"), x = cs ? cs.scrollLeft : 0, same = v.dataset.tab === U.tab;
   v.innerHTML = V[U.tab](); v.dataset.tab = U.tab;
   const c2 = v.querySelector(".chips"); if (same && c2) c2.scrollLeft = x;
+  edges(); roll();
 }
-function go(tab) { if (!S.ready) return; closeSheet(); U.tab = tab; U.unfold = true; render(); $("#view").scrollTop = 0; $("#view").focus({preventScroll:true}); }
+function go(tab, fromBack) {
+  if (!S.ready) return; closeSheet();
+  if (tab !== U.tab && !fromBack) nav({tab});
+  U.tab = tab; U.unfold = true; render(); $("#view").scrollTop = 0; $("#view").focus({preventScroll:true});
+}
+// Zurück-Geste: Ein Fenster und jeder Tab-Wechsel bekommen einen Verlaufs-Eintrag.
+// Per X geschlossene Fenster hinterlassen einen verbrauchten Eintrag (dead), der wiederverwendet oder übersprungen wird.
+function nav(st) { const s = {tab:U.tab, ...st}; history.state && history.state.dead ? history.replaceState(s, "") : history.pushState(s, ""); }
+addEventListener("popstate", e => {
+  if ($("#over").firstChild) return closeSheet(0, true);
+  const st = e.state || {};
+  if (S.ready && st.tab && st.tab !== U.tab) return go(st.tab, true);
+  history.back();
+});
 
 // ---------- Überlagerungen ----------
-let onClose = null, back = null;
+let onClose = null, back = null, cur = null;
+// Lage eines Fensters: y = 0 offen, y = Höhe zu. Hintergrund tritt mit zurück.
+function place(o, y) {
+  o.y = y; const p = Math.max(0, Math.min(1, 1 - y / o.h));
+  o.sh.style.transform = y ? `translateY(${y}px)` : ""; o.dim.style.opacity = p;
+  if (!cur || cur === o) { const b = $("#base"); b.style.transform = p ? `scale(${1 - .045 * p})` : ""; b.style.borderRadius = p ? 22 * p + "px" : ""; }
+}
 function sheet(title, html, o = {}) {
   if (onClose) { const f = onClose; onClose = null; f(); }
   $("#toast").innerHTML = "";
-  if (!$("#over").firstChild) back = document.activeElement;
-  $("#over").innerHTML = `<div class="over${o.full ? " full" : ""}"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" tabindex="-1"><div class="sh"><h2>${esc(title)}</h2>${o.noClose ? "" : `<button class="icon" data-a="close" aria-label="Schließen">${ico("x")}</button>`}</div>${html}</div></div>`;
-  $("#view").inert = $("#tabs").inert = true; onClose = o.onClose || null;
-  $("#over .sheet").focus({preventScroll:true});
+  const had = !!cur; if (!had) { back = document.activeElement; nav({sheet:1}); } else if (cur.sp) cur.sp.stop();
+  $("#over").innerHTML = `<div class="over${o.full ? " full" : ""}"><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" tabindex="-1">${o.full ? "" : `<div class="grab"></div>`}<div class="sh"><h2>${esc(title)}</h2><button class="icon" data-a="close" aria-label="Schließen">${ico("x")}</button></div>${html}</div></div>`;
+  $("#base").inert = true; onClose = o.onClose || null;
+  const sh = $("#over .sheet"), me = cur = {sh, dim:$("#over .dim"), h:sh.offsetHeight, y:0, sp:null};
+  edges(sh);
+  if (calm()) { place(me, 0); $("#base").style.transform = ""; $("#over").firstChild.animate([{opacity:had ? .6 : 0}, {opacity:1}], {duration:160}); }
+  else { place(me, had ? 0 : me.h); if (had) sh.animate([{opacity:.4}, {opacity:1}], {duration:180}); else me.sp = spring(me.h, 0, 0, y => place(me, y)); }
+  const hold = () => { if (me.sp) me.sp.stop(); };
+  sheetDrag(sh, o.full, () => { hold(); me.h = sh.offsetHeight; return me.y; }, y => place(me, y), v => {
+    if (me.y + v * .18 > me.h * .4) closeSheet(v); else if (calm()) place(me, 0); else me.sp = spring(me.y, 0, v, y => place(me, y));
+  });
+  sh.focus({preventScroll:true});
 }
-function closeSheet() {
+function closeSheet(v = 0, fromBack) {
+  const me = cur; cur = null; if (!me) return;
+  if (!fromBack && history.state && history.state.sheet) history.replaceState({tab:U.tab, dead:1}, "");
   if (onClose) { const f = onClose; onClose = null; f(); }
-  $("#over").innerHTML = ""; $("#view").inert = $("#tabs").inert = false;
+  // Das Fenster geht auf demselben Weg hinaus, die App ist sofort wieder bedienbar
+  if (me.sp) me.sp.stop();
+  const el = $("#over").firstChild; el.querySelectorAll("[id]").forEach(x => x.removeAttribute("id")); el.inert = true; $("#leave").append(el);
+  if (calm()) { $("#base").style.transform = $("#base").style.borderRadius = ""; el.animate([{opacity:1}, {opacity:0}], {duration:140}).onfinish = () => el.remove(); }
+  else { me.h = Math.max(1, me.sh.offsetHeight); spring(me.y, me.h + 10, v, y => place(me, y), () => el.remove(), 300, 36); }
+  $("#base").inert = false;
   if (back && back.isConnected) back.focus({preventScroll:true}); back = null;
 }
 let toastT, undoFn;
@@ -157,7 +197,7 @@ function toast(msg, undo) {
   toastT = setTimeout(() => { $("#toast").innerHTML = ""; }, undo ? 6500 : 4000);
 }
 // Änderung mit Rückgängig: merkt sich den Zustand vorher
-function change(msg, fn) { const old = JSON.stringify(S); fn(); save(); toast(msg, () => { S = JSON.parse(old); save(); render(); }); }
+function change(msg, fn) { const old = JSON.stringify(S); fn(); save(); toast(msg, () => { S = JSON.parse(old); save(); flip(render); }); }
 
 // ---------- Einstieg ----------
 const welcome = () => `<div class="welcome">${LOGO}
@@ -205,19 +245,33 @@ function drawCard() {
   <div class="row" style="justify-content:space-between"><button class="link" data-a="swundo"${sw.n ? "" : " style=visibility:hidden"}>Zurück</button><button class="link" data-a="swdone">Fertig</button></div>`;
   drag(el.querySelector(".cur"));
 }
+// Karte klebt am Finger, Tempo zählt mit, und auch im Flug lässt sie sich wieder greifen
 function drag(card) {
-  let x0 = null, dx = 0;
-  const show = () => { card.style.transform = `translateX(${dx}px) rotate(${dx / 22}deg)`; card.querySelector(".y").style.opacity = Math.max(0, Math.min(1, dx / 80)); card.querySelector(".n").style.opacity = Math.max(0, Math.min(1, -dx / 80)); };
-  card.onpointerdown = e => { if (e.target.closest("button")) return; x0 = e.clientX; card.setPointerCapture(e.pointerId); card.classList.add("drag"); };
-  card.onpointermove = e => { if (x0 !== null) { dx = e.clientX - x0; show(); } };
-  card.onpointerup = card.onpointercancel = e => { if (x0 === null) return; x0 = null; card.classList.remove("drag"); if (e.type === "pointerup" && Math.abs(dx) > 85) decide(dx > 0); else { dx = 0; show(); } };
+  const m = {x:0, y:0, sp:null, fly:null, card}; sw.m = m; let g = null, t;
+  m.show = () => { card.style.transform = `translate(${m.x}px,${m.y}px) rotate(${m.x / 22}deg)`; card.querySelector(".y").style.opacity = Math.max(0, Math.min(1, m.x / 80)); card.querySelector(".n").style.opacity = Math.max(0, Math.min(1, -m.x / 80)); };
+  card.onpointerdown = e => { if (e.target.closest("button")) return; if (m.sp) m.sp.stop(); m.fly = null; g = [e.clientX - m.x, e.clientY - m.y]; t = speed(); t.add(m.x); card.setPointerCapture(e.pointerId); card.classList.add("drag"); };
+  card.onpointermove = e => { if (g) { m.x = e.clientX - g[0]; m.y = e.clientY - g[1]; t.add(m.x); m.show(); } };
+  card.onpointerup = card.onpointercancel = e => {
+    if (!g) return; g = null; card.classList.remove("drag"); const v = t.get(), aim = m.x + v * .2;
+    if (e.type === "pointerup" && Math.abs(aim) > 100 && aim * (m.x || aim) > 0) return decide(aim > 0, v);
+    const y0 = m.y, x0 = m.x || 1; if (calm()) { m.x = m.y = 0; m.show(); } else m.sp = spring(m.x, 0, v, x => { m.x = x; m.y = y0 * x / x0; m.show(); }, null, 300, 24);
+  };
 }
-function decide(yes) {
-  if (!sw || sw.busy) return; const s = sw, c = DECK[s.n], ids = []; s.busy = true;
-  if (yes) for (const color of s.cols.length ? s.cols : [c[1][0]]) if (!S.items.some(i => i.type === c[0] && i.color === color && !i.name)) ids.push(addItem({type:c[0], color}).id);
-  s.log.push(ids); save();
-  const el = $("#sw .cur"); el.style.transform = `translateX(${yes ? 130 : -130}%) rotate(${yes ? 14 : -14}deg)`; el.style.opacity = 0;
-  setTimeout(() => { if (sw !== s) return; s.n++; s.cols = null; s.busy = false; drawCard(); }, 200);
+function decide(yes, v = 0) {
+  if (!sw || !DECK[sw.n]) return; if (sw.m.fly) sw.m.fly();
+  const s = sw, m = s.m; if (!DECK[s.n]) return; let over = false;
+  const land = () => { if (over || sw !== s || m.fly !== land) return; over = true; if (m.sp) m.sp.stop(); commit(yes); };
+  m.fly = land; buzz(10);
+  if (m.sp) m.sp.stop();
+  if (calm()) return land();
+  const w = m.card.offsetWidth * 1.25;
+  m.sp = spring(m.x, yes ? w * 1.3 : -w * 1.3, v, x => { m.x = x; m.show(); if (Math.abs(x) > w) land(); }, land, 170, 22);
+}
+function commit(yes) {
+  const c = DECK[sw.n], ids = [];
+  if (yes) for (const color of sw.cols.length ? sw.cols : [c[1][0]]) if (!S.items.some(i => i.type === c[0] && i.color === color && !i.name)) ids.push(addItem({type:c[0], color}).id);
+  sw.log.push(ids); save(); sw.n++; sw.cols = null;
+  const f = document.activeElement?.closest("#sw") && document.activeElement.dataset.a; drawCard(); if (f) $(`#sw [data-a="${f}"]`)?.focus();
 }
 
 // Produktpass
@@ -225,24 +279,28 @@ let stream = null, scanOn = false;
 const stopCam = () => { scanOn = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
 const loadJsQR = () => window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/jsQR.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
 async function scan() {
-  sheet("Produktpass scannen", `<div class="stack"><div class="cam"><video playsinline muted></video><p id="cammsg">Kamera wird gestartet</p></div>
+  sheet("Produktpass scannen", `<div class="stack"><div class="cam"><video playsinline muted></video><div id="cammsg"><p>Die Kamera liest nur den QR-Code. Es wird nichts gespeichert oder verschickt.</p><button class="btn main" data-a="camon">Kamera starten</button></div></div>
   <p class="sm">Halte den QR-Code vom Etikett in den Rahmen. Demo-Codes findest du auf der <a href="etiketten.html" target="_blank" rel="noopener">Etiketten-Seite</a>.</p>
   <h3>Oder ein Demo-Etikett nehmen</h3><div class="grid" style="margin:0;grid-template-columns:repeat(4,1fr)">${Object.entries(DPP).map(([k, d]) => `<button class="it" data-a="dpp" data-v="${k}"><span class="th">${garment(d.type, d.color)}</span><span class="nm">${d.name}</span></button>`).join("")}</div></div>`, {onClose:stopCam});
-  const vid = $("#over video"), msg = t => { const m = $("#cammsg"); if (m) { m.textContent = t; m.hidden = !t; } };
-  scanOn = true;
+  // Schon erlaubt? Dann ohne Zwischenschritt starten
+  try { const p = await navigator.permissions.query({name:"camera"}); if (p.state === "granted" && $("#cammsg")) camOn(); } catch (e) {}
+}
+async function camOn() {
+  const vid = $("#over video"), msg = t => { const m = $("#cammsg"); if (m) { m.innerHTML = t ? `<p>${esc(t)}</p>` : ""; m.hidden = !t; } };
+  if (!vid || scanOn) return; scanOn = true; msg("Kamera wird gestartet");
   try {
     await loadJsQR();
     const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
     if (!scanOn || !vid.isConnected) { st.getTracks().forEach(t => t.stop()); return; }
     stream = st; vid.srcObject = st; await vid.play(); msg("");
-  } catch (e) { msg("Keine Kamera verfügbar. Nimm unten ein Demo-Etikett."); return; }
+  } catch (e) { scanOn = false; msg(e && e.name === "NotAllowedError" ? "Die Kamera ist gesperrt. Erlaube sie in den Browser-Einstellungen oder nimm unten ein Demo-Etikett." : "Keine Kamera verfügbar. Nimm unten ein Demo-Etikett."); return; }
   const cv = document.createElement("canvas"), cx = cv.getContext("2d", {willReadFrequently:true});
   (function tick() {
     if (!scanOn || !vid.isConnected) return;
     if (vid.videoWidth) {
       const k = Math.min(1, 640 / vid.videoWidth); cv.width = vid.videoWidth * k; cv.height = vid.videoHeight * k; cx.drawImage(vid, 0, 0, cv.width, cv.height);
       const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, {inversionAttempts:"dontInvert"});
-      if (r) { const id = dppId(r.data); if (id) { if (navigator.vibrate) navigator.vibrate(40); return showDpp(id); } msg("Dieser Code ist kein Demo-Produktpass."); }
+      if (r) { const id = dppId(r.data); if (id) { buzz(40); return showDpp(id); } msg("Dieser Code ist kein Demo-Produktpass."); }
     }
     setTimeout(tick, 160);
   })();
@@ -347,7 +405,7 @@ function sellSheet(id) {
   <div class="two"><label class="field">Zustand<select data-c="ls" name="cond">${opts(CONDS, ls.cond)}</select></label><label class="field">Preis in €<input id="lsp" type="number" inputmode="numeric" min="1" max="9999" value="${priceFor(i, ls.cond)}"></label></div>
   <p class="sm mut">Der Preis ist ein grober Richtwert nach Art und Zustand, keine Auswertung von Vinted.</p>
   <label class="field">Titel<input id="lst" value="${esc(l.title)}"></label><label class="field">Beschreibung<textarea id="lsx">${esc(l.text)}</textarea></label>
-  <button class="btn main" data-a="copy">Text kopieren</button>
+  <button class="btn main copy" data-a="copy"><span>Text kopieren</span><span aria-hidden="true">${TICK}Kopiert</span></button><span id="copied" class="vh" role="status"></span>
   <a class="btn" target="_blank" rel="noopener" href="https://www.vinted.de/items/new">Vinted öffnen</a>
   <button class="btn dark" data-a="sold" data-id="${id}">Als verkauft markieren</button></div>`);
 }
@@ -363,7 +421,7 @@ const packForm = () => `<form data-f="pack" class="stack" style="gap:20px">
   <label class="field">Wetter<select name="clim">${opts({auto:"Vorhersage nutzen", warm:"Warm, um 26 °C", mild:"Mild, um 16 °C", kalt:"Kalt, um 3 °C"}, pk.clim)}</select><small>Die Vorhersage reicht 16 Tage weit. Das Reiseziel geht dafür an Open-Meteo.</small></label>
   <p class="err" role="alert" hidden></p><button class="btn main">Packliste erstellen</button></form>`;
 const readPack = f => { for (const k of ["dest", "start", "clim"]) pk[k] = f.elements[k].value.trim(); pk.days = Math.min(21, Math.max(1, parseInt(f.elements.days.value) || 1)); };
-async function makePack(f, err) {
+async function makePack(f, err, ok) {
   readPack(f); let days = null, txt;
   if (pk.clim === "auto") {
     let g; try { g = await geocode(pk.dest); } catch (e) { return err("Das Wetter ist gerade nicht erreichbar. Wähle beim Wetter Warm, Mild oder Kalt."); }
@@ -374,15 +432,15 @@ async function makePack(f, err) {
     txt = `${g.city}: ${Math.round(Math.min(...days.map(d => d.min)))} bis ${Math.round(Math.max(...days.map(d => d.max)))} °C, ${wet ? wet + (wet === 1 ? " Regentag" : " Regentage") : "trocken"}${days.length < pk.days ? `. Vorhersage nur für ${days.length} ${days.length === 1 ? "Tag" : "Tage"}` : ""}`;
   } else { const t = {warm:26, mild:16, kalt:3}[pk.clim]; days = [{temp:t, wet:false}]; txt = `Angenommen: um ${t} °C`; }
   const r = packTrip(S.items, pk, {today:today(), style:S.profile.style, weather:n => days[Math.min(n, days.length - 1)]});
-  S.pack = {...pk, ...r, wxTxt:txt, done:[]}; save(); if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
+  await ok(); shown.pack = 0; S.pack = {...pk, ...r, wxTxt:txt, done:[]}; save(); if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
 }
 
 // ---------- Aktionen ----------
 const A = {
-  tab:b => go(b.dataset.v), close:closeSheet, undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
+  tab(b) { if (b.dataset.v === U.tab) $("#view").scrollTo({top:0, behavior:calm() ? "auto" : "smooth"}); else go(b.dataset.v); }, close:() => closeSheet(), camon:() => camOn(), undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
   start() { sheet("Kurz zu dir", profileForm(true)); }, demos() { sheet("Beispielschrank", demoBtns()); }, demo:b => loadDemo(b.dataset.v),
-  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><button class="link" style="color:var(--err)" data-a="reset">Alle Daten löschen und neu starten</button><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p></div>`); },
-  reset() { change("Alles gelöscht", () => { S = fresh(); }); U.sim = null; closeSheet(); render(); },
+  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p></div>`); },
+  holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
   next() { const d = addDays(today(), U.day), p = planFor(d); S.plans[d] = {occ:p.occ, idx:p.idx + 1, ids:null, must:p.must}; save(); U.unfold = true; render(); },
@@ -391,22 +449,22 @@ const A = {
   piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id),
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
   restyle:b => restyle(b.dataset.id), sell:b => sellSheet(b.dataset.id), itemphoto:b => photo(b.dataset.id),
-  del(b) { const id = b.dataset.id; change("Teil entfernt", () => { S.items = S.items.filter(i => i.id !== id); }); closeSheet(); render(); },
+  del(b) { const id = b.dataset.id; change("Teil entfernt", () => { S.items = S.items.filter(i => i.id !== id); }); closeSheet(); flip(render); },
   cat(b) { U.cat = b.dataset.v; render(); }, add:addSheet, swipe:() => swipe(false), scan, photo:() => photo(),
   weather() { const w = U.sim || {temp:Math.round(dayWeather(addDays(today(), U.day)).temp), wet:dayWeather(addDays(today(), U.day)).wet}; sheet("Wetter ausprobieren", `<form data-f="sim" class="stack" style="gap:18px"><p>Stell ein Wetter ein und sieh, wie sich dein Outfit ändert.</p><label class="field"><span>Gefühlt <output id="simt">${w.temp}</output> °C</span><input type="range" name="temp" min="-8" max="34" value="${w.temp}" data-c="simt"></label><label class="chk"><input type="checkbox" name="wet"${w.wet ? " checked" : ""}><span style="text-decoration:none;color:inherit">Es regnet</span></label><button class="btn main">Outfit anpassen</button><button type="button" class="btn" data-a="real">Echtes Wetter nutzen</button></form>`); },
   real() { U.sim = null; closeSheet(); clearOpen(); if (S.profile.lat === null) { toast("Trag im Profil deinen Ort ein."); render(); } else { U.unfold = true; render(); loadWeather(); } },
-  swcol(b) { const k = b.dataset.v, i = sw.cols.indexOf(k); if (i >= 0) sw.cols.splice(i, 1); else sw.cols.push(k); if (!sw.cols.length) sw.cols = [k]; drawCard(); $(`#sw [data-v="${k}"]`).focus(); },
+  swcol(b) { if (sw.m.fly) return; const k = b.dataset.v, i = sw.cols.indexOf(k); if (i >= 0) sw.cols.splice(i, 1); else sw.cols.push(k); if (!sw.cols.length) sw.cols = [k]; drawCard(); $(`#sw [data-v="${k}"]`).focus(); },
   swyes:() => decide(true), swno:() => decide(false),
-  swundo() { if (sw.busy || !sw.n) return; const ids = sw.log.pop(); S.items = S.items.filter(i => !ids.includes(i.id)); sw.n--; sw.cols = null; drawCard(); },
-  swdone() { S.ready = true; save(); go("heute"); },
+  swundo() { if (sw.m && sw.m.fly) sw.m.fly(); if (!sw.n) return; const ids = sw.log.pop(); S.items = S.items.filter(i => !ids.includes(i.id)); sw.n--; sw.cols = null; drawCard(); },
+  swdone() { if (sw && sw.m && sw.m.fly) sw.m.fly(); S.ready = true; save(); go("heute"); },
   dpp:b => showDpp(b.dataset.v),
   dppadd(b) { const {impact, ...d} = DPP[b.dataset.v]; addItem({...d, impact}); save(); closeSheet(); if (S.ready) go("schrank"); toast(`${d.name} hängt jetzt in deinem Schrank`); },
   phsave() { const t = byId(ph.target); if (!t) return; const old = t.photo; t.photo = ph.url; if (!save()) { t.photo = old; return; } render(); itemSheet(t.id); },
-  async copy() { const t = $("#lst").value + "\n\n" + $("#lsx").value; try { await navigator.clipboard.writeText(t); toast("Titel und Beschreibung kopiert"); } catch (e) { $("#lsx").select(); toast("Kopieren blockiert. Der Text ist markiert, kopiere ihn von Hand."); } },
+  async copy(b) { const t = $("#lst").value + "\n\n" + $("#lsx").value; try { await navigator.clipboard.writeText(t); buzz(15); b.classList.add("ok"); $("#copied").textContent = "Titel und Beschreibung kopiert"; clearTimeout(b.t); b.t = setTimeout(() => { b.classList.remove("ok"); const c = $("#copied"); if (c) c.textContent = ""; }, 1800); } catch (e) { $("#lsx").select(); toast("Kopieren blockiert. Der Text ist markiert, kopiere ihn von Hand."); } },
   sold(b) {
     const id = b.dataset.id, price = Math.max(0, Math.round(+$("#lsp").value) || 0); closeSheet(); if (U.tab !== "kreislauf") go("kreislauf");
-    const row = $(`[data-row="${id}"]`), end = () => { change(`Verkauft für ${price} €. Platz für Neues!`, () => { const i = byId(id); S.sold.push({name:itemName(i), price, date:today()}); S.items = S.items.filter(x => x.id !== id); }); if (U.tab === "kreislauf") render(); };
-    if (row && !matchMedia("(prefers-reduced-motion:reduce)").matches) { row.classList.add("gone"); setTimeout(end, 520); } else end();
+    const row = $(`[data-row="${id}"]`), end = () => { change(`Verkauft für ${price} €. Platz für Neues!`, () => { const i = byId(id); S.sold.push({name:itemName(i), price, date:today()}); S.items = S.items.filter(x => x.id !== id); }); if (U.tab === "kreislauf") flip(render); };
+    if (row && !calm()) { row.classList.add("gone"); setTimeout(end, 520); } else end();
   },
   packnew() { const old = S.pack; S.pack = null; save(); render(); $("#view").scrollTop = 0; toast("Bereit für die nächste Reise", () => { S.pack = old; save(); render(); }); },
   pkocc:b => rePack("occ", b), pkmode:b => rePack("mode", b), pkgear:b => rePack("gear", b),
@@ -421,7 +479,7 @@ const clearOpen = () => { for (const d in S.plans) if (!S.plans[d].worn) { S.pla
 
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-a]"); if (b) return A[b.dataset.a](b);
-  if (e.target.classList.contains("over") && !e.target.classList.contains("full")) closeSheet();
+  if (e.target.classList.contains("dim")) closeSheet();
 });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && $("#over").firstChild) closeSheet();
@@ -433,6 +491,7 @@ document.addEventListener("input", e => {
   if (c === "tol" && ph) { ph.tol = +e.target.value; process(); $("#phimg").src = ph.url; }
   if (c === "ls" && ls) { const i = byId(ls.id); ls[e.target.name] = e.target.value.trim(); const l = listing(i, ls); $("#lst").value = l.title; $("#lsx").value = l.text; if (e.target.name === "cond") $("#lsp").value = priceFor(i, ls.cond); }
 });
+document.addEventListener("invalid", e => shake(e.target), true);
 document.addEventListener("change", e => {
   const el = e.target, c = el.dataset.c;
   if (c === "file" && el.files[0]) gotFile(el.files[0]);
@@ -442,20 +501,20 @@ document.addEventListener("change", e => {
 });
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, k = f.dataset.f, er = f.querySelector(".err"), btn = f.querySelector(".btn.main");
-  const err = t => { er.textContent = t; er.hidden = false; };
-  if (er) er.hidden = true;
+  const err = (t, field) => { er.textContent = t; er.hidden = false; if (field) { field.setAttribute("aria-invalid", "true"); field.focus(); } shake(field || btn); };
+  if (er) er.hidden = true; f.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
   if (k === "sim") { U.sim = {temp:+f.elements.temp.value, wet:f.elements.wet.checked}; clearOpen(); closeSheet(); U.unfold = true; render(); }
   if (k === "photo") { const i = addItem({type:f.elements.type.value, color:f.elements.color.value, name:f.elements.name.value.trim() || undefined, photo:ph.url}); if (!save()) { S.items = S.items.filter(x => x !== i); return; } closeSheet(); go("schrank"); toast("Dein Teil hängt jetzt im Schrank"); }
-  if (k === "pack") { btn.disabled = true; btn.textContent = "Packliste wird erstellt"; await makePack(f, err); if (btn.isConnected) { btn.disabled = false; btn.textContent = "Packliste erstellen"; } }
+  if (k === "pack") { busy(btn, true); await makePack(f, t => err(t, f.elements.dest), () => success(btn)); if (btn.isConnected) busy(btn, false); }
   if (k === "profile") {
     const city = f.elements.city.value.trim(), p = {...S.profile, name:f.elements.name.value.trim(), style:f.elements.style.value};
     if (!city) Object.assign(p, {city:"", lat:null, lon:null});
     else if (city !== S.profile.city || p.lat === null) {
-      btn.disabled = true; let g, off;
+      busy(btn, true); let g, off;
       try { g = await geocode(city); } catch (x) { off = true; }
-      btn.disabled = false; if (!f.isConnected) return;
-      if (!g) return err(off ? "Der Wetterdienst ist gerade nicht erreichbar. Lass den Ort leer und trag ihn später im Profil nach." : "Diesen Ort kennt der Wetterdienst nicht. Prüfe die Schreibweise oder lass das Feld leer.");
-      Object.assign(p, g);
+      if (!f.closest("#over")) return; if (!g) busy(btn, false);
+      if (!g) return err(off ? "Der Wetterdienst ist gerade nicht erreichbar. Lass den Ort leer und trag ihn später im Profil nach." : "Diesen Ort kennt der Wetterdienst nicht. Prüfe die Schreibweise oder lass das Feld leer.", f.elements.city);
+      Object.assign(p, g); await success(btn); if (!f.closest("#over")) return;
     }
     S.profile = p; save(); loadWeather();
     if (!S.ready) swipe(true); else { closeSheet(); U.unfold = true; render(); toast("Gespeichert"); }
@@ -471,6 +530,26 @@ function fit() {
   document.documentElement.style.setProperty("--vh", Math.floor(Math.min(...h.filter(x => x > 0))) + "px");
 }
 fit(); addEventListener("resize", fit); window.visualViewport?.addEventListener("resize", fit); document.addEventListener("focusout", () => setTimeout(fit, 300));
+// Runterziehen lädt das Wetter neu
+{
+  const v = $("#view"), p = $("#pull"); let y0 = null, x0, d = 0, on = false, load = false, sp;
+  const put = y => { d = y; v.style.transform = y ? `translateY(${y}px)` : ""; p.style.opacity = Math.min(1, y / 56); p.firstElementChild.style.transform = `rotate(${y * 3}deg)`; };
+  const to = y => { if (sp) sp.stop(); if (calm()) put(y); else sp = spring(d, y, 0, put); };
+  v.addEventListener("touchstart", e => { y0 = U.tab === "heute" && S.ready && !load && v.scrollTop <= 0 && e.touches.length === 1 && !e.target.closest(".chips") ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; on = false; }, {passive:true});
+  v.addEventListener("touchmove", e => {
+    if (y0 === null) return; const dy = e.touches[0].clientY - y0;
+    if (!on) { if (Math.abs(dy) < 6) return; if (dy < 0 || Math.abs(e.touches[0].clientX - x0) > dy || !e.cancelable) { y0 = null; return; } on = true; if (sp) sp.stop(); }
+    e.preventDefault(); const was = d >= 56; put(rubber(Math.max(0, dy), 130)); if (!was && d >= 56) buzz(10);
+  }, {passive:false});
+  const end = async () => {
+    if (!on) return; on = false; y0 = null; if (d < 56) return to(0);
+    if (S.profile.lat === null) { to(0); return toast("Trag im Profil deinen Ort ein."); }
+    load = true; p.classList.add("load"); to(56); U.sim = null; await loadWeather(); load = false; p.classList.remove("load"); to(0);
+    toast(U.wxErr ? "Wetter gerade nicht erreichbar" : "Wetter ist aktuell");
+  };
+  v.addEventListener("touchend", end); v.addEventListener("touchcancel", end);
+}
+history.replaceState({tab:U.tab}, "");
 render(); loadWeather();
-{ const id = dppId(location.search); if (id) { history.replaceState(null, "", location.pathname); showDpp(id); } }
+{ const id = dppId(location.search); if (id) { history.replaceState({tab:U.tab}, "", location.pathname); showDpp(id); } }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(() => {});

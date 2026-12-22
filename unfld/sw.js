@@ -1,6 +1,6 @@
 // Netz zuerst (Updates sofort), offline aus dem Cache. Version auch in app.js erhöhen.
-const CACHE = "unfld-0.1.1";
-const ASSETS = ["./", "index.html", "app.css", "kleidung.js", "logik.js", "app.js", "vendor/jsQR.js", "etiketten.html", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png",
+const CACHE = "unfld-0.2.0";
+const ASSETS = ["./", "index.html", "app.css", "kleidung.js", "logik.js", "bewegung.js", "app.js", "vendor/jsQR.js", "etiketten.html", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png",
   "fonts/playfair-display-latin-400-normal.woff2", "fonts/playfair-display-latin-400-italic.woff2", "fonts/public-sans-latin-400-normal.woff2", "fonts/public-sans-latin-500-normal.woff2", "fonts/public-sans-latin-600-normal.woff2"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, {cache:"reload"})))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("unfld-") && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));

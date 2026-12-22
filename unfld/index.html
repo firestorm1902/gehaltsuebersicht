@@ -17,14 +17,19 @@
 <div class="stage">
   <aside class="tour" id="tour" aria-label="Rundgang"></aside>
   <div class="phone" id="phone">
-    <main class="view" id="view" tabindex="-1"></main>
-    <nav class="tabs" id="tabs" aria-label="Bereiche"></nav>
+    <div id="base">
+      <div id="pull" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/></svg></div>
+      <main class="view" id="view" tabindex="-1"></main>
+      <nav class="tabs" id="tabs" aria-label="Bereiche"></nav>
+    </div>
     <div id="over"></div>
+    <div id="leave" aria-hidden="true"></div>
     <div id="toast" role="status"></div>
   </div>
 </div>
 <script src="kleidung.js"></script>
 <script src="logik.js"></script>
+<script src="bewegung.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

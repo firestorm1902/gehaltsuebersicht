@@ -1,0 +1,94 @@
+// Bewegungs-Bausteine: Feder, Wisch-Tempo, Lücke schließen, Wackeln, Ladekreis, Halten, Ziffern
+"use strict";
+const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const TICK = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" pathLength="1"/></svg>';
+
+// Feder mit Anfangstempo v (px/s). Jederzeit mit stop() unterbrechbar, x ist dann die aktuelle Stelle.
+function spring(from, to, v, step, done, k = 320, c = 34) {
+  let last = performance.now(), raf; const s = {x:from, stop() { cancelAnimationFrame(raf); }};
+  const f = now => {
+    let dt = Math.min(.032, (now - last) / 1000); last = now;
+    for (let i = 0; i < 4; i++) { v += (-k * (s.x - to) - c * v) * dt / 4; s.x += v * dt / 4; }
+    if (Math.abs(s.x - to) < .5 && Math.abs(v) < 20) { s.x = to; step(to); if (done) done(); return; }
+    step(s.x); raf = requestAnimationFrame(f);
+  };
+  raf = requestAnimationFrame(f); return s;
+}
+// Tempo der letzten 90 ms in px/s
+function speed() { const p = []; return {add(x) { const t = performance.now(); p.push([t, x]); while (p.length > 2 && t - p[0][0] > 90) p.shift(); }, get() { const a = p[0], b = p[p.length - 1]; return !a || performance.now() - b[0] > 90 || b[0] - a[0] < 5 ? 0 : (b[1] - a[1]) / (b[0] - a[0]) * 1000; }}; }
+const rubber = (d, max = 90) => max * (1 - 1 / (d * .55 / max + 1));
+
+// Liste neu zeichnen und die verbliebenen Zeilen ([data-k]) weich an ihren neuen Platz schieben
+function flip(draw) {
+  const old = new Map([...document.querySelectorAll("#view [data-k]")].map(e => [e.dataset.k, e.getBoundingClientRect()]));
+  draw(); if (calm()) return;
+  for (const e of document.querySelectorAll("#view [data-k]")) {
+    const a = old.get(e.dataset.k), b = e.getBoundingClientRect();
+    if (a && (Math.abs(a.left - b.left) > 1 || Math.abs(a.top - b.top) > 1)) e.animate([{transform:`translate(${a.left - b.left}px,${a.top - b.top}px)`}, {transform:"none"}], {duration:380, easing:"cubic-bezier(.22,1,.36,1)"});
+    else if (!a) e.animate([{opacity:0}, {opacity:1}], {duration:250});
+  }
+}
+function shake(el) {
+  buzz([30, 40, 30]);
+  if (el && !calm()) el.animate([0, -8, 7, -5, 3, 0].map(x => ({transform:`translateX(${x}px)`})), {duration:380, easing:"ease-out"});
+}
+// Button: Ladekreis bei gleicher Breite, danach kurz ein Haken
+function busy(b, on) { b.disabled = on; b.classList.toggle("busy", on); b.setAttribute("aria-busy", on); }
+async function success(b) { b.classList.remove("busy"); b.classList.add("done"); b.insertAdjacentHTML("beforeend", TICK); buzz(15); await new Promise(r => setTimeout(r, 480)); }
+// Weicher Rand nur an der Seite, an der noch Inhalt kommt
+function edges(root = document) { for (const e of root.querySelectorAll(".chips:not(.wrap)")) edge(e); }
+function edge(e) { e.style.setProperty("--l", e.scrollLeft > 4 ? "28px" : "0px"); e.style.setProperty("--r", e.scrollLeft < e.scrollWidth - e.clientWidth - 4 ? "28px" : "0px"); }
+document.addEventListener("scroll", e => { if (e.target.classList && e.target.classList.contains("chips")) edge(e.target); }, true);
+
+// Ziffern rollen einzeln, Balken gleitet: vom letzten gezeigten Wert zum neuen
+const shown = {};
+function digits(key, n) {
+  const to = String(n), from = String(shown[key] ?? 0).padStart(to.length, "0").slice(-to.length);
+  return `<span class="odo" role="img" aria-label="${n}">${[...to].map((d, i) => `<span aria-hidden="true" data-to="${d}" style="transform:translateY(-${from[i]}0%)">${"0123456789".split("").map(x => `<b>${x}</b>`).join("")}</span>`).join("")}</span>`;
+}
+const meter = (key, pc, label) => `<div class="meter" role="img" aria-label="${label}"><i data-m="${key}" data-to="${pc}" style="transform:translateX(${(shown[key] ?? 0) - 100}%)"></i></div>`;
+function roll() {
+  const v = document.querySelector("#view"); if (!v.querySelector(".odo,[data-m]")) return; v.offsetWidth;
+  v.querySelectorAll(".odo>span").forEach((e, i) => { e.style.transitionDelay = i * 60 + "ms"; e.style.transform = `translateY(-${e.dataset.to}0%)`; });
+  v.querySelectorAll("[data-m]").forEach(e => { e.style.transform = `translateX(${e.dataset.to - 100}%)`; shown[e.dataset.m] = +e.dataset.to; });
+}
+
+// Halten zum Bestätigen: <button data-hold="aktion">; Loslassen lässt die Füllung zurücklaufen
+{
+  let t, el, key = false;
+  const stop = () => { clearTimeout(t); if (el) el.classList.remove("holding"); el = null; };
+  const start = b => { stop(); el = b; b.classList.add("holding"); t = setTimeout(() => { const a = b.dataset.hold; stop(); buzz(40); A[a](b); }, 1100); };
+  document.addEventListener("pointerdown", e => { const b = e.target.closest("[data-hold]"); if (b && e.button === 0) start(b); });
+  for (const n of ["pointerup", "pointercancel"]) document.addEventListener(n, stop);
+  document.addEventListener("pointerout", e => { if (el && e.target === el && !el.contains(e.relatedTarget)) stop(); });
+  document.addEventListener("keydown", e => { const b = e.target.closest && e.target.closest("[data-hold]"); if (b && (e.key === " " || e.key === "Enter")) { e.preventDefault(); if (!e.repeat) { key = true; start(b); } } });
+  document.addEventListener("keyup", () => { if (key) { key = false; stop(); } });
+  document.addEventListener("blur", stop, true);
+  document.addEventListener("contextmenu", e => { if (e.target.closest("[data-hold]")) e.preventDefault(); });
+}
+
+// Fenster nach unten wegziehen. Kopfzeile immer, Inhalt nur, wenn er ganz oben steht.
+function sheetDrag(sh, full, get, set, release) {
+  let y0 = null, base = 0, x0 = 0, on = false, head = false, sp;
+  const begin = (t, x, y) => { head = !!t.closest(".sh,.grab") && !t.closest("button"); if (!head && (full || t.closest("input,textarea,select,.chips,.deck"))) return; y0 = y; x0 = x; on = false; sp = speed(); };
+  const move = (x, y, e) => {
+    if (y0 === null) return;
+    if (!on) {
+      const dy = y - y0, dx = Math.abs(x - x0); if (Math.abs(dy) < 5 && dx < 5) return;
+      if (!head && (dy <= 0 || dx > dy || sh.scrollTop > 0) || e.cancelable === false) { y0 = null; return; }
+      on = true; base = get(); y0 = y;
+    }
+    if (e.cancelable) e.preventDefault();
+    const d = base + y - y0; set(d < 0 ? -rubber(-d, 50) : d); sp.add(y);
+  };
+  const end = () => { if (on) release(sp.get()); y0 = null; on = false; };
+  sh.addEventListener("touchstart", e => { if (e.touches.length === 1) begin(e.target, e.touches[0].clientX, e.touches[0].clientY); }, {passive:true});
+  sh.addEventListener("touchmove", e => move(e.touches[0].clientX, e.touches[0].clientY, e), {passive:false});
+  sh.addEventListener("touchend", end); sh.addEventListener("touchcancel", end);
+  sh.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "mouse" || e.button) return; begin(e.target, e.clientX, e.clientY); if (!head) { y0 = null; return; }
+    const m = v => move(v.clientX, v.clientY, v), u = () => { removeEventListener("pointermove", m); removeEventListener("pointerup", u); end(); };
+    addEventListener("pointermove", m); addEventListener("pointerup", u);
+  });
+}
