@@ -57,6 +57,8 @@ details.fold>summary h2,details.fold>summary h3{margin:0;font:inherit}
 .fold-n{color:var(--mut);font-weight:400;font-size:13px;margin-left:auto}
 details.ygrp>summary{font-weight:600}
 details.ygrp{padding:0 10px;container-type:inline-size}details.ygrp[open]{padding-bottom:6px}
+@container (max-width:300px){details.ygrp td.act button.mini{min-width:36px;padding:0 6px}}
+@media(max-width:340px){details.ygrp{padding:0 4px}details.ygrp td.act .row{gap:2px!important}}
 /* Spalte „zum Vormonat“ nur, wenn die Karte breit genug ist (sonst ragten die Knöpfe rechts heraus) */
 .list-d2{display:none}
 @container (max-width:540px){#list .list-d2{display:block;font-size:12px;margin-top:1px}#list .list-d{display:none}#list td,#list th{padding:6px 4px}}
@@ -96,7 +98,7 @@ details.ygrp{padding:0 10px;container-type:inline-size}details.ygrp[open]{paddin
 .fld{display:grid;gap:6px;font-size:14px;color:var(--mut);align-content:end}.fll{display:block;line-height:1.35}.fll .info{display:inline-block;vertical-align:middle;margin-left:5px}
 .wt .fld{font-size:13px}.wt .fld input{text-align:right}
 button.info{min-height:22px;min-width:22px;width:22px;height:22px;padding:0;border-radius:50%;font:600 13px Inter,system-ui,sans-serif;background:var(--soft);color:var(--acc);border:1px solid var(--rule);flex:none;position:relative}
-button.info::after{content:"";position:absolute;inset:-10px}
+button.info::after{content:"";position:absolute;inset:-11px}
 .pview{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
 .pview-h{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 85%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .pview-h b{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -285,8 +287,9 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.35.0';
+const VERSION='1.35.1';
 const CHANGELOG=[
+  ['1.35.1','23.12.2026','Feinschliff: Monatsliste passt auf sehr schmale Handys, größere Tippfläche für ?-Knöpfe, weicher Rand an der Sortier-Leiste.'],
   ['1.35.0','22.12.2026','Übersichtlicher angeordnet: Hochladen oben, Handeintrag eingeklappt, Abrechnung im Detail vor der Analyse, Jahressummen in der Monatsliste, Backup unten bei Sicherheit.'],
   ['1.34.0','22.12.2026','Monatsliste sortierbar: nach Monat, Betrag oder Veränderung zum Vormonat (innerhalb jedes Jahres).'],
   ['1.33.1','22.12.2026','Monatsliste auf dem Handy: Knöpfe ragen nicht mehr rechts heraus, „zum Vormonat“ steht klein unter dem Betrag.'],

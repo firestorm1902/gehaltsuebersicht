@@ -825,7 +825,7 @@
     if (items().length < 2) return;
     var at = o.at ? (typeof o.at === 'string' ? document.querySelector(o.at) : o.at) : list;
     var bar = at && at.previousElementSibling && at.previousElementSibling.classList.contains('fx-sort') ? at.previousElementSibling : null;
-    if (!bar) { bar = document.createElement('div'); bar.className = 'fx-sort'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Sortieren'); at.parentNode.insertBefore(bar, at); }
+    if (!bar) { bar = document.createElement('div'); bar.className = 'fx-sort fade-x'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Sortieren'); at.parentNode.insertBefore(bar, at); }
     function draw() {
       bar.innerHTML = '<span aria-hidden="true">Sortieren</span>' + keys.map(function (k) {
         var on = k[0] === st.k;

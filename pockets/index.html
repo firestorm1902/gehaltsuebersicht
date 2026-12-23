@@ -9,7 +9,7 @@
         :root {
             --bg: #000000; --card: #1c1c1e; --text: #ffffff;
             --dim: #8e8e93; --accent: #0a84ff; --green: #30d158;
-            --red: #ff453a; --border: #2c2c2e; --input-bg: rgba(255, 255, 255, 0.08);
+            --red: #ff453a; --border: rgb(255 255 255 / 0.1); --input-bg: rgba(255, 255, 255, 0.08);
         }
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
         .app-container { max-width: 450px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; padding-bottom: 80px; }
@@ -112,7 +112,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "6.15.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "6.15.1"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">

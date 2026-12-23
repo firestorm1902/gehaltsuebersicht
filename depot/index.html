@@ -15,14 +15,14 @@
 <style>
 :root{
   color-scheme:light;
-  --bg:#f6f6f4;--surface:#ffffff;--border:#e3e3df;--grid:#ececea;
+  --bg:#f6f6f4;--surface:#ffffff;--border:rgb(0 0 0 / 0.1);--grid:#ececea;
   --text:#191919;--text2:#666666;--accent:#257de0;
   --s1:#257de0;--s2:#f47230;--s3:#00b894;
   --pos:#008a17;--neg:#d13b3c;
 }
 @media (prefers-color-scheme:dark){:root{
   color-scheme:dark;
-  --bg:#111111;--surface:#191919;--border:#2e2e2e;--grid:#262626;
+  --bg:#111111;--surface:#191919;--border:rgb(255 255 255 / 0.1);--grid:#262626;
   --text:#efefef;--text2:#9c9c9c;--accent:#338ced;
   --s1:#338ced;--s2:#e76624;--s3:#00a888;
   --pos:#0aac23;--neg:#eb6263;
@@ -108,10 +108,10 @@ details.more>.note{margin-top:4px}
 .subnav{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--grid);margin:0 0 14px;max-width:360px}
 .subnav button{flex:1;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--text2);font:600 14px var(--g-sans,inherit);padding:0 8px}
 .subnav button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgb(0 0 0 / 0.12)}
-.tf{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:560px){.tf{grid-template-columns:1fr}}
+.tf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.tf>div{min-width:0}@media(max-width:560px){.tf{grid-template-columns:1fr}}
 .tf h3{margin:0 0 4px;font:500 13px var(--g-sans,inherit);color:var(--text2)}
-.tf .poslink{display:flex;width:100%;justify-content:space-between;gap:8px;min-height:40px;border-bottom:1px solid var(--grid)}
-.tf .poslink:last-child{border-bottom:0}.tf .poslink span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tf .poslink{display:flex;width:100%;min-width:0;justify-content:space-between;align-items:center;gap:8px;min-height:40px;border-bottom:1px solid var(--grid);text-align:left}.tf .poslink b{flex:1 1 auto;min-width:0}
+.tf .poslink:last-child{border-bottom:0}.tf .poslink span{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}@media(max-width:400px){.tf .poslink{flex-wrap:wrap;row-gap:0;padding:6px 0}.tf .poslink b{flex-basis:100%}}
 .foot-d>summary{min-height:44px}
 .poslink{all:unset;cursor:pointer;color:var(--text);display:inline-flex;align-items:center;gap:4px;min-height:32px;text-align:left}
 .poslink:hover b,.poslink:focus-visible b{text-decoration:underline}.poslink:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
@@ -216,7 +216,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.29.0";
+const VERSION = "1.29.1";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
