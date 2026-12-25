@@ -120,6 +120,9 @@ details.more>.note{margin-top:4px}
 .pos-back{min-width:44px;min-height:44px;display:grid;place-items:center;padding:0;flex:none}
 .pos-back .ico{width:20px;height:20px}
 .mk-b{fill:var(--pos)}.mk-s{fill:var(--neg)}
+.pxwarn{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in oklch,var(--neg) 45%,transparent);background:color-mix(in oklch,var(--neg) 9%,transparent);font-size:14px;line-height:1.45}
+.pxwarn svg{flex:none;width:18px;height:18px;margin-top:1px;color:var(--neg)}.pxwarn b{font-weight:600}
+.pxwarn button{margin-top:8px;min-height:36px}
 .devbar{height:6px;border-radius:3px;background:var(--grid);margin-top:4px;position:relative;overflow:hidden;min-width:60px}
 .devbar i{position:absolute;top:0;bottom:0;border-radius:3px}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}
@@ -216,7 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.29.1";
+const VERSION = "1.30.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -771,10 +774,18 @@ function vOverview(v, year){
   const li = x => `<button type="button" class="poslink" data-pos="${esc(x.h.key)}"><b style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.h.name)}</b><span class="${cls(x.g)}">${pf(x.p)} · ${fmtE(x.g, 0)}</span></button>`;
   // Kennzahlen des gewählten Zeitraums; Nullwerte bleiben weg
   const kz = [["Investiert netto", A.invested - A.sold, "", true], ["Realisiert (Verkäufe)", A.realizedPnl, cls(A.realizedPnl)], ["Dividenden", A.dividends, cls(A.dividends)], ["Zinsen", A.interest, cls(A.interest)], ["Saveback/Prämien", A.bonus, cls(A.bonus)], ["Gebühren", A.fees, ""], ["Steuern (netto)", A.taxes, ""]].filter(x => x[3] || Math.abs(x[1]) >= 0.005);
+  // Warnung, wenn Kurse alt sind oder fehlen (sonst weicht der Wert unbemerkt von Trade Republic ab)
+  const auto = A.holdings.filter(h => !h.manual && h.qty > 0);
+  const dd = ts => new Date(ts).toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit"});
+  const own = h => !h.live || h.live.src === "CSV-Import"; // nur der eigene Kaufkurs bekannt
+  const old = auto.filter(h => !own(h) && (h.live.stale || Date.now() - (h.live.ts || 0) > 5 * 864e5));
+  const none = auto.filter(own);
+  const oldest = old.reduce((m, h) => Math.min(m, h.live.ts || m), Date.now());
+  const warn = old.length || none.length ? `<div class="pxwarn" role="status">${luIcon("triangle-alert")}<div>${old.length ? `<b>Kurse veraltet</b> für ${old.length === auto.length ? "alle Positionen" : old.length + " von " + auto.length + " Positionen"} (ältester vom ${dd(oldest)}). ` : ""}${none.length ? `<b>Ohne Kurs:</b> ${none.slice(0, 3).map(h => esc(h.name)).join(", ")}${none.length > 3 ? " und " + (none.length - 3) + " weitere" : ""} – dafür gilt dein letzter Kaufkurs. ` : ""}Der Depotwert kann deshalb von Trade Republic abweichen.<br><button type="button" class="ghost" id="pxRetry">Kurse jetzt laden</button></div></div>` : "";
   v.innerHTML = `<div class="card hero" data-fx-tilt><h2>Depot heute</h2>
     <div class="hv">${fmtE(A.value)}</div>
-    <div class="hs"><b class="${cls(unreal)}">${fmtE(unreal)} (${pf(pctU)})</b> <span class="muted">nicht realisiert · Einstand ${fmtE(A.costOpen)}</span></div>
-    <p class="note">Kurse: ETFs/Aktien von Eulerpool (stündlich), Krypto live von CoinGecko. Fehlt ein Kurs, gilt der letzte Kurs aus deinen Buchungen oder dein eigener Eintrag unter „Positionen“.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
+    <div class="hs"><b class="${cls(unreal)}">${fmtE(unreal)} (${pf(pctU)})</b> <span class="muted">nicht realisiert · Einstand ${fmtE(A.costOpen)}</span></div>${warn}
+    <p class="note">Kurse: ETFs/Aktien von LS Exchange (über onvista, werktags mittags und abends), Krypto live von CoinGecko. Fehlt ein Kurs, gilt der letzte Kurs aus deinen Buchungen oder dein eigener Eintrag unter „Positionen“.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
   </div>
   ${n ? `<div class="card"><h2>Beste & schlechteste Positionen</h2><div class="tf"><div><h3>Vorne</h3>${ranked.slice(0, n).map(li).join("")}</div><div><h3>Hinten</h3>${ranked.slice(-n).reverse().map(li).join("")}</div></div></div>` : ""}  <div class="card"><h2>Verlauf</h2>
     <div class="fchips fade-x" id="hCls" role="group" aria-label="Anlageklasse"></div>
@@ -788,6 +799,7 @@ function vOverview(v, year){
   <div class="card"><h2>${year === "alle" ? "Seit Beginn" : "Im Jahr " + year}</h2><div class="tiles" style="margin:0">${kz.map(x => tile(x[0], fmtE(x[1]), x[2])).join("")}</div></div>
   ${A.dividends || A.interest || A.bonus ? `<div class="card"><h2>Erträge pro Monat</h2><div id="c1"></div></div>` : ""}`;
   v.querySelectorAll(".poslink").forEach(b => b.addEventListener("click", () => openPos(b.dataset.pos)));
+  const pr = $("#pxRetry"); if(pr) pr.addEventListener("click", () => APPFX.busy(pr, () => fetchLivePrices(true)));
   if(year === "alle") rememberToday();
   drawHistory(year);
   const ks = monthKeys(A.yr);
@@ -897,7 +909,7 @@ function vDepot(v){
   v.innerHTML = `<div class="tiles">${tile("Positionen", H.length)}${tile("Wert (geschätzt)", fmtE(A.value))}${tile("Einstand", fmtE(A.costOpen))}${tile("Nicht realisiert", fmtE(A.value-A.costOpen), cls(A.value-A.costOpen))}</div>
   <div class="card"><div class="row"><h2 style="margin:0">Positionen</h2><span class="spacer"></span><button class="ghost" id="shotBtn">${luIcon("camera")} Screenshot</button><button class="ghost" id="liveBtn"${fetching ? ' disabled aria-busy="true"' : ""}>${fetching ? '<span class="fx-busy"><span class="fx-spin" aria-hidden="true"></span>Lädt …</span>' : "Kurse aktualisieren"}</button></div>
   <input type="file" id="shotIn" accept="image/*" multiple class="hidden"><p class="muted hidden" id="shotStatus"></p>
-  <p class="note">Kurse: ETFs und Aktien von Eulerpool (stündlich werktags über GitHub geholt), Krypto live von CoinGecko, oder per „📷 Screenshot“ direkt aus Trade Republic; Quelle und Uhrzeit stehen unter dem Kurs. Ohne Kurs: letzter Kurs aus deinen Buchungen (Datum) oder dein eigener Eintrag („manuell“). Ein eigener Eintrag hat Vorrang; Feld leeren, um wieder Live-/Buchungskurs zu nutzen.</p>
+  <p class="note">Kurse: ETFs und Aktien von LS Exchange, dem Handelsplatz von Trade Republic (über onvista, werktags mittags und abends per GitHub geholt; Reserve Eulerpool), Krypto live von CoinGecko, oder per „📷 Screenshot“ direkt aus Trade Republic; Quelle und Uhrzeit stehen unter dem Kurs. Ohne Kurs: letzter Kurs aus deinen Buchungen (Datum) oder dein eigener Eintrag („manuell“). Ein eigener Eintrag hat Vorrang; Feld leeren, um wieder Live-/Buchungskurs zu nutzen.</p>
   <div class="row" style="gap:8px;align-items:center;margin:4px 0 2px"><span class="muted" style="font-size:13px">Sortieren</span><div class="fchips fade-x" id="posSort" role="group" aria-label="Positionen sortieren" style="margin:0">${POS_SORTS.map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${k === posSort}"${k === posSort ? ` aria-label="${l}, ${posDir === "asc" ? "aufsteigend" : "absteigend"} – nochmal tippen zum Umdrehen"` : ""}>${l}${k === posSort ? (posDir === "asc" ? " ↑" : " ↓") : ""}</button>`).join("")}</div></div>
   <div class="tablewrap fade-x"><table><tr><th>Wertpapier</th><th class="n">Stück</th><th class="n">Einstand</th><th class="n">Ø Kaufkurs</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th></tr>
   ${HS.map(h=>{const pnl = h.value - h.cost; return `<tr><td><button type="button" class="poslink" data-pos="${esc(h.key)}" aria-label="${esc(h.name)}: Entwicklung ansehen"><b style="font-weight:500">${esc(h.name)}</b>${luIcon("chevron-right")}</button><br><span class="muted">${esc(h.symbol)}</span></td><td class="n">${fmtN(h.qty)}</td><td class="n">${fmtE(h.cost)}</td><td class="n">${fmtE(h.cost/h.qty)}</td>
@@ -1093,7 +1105,7 @@ async function fetchLivePrices(showResult){
   const AA = analyse(STATE.rows, "alle"), H = AA.holdings;
   // Kursverlauf laden: daraus kennt die App die Handelswährung jedes ETFs (Abgleich mit all deinen Käufen)
   try{ await loadPriceHistory(AA.all); }catch(e){}
-  // 1) ETFs/Aktien: kurse.json, die der GitHub-Job stündlich von Eulerpool holt (gleiche Seite, keine Anfrage nach außen)
+  // 1) ETFs/Aktien: kurse.json, die der GitHub-Job werktags zweimal holt (onvista/LS Exchange, Reserve Eulerpool) (gleiche Seite, keine Anfrage nach außen)
   try{
     const res = await fetch("../kurse.json", {cache:"no-store"});
     if(!res.ok) throw new Error("kurse.json fehlt (" + res.status + ")");

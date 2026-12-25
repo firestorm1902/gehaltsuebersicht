@@ -1,265 +1,162 @@
 {
- "quelle": "Eulerpool (Free-Plan, ggf. verzögert); Umrechnung EZB-Referenzkurs",
- "stand": "2026-12-17T21:54:09.744Z",
+ "quelle": "onvista (LS Exchange, EUR); Reserve Eulerpool (Free-Plan), Umrechnung EZB-Referenzkurs",
+ "stand": "2026-12-25T16:04:19.981Z",
  "kurse": {
   "IE00B4L5Y983": {
-   "name": "",
-   "quelle": "verlauf",
-   "roh": {
-    "preis": 104,
-    "waehrung": null
-   },
-   "zeit": "2026-12-16T08:00:00.000Z",
-   "kandidaten": {
-    "EUR": 104,
-    "USD": 97.0964,
-    "GBP": 124.034,
-    "GBX": 1.2403
-   },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "name": "iShares Core MSCI World UCITS ETF USD Acc.",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T21:59:59.217Z",
+   "preis": 132.015,
+   "waehrung": "EUR",
+   "boerse": "LS Exchange (onvista)"
   },
   "IE00B4L5YC18": {
-   "name": "",
-   "quelle": "verlauf",
-   "roh": {
-    "preis": 53.93000030517578,
-    "waehrung": "GBP"
-   },
-   "zeit": "2026-12-16T08:00:00.000Z",
-   "kandidaten": {
-    "EUR": 53.93,
-    "USD": 50.3501,
-    "GBP": 64.3188,
-    "GBX": 0.6432
-   },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "name": "iShares MSCI Emerging Markets UCITS ETF USD Acc.",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T21:00:00.357Z",
+   "preis": 51.852,
+   "waehrung": "EUR",
+   "boerse": "LS Exchange (onvista)"
   },
   "IE00B5BMR087": {
-   "name": "",
-   "quelle": "verlauf",
-   "roh": {
-    "preis": 699.4600219726562,
-    "waehrung": "GBP"
-   },
-   "zeit": "2026-12-15T08:00:00.000Z",
-   "kandidaten": {
-    "EUR": 699.46,
-    "USD": 653.0296,
-    "GBP": 834.2,
-    "GBX": 8.342
-   },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "name": "iShares Core S&P 500 UCITS ETF USD Acc.",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T21:59:59.251Z",
+   "preis": 747.34,
+   "waehrung": "EUR",
+   "boerse": "LS Exchange (onvista)"
   },
   "LU0908500753": {
-   "name": "",
-   "quelle": "verlauf",
-   "roh": {
-    "preis": 311.29998779296875,
-    "waehrung": "USD"
-   },
-   "zeit": "2026-12-16T08:00:00.000Z",
-   "kandidaten": {
-    "EUR": 311.3,
-    "USD": 290.6358,
-    "GBP": 371.267,
-    "GBX": 3.7127
-   },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "name": "Amundi STOXX EUROPE 600 UCITS ETF Acc.",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T21:59:17.079Z",
+   "preis": 325.55,
+   "waehrung": "EUR",
+   "boerse": "LS Exchange (onvista)"
   },
   "IE00B8GKDB10": {
-   "name": "",
-   "quelle": "verlauf",
-   "roh": {
-    "preis": 0.6730999755859375,
-    "waehrung": null
-   },
-   "zeit": "2026-12-16T08:00:00.000Z",
-   "kandidaten": {
-    "EUR": 0.6731,
-    "USD": 0.6284,
-    "GBP": 0.8028,
-    "GBX": 0.008
-   },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "name": "Vanguard FTSE All-World High Dividend Yield UCITS ETF USD Dis.",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T21:59:36.664Z",
+   "preis": 83.52,
+   "waehrung": "EUR",
+   "boerse": "LS Exchange (onvista)"
   },
   "IE00BK5BQT80": {
-   "name": "",
-   "quelle": "verlauf",
-   "roh": {
-    "preis": 172.60000610351562,
-    "waehrung": "GBP"
-   },
-   "zeit": "2026-12-16T08:00:00.000Z",
-   "kandidaten": {
-    "EUR": 172.6,
-    "USD": 161.1428,
-    "GBP": 205.8487,
-    "GBX": 2.0585
-   },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "name": "Vanguard FTSE All-World UCITS ETF USD Acc.",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T21:59:18.755Z",
+   "preis": 171.24,
+   "waehrung": "EUR",
+   "boerse": "LS Exchange (onvista)"
   },
   "IE00BGV5VN51": {
-   "name": "",
-   "quelle": "verlauf",
-   "roh": {
-    "preis": 194.94000244140625,
-    "waehrung": "EUR"
-   },
-   "zeit": "2026-12-15T08:00:00.000Z",
-   "kandidaten": {
-    "EUR": 194.94,
-    "USD": 181.9998,
-    "GBP": 232.4921,
-    "GBX": 2.3249
-   },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "name": "Xtrackers Artificial Intelligence and Big Data UCITS ETF 1C USD Acc.",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T20:58:01.286Z",
+   "preis": 211.2,
+   "waehrung": "EUR",
+   "boerse": "LS Exchange (onvista)"
   },
   "IE00B4ND3602": {
-   "name": "",
-   "quelle": "verlauf",
-   "roh": {
-    "preis": 70.09500122070312,
-    "waehrung": "GBP"
-   },
-   "zeit": "2026-12-16T08:00:00.000Z",
-   "kandidaten": {
-    "EUR": 70.095,
-    "USD": 65.4421,
-    "GBP": 83.5977,
-    "GBX": 0.836
-   },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "name": "iShares Physical Gold ETC",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T21:59:48.271Z",
+   "preis": 65.745,
+   "waehrung": "EUR",
+   "boerse": "LS Exchange (onvista)"
   },
   "IE00B1FZS798": {
-   "name": "",
-   "quelle": "verlauf",
-   "roh": {
-    "preis": 1.3058999633789063,
-    "waehrung": "GBP"
-   },
-   "zeit": "2026-12-16T08:00:00.000Z",
-   "kandidaten": {
-    "EUR": 1.3059,
-    "USD": 1.2192,
-    "GBP": 1.5575,
-    "GBX": 0.0156
-   },
-   "boerse": "Eulerpool (Währung geprüft gegen deinen Kaufkurs)",
-   "veraltet": true
+   "name": "iShares USD Treasury Bond 7-10 years UCITS ETF USD Dis.",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T21:06:06.496Z",
+   "preis": 152.695,
+   "waehrung": "EUR",
+   "boerse": "LS Exchange (onvista)"
   },
   "US0378331005": {
-   "name": "Apple Inc",
-   "quelle": "bulk",
-   "roh": {
-    "preis": 327.68,
-    "waehrung": "USD"
-   },
-   "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 305.9285,
+   "name": "Apple",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T22:00:00.832Z",
+   "preis": 320.7,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "veraltet": true
+   "boerse": "LS Exchange (onvista)"
   },
   "US8522341036": {
-   "name": "Block Inc",
-   "quelle": "bulk",
-   "roh": {
-    "preis": 72.2,
-    "waehrung": "USD"
-   },
-   "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 67.4073,
+   "name": "Block",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T22:00:00.636Z",
+   "preis": 69.2,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "veraltet": true
+   "boerse": "LS Exchange (onvista)"
   },
   "BE0003604155": {
-   "name": "Lotus Bakeries NV",
-   "quelle": "bulk",
-   "roh": {
-    "preis": 14680,
-    "waehrung": "EUR"
-   },
-   "zeit": "2026-12-16T08:00:00.000Z",
+   "name": "Lotus Bakeries",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T20:56:54.632Z",
    "preis": 14680,
    "waehrung": "EUR",
-   "boerse": "Eulerpool",
-   "veraltet": true
+   "boerse": "LS Exchange (onvista)"
   },
   "US5949181045": {
-   "name": "Microsoft Corp",
-   "quelle": "bulk",
-   "roh": {
-    "preis": 422.28,
-    "waehrung": "USD"
-   },
-   "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 394.2489,
+   "name": "Microsoft",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T22:00:00.834Z",
+   "preis": 431.3,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "veraltet": true
+   "boerse": "LS Exchange (onvista)"
   },
   "US67066G1040": {
-   "name": "NVIDIA Corp",
-   "quelle": "bulk",
-   "roh": {
-    "preis": 119.22,
-    "waehrung": "USD"
-   },
-   "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 111.3061,
+   "name": "Nvidia",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T22:00:00.645Z",
+   "preis": 131.68,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "veraltet": true
+   "boerse": "LS Exchange (onvista)"
   },
   "US6974351057": {
-   "name": "Palo Alto Networks Inc",
-   "quelle": "bulk",
-   "roh": {
-    "preis": 439.64,
-    "waehrung": "USD"
-   },
-   "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 410.4565,
+   "name": "Palo Alto Networks",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T22:00:00.635Z",
+   "preis": 464.45,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "veraltet": true
+   "boerse": "LS Exchange (onvista)"
   },
   "US5949724083": {
-   "name": "Strategy Inc",
-   "quelle": "bulk",
-   "roh": {
-    "preis": 56.76,
-    "waehrung": "USD"
-   },
-   "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 52.9923,
+   "name": "Strategy (ehem. MicroStrategy)",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T22:00:00.569Z",
+   "preis": 57.22,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "veraltet": true
+   "boerse": "LS Exchange (onvista)"
   },
   "US92826C8394": {
-   "name": "Visa Inc",
-   "quelle": "bulk",
-   "roh": {
-    "preis": 417.06,
-    "waehrung": "USD"
-   },
-   "zeit": "2026-12-15T14:30:00.000Z",
-   "preis": 389.3754,
+   "name": "Visa",
+   "quelle": "onvista",
+   "zeit": "2026-12-23T22:00:00.845Z",
+   "preis": 412.6,
    "waehrung": "EUR",
-   "boerse": "Eulerpool (aus USD, EZB-Kurs)",
-   "veraltet": true
+   "boerse": "LS Exchange (onvista)"
   }
  },
  "fehler": {},
- "hinweis": "Eulerpool-Monatskontingent aufgebraucht – Kurse von 2026-12-17T21:54:09.744Z"
+ "onvista": {
+  "IE00B4L5Y983": "FUND/25096683",
+  "IE00B4L5YC18": "FUND/25096684",
+  "IE00B5BMR087": "FUND/26625454",
+  "LU0908500753": "FUND/60625042",
+  "IE00B8GKDB10": "FUND/60294232",
+  "IE00BK5BQT80": "FUND/156424987",
+  "IE00BGV5VN51": "FUND/145245322",
+  "IE00B4ND3602": "DERIVATIVE/40694725",
+  "IE00B1FZS798": "FUND/15763368",
+  "US0378331005": "STOCK/86627",
+  "US8522341036": "STOCK/99657734",
+  "BE0003604155": "STOCK/173787",
+  "US5949181045": "STOCK/87089",
+  "US67066G1040": "STOCK/92472",
+  "US6974351057": "STOCK/52694405",
+  "US5949724083": "STOCK/7713552",
+  "US92826C8394": "STOCK/19564871"
+ }
 }

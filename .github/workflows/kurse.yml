@@ -2,8 +2,10 @@ name: Kurse holen
 
 on:
   schedule:
-    # werktags einmal abends (22:37 deutscher Winterzeit, Angabe in UTC). Öfter geht nicht:
-    # der kostenlose Eulerpool-Plan erlaubt 1.000 Anfragen im Monat, ein Lauf braucht ca. 18.
+    # werktags mittags und abends (13:37 und 22:37 deutscher Winterzeit, Angabe in UTC).
+    # Aktuelle Kurse kommen von onvista (ohne Kontingent). Eulerpool (1.000 Anfragen/Monat) nur als Reserve
+    # und für den Kursverlauf, den das Skript höchstens einmal pro Woche nachlädt (ca. 17 Anfragen).
+    - cron: '37 12 * * 1-5'
     - cron: '37 21 * * 1-5'
   workflow_dispatch:
     inputs:
@@ -28,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Kurse und Kursverlauf von Eulerpool laden
+      - name: Kurse (onvista) und Kursverlauf (Eulerpool) laden
         run: node .github/scripts/kurse.mjs
         env:
           EULERPOOL_API_KEY: ${{ secrets.EULERPOOL_API_KEY }}
