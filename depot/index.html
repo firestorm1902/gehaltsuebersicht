@@ -120,6 +120,7 @@ details.more>.note{margin-top:4px}
 .pos-back{min-width:44px;min-height:44px;display:grid;place-items:center;padding:0;flex:none}
 .pos-back .ico{width:20px;height:20px}
 .mk-b{fill:var(--pos)}.mk-s{fill:var(--neg)}
+.pxstand{margin:8px 0 0;font-size:13px;color:var(--text2);line-height:1.5}.pxstand>.pxl{font-weight:600;margin-right:4px}
 .pxwarn{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in oklch,var(--neg) 45%,transparent);background:color-mix(in oklch,var(--neg) 9%,transparent);font-size:14px;line-height:1.45}
 .pxwarn svg{flex:none;width:18px;height:18px;margin-top:1px;color:var(--neg)}.pxwarn b{font-weight:600}
 .pxwarn button{margin-top:8px;min-height:36px}
@@ -219,7 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.30.1";
+const VERSION = "1.31.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -781,10 +782,18 @@ function vOverview(v, year){
   const old = auto.filter(h => !own(h) && (h.live.stale || Date.now() - (h.live.ts || 0) > 5 * 864e5));
   const none = auto.filter(own);
   const oldest = old.reduce((m, h) => Math.min(m, h.live.ts || m), Date.now());
+  // Stand der Kurse: je Gruppe (Aktien/ETFs, Krypto) der älteste Zeitpunkt und die Quelle
+  const dt = ts => { const d = new Date(ts), h = new Date(); const same = d.toDateString() === h.toDateString();
+    return (same ? "heute" : d.toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit"})) + ", " + d.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}) + " Uhr"; };
+  const grp = (lab, list) => { const l = list.filter(h => !own(h) && h.live.ts); if(!l.length) return "";
+    const o = l.reduce((a, h) => h.live.ts < a.live.ts ? h : a), src = [...new Set(l.map(h => String(h.live.src || "").replace(/ \(.*\)$/, "")))].slice(0, 2).join(", ");
+    return `${lab} ${dt(o.live.ts)}${src ? ` <span class="muted">(${esc(src)})</span>` : ""}`; };
+  const stand = [grp("Aktien & ETFs:", auto.filter(h => !/CRYPTO/i.test(h.assetClass || ""))), grp("Krypto:", auto.filter(h => /CRYPTO/i.test(h.assetClass || "")))].filter(Boolean).join(" · ");
   const warn = old.length || none.length ? `<div class="pxwarn" role="status">${luIcon("triangle-alert")}<div>${old.length ? `<b>Kurse veraltet</b> für ${old.length === auto.length ? "alle Positionen" : old.length + " von " + auto.length + " Positionen"} (ältester vom ${dd(oldest)}). ` : ""}${none.length ? `<b>Ohne Kurs:</b> ${none.slice(0, 3).map(h => esc(h.name)).join(", ")}${none.length > 3 ? " und " + (none.length - 3) + " weitere" : ""} – dafür gilt dein letzter Kaufkurs. ` : ""}Der Depotwert kann deshalb von Trade Republic abweichen.<br><button type="button" class="ghost" id="pxRetry">Kurse jetzt laden</button></div></div>` : "";
   v.innerHTML = `<div class="card hero" data-fx-tilt><h2>Depot heute</h2>
     <div class="hv">${fmtE(A.value)}</div>
-    <div class="hs"><b class="${cls(unreal)}">${fmtE(unreal)} (${pf(pctU)})</b> <span class="muted">nicht realisiert · Einstand ${fmtE(A.costOpen)}</span></div>${warn}
+    <div class="hs"><b class="${cls(unreal)}">${fmtE(unreal)} (${pf(pctU)})</b> <span class="muted">nicht realisiert · Einstand ${fmtE(A.costOpen)}</span></div>
+    ${stand ? `<div class="pxstand"><span class="pxl">Kursstand</span> ${stand}</div>` : ""}${warn}
     <p class="note">Kurse: ETFs/Aktien von LS Exchange (über onvista, werktags mittags und abends), Krypto live von CoinGecko. Fehlt ein Kurs, gilt der letzte Kurs aus deinen Buchungen oder dein eigener Eintrag unter „Positionen“.${year!=="alle"?" Der Depotwert gilt immer für heute, nicht für das gewählte Jahr.":""}</p>
   </div>
   ${n ? `<div class="card"><h2>Beste & schlechteste Positionen</h2><div class="tf"><div><h3>Vorne</h3>${ranked.slice(0, n).map(li).join("")}</div><div><h3>Hinten</h3>${ranked.slice(-n).reverse().map(li).join("")}</div></div></div>` : ""}  <div class="card"><h2>Verlauf</h2>
