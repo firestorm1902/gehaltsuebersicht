@@ -106,3 +106,35 @@ function sheetDrag(sh, full, get, set, release) {
     addEventListener("pointermove", m); addEventListener("pointerup", u);
   });
 }
+
+// Zeile nach links wischen: Dahinter liegen Aktionen. Tempo zählt, Loslassen federt, ein Tipp daneben schließt.
+{
+  const W = 184; let g = null, open = null, eat = false;
+  const put = (r, x) => { r.x = x; r.li.style.transform = x ? `translateX(${x}px)` : ""; r.el.classList.toggle("on", x < -1); };
+  const to = (r, x, v = 0) => { if (r.sp) r.sp.stop(); if (x) open = r; else if (open === r) open = null; if (calm()) put(r, x); else r.sp = spring(r.x, x, v, y => put(r, y), null, 380, 34); };
+  const row = el => el._r ||= {el, li:el.querySelector(".li"), x:0, sp:null};
+  document.addEventListener("pointerdown", e => {
+    eat = false; const el = e.target.closest(".swr");
+    if (open && open.el !== el) to(open, 0);
+    if (!el || e.button || !e.isPrimary || e.target.closest(".acts")) return;
+    g = {r:row(el), x:e.clientX, y:e.clientY, on:false, sp:speed(), was:open && open.el === el};
+  });
+  document.addEventListener("pointermove", e => {
+    if (!g || !e.isPrimary) return; const dx = e.clientX - g.x, dy = Math.abs(e.clientY - g.y);
+    if (!g.on) {
+      if (Math.abs(dx) < 8 && dy < 8) return; if (dy > Math.abs(dx) || !g.was && !g.r.x && dx > 0) { g = null; return; }
+      g.on = true; if (g.r.sp) g.r.sp.stop(); g.b = g.r.x; g.x = e.clientX; try { g.r.li.setPointerCapture(e.pointerId); } catch (x) {}
+    }
+    const x = g.b + e.clientX - g.x; g.sp.add(x); put(g.r, x > 0 ? rubber(x, 24) : x < -W ? -W - rubber(-W - x, 50) : x);
+  });
+  const end = e => {
+    if (!g) return; const {r, on, was, sp} = g; g = null;
+    if (on) { eat = e.type === "pointerup"; const v = sp.get(); to(r, e.type === "pointerup" && r.x + v * .18 < -W / 2 ? -W : 0, v); }
+    else if (was && e.type === "pointerup") { eat = true; to(r, 0); }
+  };
+  document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+  document.addEventListener("click", e => { if (eat) { eat = false; if (e.target.closest(".swr")) { e.preventDefault(); e.stopImmediatePropagation(); } } }, true);
+  document.addEventListener("dragstart", e => { if (e.target.closest && e.target.closest(".swr")) e.preventDefault(); });
+  // Tastatur: Fokus auf eine Aktion öffnet die Zeile
+  document.addEventListener("focusin", e => { const el = e.target.closest && e.target.closest(".swr"), a = el && e.target.closest(".acts"); if (a) { el.scrollLeft = 0; if (open && open.el !== el) to(open, 0); to(row(el), -W); } else if (open && !g && e.target.matches(":focus-visible")) to(open, 0); });
+}

@@ -11,6 +11,7 @@ function readBackup(text, blank) {
   for (const i of r.items.slice(0, 3000).map(obj)) {
     if (!has(TYPES, i.type) || !has(COLORS, i.color) || typeof i.id !== "string" || !/^[\w-]{1,40}$/.test(i.id) || ids.has(i.id)) continue;
     const o = {id:i.id, type:i.type, color:i.color, added:day(i.added) || day(f.date) || iso(new Date()), last:day(i.last), wears:int(i.wears, 0, 99999, 0)};
+    if (day(i.keep)) o.keep = i.keep;
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (str(i[k])) o[k] = str(i[k]);
     if (typeof i.photo === "string" && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(i.photo)) o.photo = i.photo;
     ids.add(o.id); S.items.push(o);
