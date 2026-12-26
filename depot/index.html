@@ -220,7 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.31.1";
+const VERSION = "1.32.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -704,6 +704,19 @@ const isCryptoPos = p => /CRYPTO/i.test(p.assetClass || "");
 function sharedId(p){ const sym = String(p.symbol || "").toUpperCase(); return isCryptoPos(p) ? {symbol:sym, name:p.name} : {isin: window.SharedKurse && SharedKurse.isIsin(sym) ? sym : "", name:p.name}; }
 function sharedFor(p){ try{ return window.SharedKurse ? SharedKurse.find(sharedId(p)) : null; }catch(e){ return null; } }
 // Eigene Kurse melden: API (kurse.json/CoinGecko), Screenshots und letzter Kurs aus dem CSV-Import
+// Kopplung mit der Gehaltsübersicht (Rentenrechner): nur wenn dort eingeschaltet (localStorage "link.depot" = "1"),
+// legt das Depot Gesamtwert und aktive Sparplan-Rate ab – keine Buchungen, keine Positionen.
+function publishLink(AA){
+  try{
+    if(localStorage.getItem("link.depot") !== "1"){ localStorage.removeItem("shared.depot"); return; }
+    const plan = AA.all.filter(r => r.kind === "kauf" && isPlan(r)), last = AA.all.length ? AA.all[AA.all.length - 1].date : "";
+    const g = {}; plan.forEach(r => { const o = g[r.symbol || r.name] ??= {sum: 0, months: new Set(), last: r.date}; o.sum += Math.abs(r.amount); o.months.add(r.date.slice(0, 7)); o.last = r.date; });
+    const rate = Object.values(g).filter(o => (new Date(last) - new Date(o.last)) / 864e5 <= 40).reduce((a, o) => a + o.sum / o.months.size, 0);
+    const value = AA.holdings.reduce((a, h) => a + h.value, 0), cost = AA.holdings.reduce((a, h) => a + h.cost, 0);
+    const ts = AA.holdings.filter(h => h.live && h.live.ts && h.live.src !== "CSV-Import").reduce((m, h) => Math.min(m, h.live.ts), Date.now());
+    localStorage.setItem("shared.depot", JSON.stringify({value: Math.round(value * 100) / 100, cost: Math.round(cost * 100) / 100, rate: Math.round(rate * 100) / 100, kurseTs: ts, ts: Date.now()}));
+  }catch(e){}
+}
 function publishShared(){
   if(!window.SharedKurse || !STATE.rows || !STATE.rows.length) return;
   const out = [];
@@ -747,6 +760,7 @@ function render(){
   publishShared();
   const year = $("#yearSel").value;
   A = analyse(STATE.rows, year);
+  if(STATE.rows.length) publishLink(year === "alle" ? A : analyse(STATE.rows, "alle"));
   $("#empty").classList.toggle("hidden", STATE.rows.length > 0);
   $("#nav").innerHTML = VIEWS.map(([k,l]) => `<button data-v="${k}" class="${k===current?"on":""}">${l}</button>`).join("");
   updateMeta();
@@ -1365,7 +1379,7 @@ $("#fileIn").addEventListener("change", async e => {
   }catch(err){ alert("Import fehlgeschlagen (v" + VERSION + "): " + err.message + (err.stack ? "\n\n" + String(err.stack).split("\n").slice(0,3).join("\n") : "")); }
 });
 $("#clearBtn").addEventListener("click", () => { replaceNext = !replaceNext; $("#clearBtn").textContent = replaceNext ? "✓ Nächster Import ersetzt alles" : "Daten ersetzen beim nächsten Import"; });
-async function wipe(){ if(!await APPFX.confirm({ title: "Alle Daten löschen?", text: "Alle gespeicherten Buchungen und Einstellungen dieser App auf diesem Gerät werden endgültig gelöscht. Das lässt sich nicht rückgängig machen." , ok: "Alles löschen" })) return; try{ localStorage.removeItem(STORE_KEY); }catch(e){} await idbDel(); location.reload(); }
+async function wipe(){ if(!await APPFX.confirm({ title: "Alle Daten löschen?", text: "Alle gespeicherten Buchungen und Einstellungen dieser App auf diesem Gerät werden endgültig gelöscht. Das lässt sich nicht rückgängig machen." , ok: "Alles löschen" })) return; try{ localStorage.removeItem(STORE_KEY); localStorage.removeItem("shared.depot"); }catch(e){} await idbDel(); location.reload(); }
 $("#wipeBtn").addEventListener("click", wipe);
 $("#resetBtn").addEventListener("click", wipe);
 

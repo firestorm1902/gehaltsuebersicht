@@ -95,6 +95,7 @@ details.ygrp{padding:0 10px;container-type:inline-size}details.ygrp[open]{paddin
 .card .x{display:block;font-size:13px;color:var(--mut);margin-top:8px;padding-top:8px;border-top:1px solid var(--rule);line-height:1.45}
 .bnt td:first-child{white-space:normal;min-width:7em}@media(max-width:600px){.bnt{font-size:13px}.bnt td,.bnt th{padding:6px 3px}}
 .bnt.rtt td:first-child{min-width:5em}@media(max-width:600px){.rtt td:not(:first-child),.rtt th{padding:6px 2px}}
+.fld input:disabled{opacity:.6;cursor:not-allowed}
 .fld{display:grid;gap:6px;font-size:14px;color:var(--mut);align-content:end}.fll{display:block;line-height:1.35}.fll .info{display:inline-block;vertical-align:middle;margin-left:5px}
 .wt .fld{font-size:13px}.wt .fld input{text-align:right}
 button.info{min-height:22px;min-width:22px;width:22px;height:22px;padding:0;border-radius:50%;font:600 13px Inter,system-ui,sans-serif;background:var(--soft);color:var(--acc);border:1px solid var(--rule);flex:none;position:relative}
@@ -287,8 +288,9 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.35.1';
+const VERSION='1.36.0';
 const CHANGELOG=[
+  ['1.36.0','27.12.2026','Rentenrechner: Schalter „Mit Depot koppeln“ übernimmt Depotwert und Sparplan-Rate aus der Depot-App.'],
   ['1.35.1','23.12.2026','Feinschliff: Monatsliste passt auf sehr schmale Handys, größere Tippfläche für ?-Knöpfe, weicher Rand an der Sortier-Leiste.'],
   ['1.35.0','22.12.2026','Übersichtlicher angeordnet: Hochladen oben, Handeintrag eingeklappt, Abrechnung im Detail vor der Analyse, Jahressummen in der Monatsliste, Backup unten bei Sicherheit.'],
   ['1.34.0','22.12.2026','Monatsliste sortierbar: nach Monat, Betrag oder Veränderung zum Vormonat (innerhalb jedes Jahres).'],
@@ -781,6 +783,7 @@ const HELP={
  etfDyn:['Rate +% pro Jahr (Dynamik)','Um wie viel Prozent du deine Sparrate jedes Jahr erhöhst – zum Beispiel, wenn dein Gehalt steigt. Bei 3 % werden aus 300 € im zweiten Jahr 309 €, im dritten 318,27 € und so weiter. 0 % bedeutet: die Rate bleibt immer gleich.'],
  etfPayR:['Rendite in der Entnahme','Wie viel das restliche Depot noch erwirtschaftet, während du im Ruhestand monatlich Geld entnimmst. Oft wird dann vorsichtiger angelegt, daher etwas niedriger, z. B. 3 %.'],
  etfYrs:['Entnahme Jahre','Über wie viele Jahre du dein Depot im Ruhestand aufbrauchen willst. Mit 67 in Rente und 25 Jahren reicht es bis 92. Danach ist das Depot leer.'],
+ etfDepot:['Mit Depot koppeln','Übernimmt den aktuellen Gesamtwert deines Depots und die Summe deiner aktiven Sparpläne aus der Depot-App auf diesem Gerät. Die Werte aktualisieren sich, wenn du das Depot öffnest. Ausschalten: wieder eigene Zahlen eintragen.'],
  rPriv:['Sparquote einrechnen','Rechnet zusätzlich die Sparquote aus „Ziele & Sparen“ als privates Vermögen ein. Nur aktivieren, wenn das nicht dasselbe Geld wie dein ETF-Sparplan ist – sonst wird doppelt gezählt.'],
  bnGross:['Brutto pro Monat','Dein laufendes monatliches Bruttogehalt ohne Sonderzahlungen und Zuschläge. Vorbelegt aus deiner letzten Abrechnung; du kannst einen anderen Betrag ausprobieren.'],
  bnRaise:['Erhöhung','Um wie viel Prozent dein Tarifentgelt steigen soll. Die Tabelle zeigt dann heute und nachher nebeneinander.'],
@@ -1106,6 +1109,10 @@ function netModel(s,o={}){
 }
 const lastSlip=()=>{const k=Object.keys(slips).filter(x=>KEY.test(x)).sort().pop();return k?slips[k]:null};
 const needSlips=t=>`<div class="note">Für ${t} brauche ich mindestens eine hochgeladene Verdienstabrechnung (PDF). Lade sie oben unter „Abrechnungen hochladen“ hoch – am besten nach dem Update erneut, damit alle Details erkannt werden.</div>`;
+// Kopplung mit der Depot-App: Werte aus localStorage "shared.depot" (legt das Depot nur ab, solange "link.depot" gesetzt ist)
+const depotLink=()=>{if(!opts.etfDepot)return null;try{const d=JSON.parse(localStorage.getItem('shared.depot')||'null');return d&&d.value>=0?d:null}catch(e){return null}};
+const etfStartV=()=>{const d=depotLink();return d?d.value:(opts.etfStart||0)};
+const etfRateV=()=>{const d=depotLink();return d&&d.rate>0?d.rate:(opts.etfRate||0)};
 const oIn=(k,label,val,min,max,type)=>`<div class="fld"><span class="fll" id="l-${k}">${label}${infoBtn(k)}</span><input aria-labelledby="l-${k}" data-o="${k}" ${type==='m'?'type="month"':'inputmode="decimal"'} data-min="${min??''}" data-max="${max??''}" value="${esc(val)}"></div>`;
 const card=(l,b,n,s,x)=>`<div class="card"><span class="l">${esc(l)}${b||''}</span><span class="num">${n}</span>${s?`<span class="s">${s}</span>`:''}${x?`<span class="x">${x}</span>`:''}</div>`;
 const GRP=[['Jobrad',/jobrad|leasing|fahrrad|bike/i],['Betriebsrente (bAV)',/\bbav\b|betriebl|pensionsk|direktvers|altersvers/i],['Kantine',/kantine/i],['Vermögenswirksame Leistungen',/\bvwl\b|vermögensw|avwl/i]];
@@ -1124,7 +1131,9 @@ $('anl').addEventListener('change',e=>{
   const t=e.target;const k=t.dataset&&t.dataset.o;if(!k)return;
   let v;if(t.type==='checkbox'){v=t.checked}else if(t.type==='month'){v=KEY.test(t.value)?t.value:''}else{v=parse(t.value);const lo=t.dataset.min===''?-Infinity:+t.dataset.min,hi=t.dataset.max===''?Infinity:+t.dataset.max;
     if(isNaN(v)||v<lo||v>hi){toast(`Bitte einen Wert zwischen ${lo} und ${hi} eingeben`);return}}
-  opts[k]=v;lsSave();analysis();
+  opts[k]=v;lsSave();
+  if(k==='etfDepot')try{v?localStorage.setItem('link.depot','1'):(localStorage.removeItem('link.depot'),localStorage.removeItem('shared.depot'))}catch(e){}
+  analysis();
 });
 
 /* 1 + 9 + 6: Steuer & Netto */
@@ -1256,12 +1265,15 @@ function tRechner(el,ks){
   const L=idx(ks[ks.length-1]);const w=ks.filter(k=>idx(k)>L-12).map(k=>data[k]);const a1=w.length?sum(w)/w.length:0;
   const nowY=Math.floor(L/12)+((L%12)+1)/12;
   const pY=opts.rPY>0?opts.rPY:rv.perYear,bavM=opts.rBav>=0&&opts.rBav!==''&&opts.rBav!=null?opts.rBav:rv.bav;
+  if(opts.etfDepot)try{localStorage.setItem('link.depot','1')}catch(e){}
+  const DL=depotLink(),lk=(h,on)=>on?h.replace('<input ','<input disabled title="aus der Depot-App" '):h;
   const inputs=`<div class="prev"><b>Deine Annahmen</b>
   <div class="wt">${oIn('rGj','Geburtsjahr',opts.rGj||'',1940,2015)}${oIn('rRa','Rentenalter',fh(opts.rRa),60,75)}${oIn('rPre','Punkte vorher',fh(opts.rPre||0),0,100)}</div>
   <div class="wt">${oIn('rPY','Punkte/Jahr',fh(Math.round(pY*100)/100),0,3)}${oIn('rRw','Rentenwert +% p. a.',fh(opts.rRw),-2,8)}${oIn('rInf','Inflation % p. a.',fh(opts.rInf),-2,10)}</div>
   <div class="wt">${oIn('rBav','bAV €/Monat',fh(Math.round(bavM)),0,5000)}${oIn('rBavR','bAV-Zins %',fh(opts.rBavR),-2,10)}${oIn('rNeed','Bedarf % vom Netto',fh(opts.rNeed),10,150)}</div>
   <b style="display:block;margin-top:8px">ETF-Sparplan</b>
-  <div class="wt">${oIn('etfRate','Rate €/Monat',fh(opts.etfRate||0),0,100000)}${oIn('etfStart','Depot heute €',fh(opts.etfStart||0),0,10000000)}${oIn('etfR','Rendite % p. a.',fh(opts.etfR),-5,15)}</div>
+  <div class="choice" style="margin:4px 0 8px"><label><input type="checkbox" role="switch" data-o="etfDepot" ${opts.etfDepot?'checked':''}><span>Mit Depot koppeln ${infoBtn('etfDepot')}<br><small style="color:var(--mut)">${DL?`aus der Depot-App: ${E(DL.value)}${DL.rate>0?` · Sparpläne ${E(DL.rate)}/Monat`:''} · Stand ${new Date(DL.ts).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:opts.etfDepot?'Noch keine Werte – öffne einmal die Depot-App, dann werden sie übernommen.':'übernimmt Depotwert und Sparplan-Rate aus der Depot-App'}</small></span></label></div>
+  <div class="wt">${lk(oIn('etfRate','Rate €/Monat'+(DL&&DL.rate>0?' (Depot)':''),fh(Math.round(etfRateV()*100)/100),0,100000),DL&&DL.rate>0)}${lk(oIn('etfStart','Depot heute €'+(DL?' (Depot)':''),fh(Math.round(etfStartV()*100)/100),0,10000000),!!DL)}${oIn('etfR','Rendite % p. a.',fh(opts.etfR),-5,15)}</div>
   <div class="wt">${oIn('etfDyn','Rate +% pro Jahr',fh(opts.etfDyn||0),0,20)}${oIn('etfPayR','Rendite Entnahme %',fh(opts.etfPayR),-5,10)}${oIn('etfYrs','Entnahme Jahre',fh(opts.etfYrs),1,50)}</div>
   <div class="choice"><label><input type="checkbox" role="switch" data-o="rPriv" ${opts.rPriv?'checked':''}><span>Zusätzlich Sparquote aus „Ziele & Sparen“ einrechnen ${infoBtn('rPriv')}<br><small style="color:var(--mut)">nur, wenn das Sparen nicht schon im ETF-Sparplan steckt</small></span></label></div>
   <p class="hint" style="margin:0">„Punkte vorher“: Entgeltpunkte vor deinen hochgeladenen Abrechnungen – stehen in deiner Renteninformation der Deutschen Rentenversicherung. „Punkte/Jahr“ ist mit deinem aktuellen Wert vorbelegt (${fh(Math.round(rv.perYear*100)/100)}); 1,0 = Durchschnittsverdienst.</p></div>`;
@@ -1276,7 +1288,7 @@ function tRechner(el,ks){
   const bavK=fvM(bavM,opts.rBavR,n)/disc,bavR=bavK/300;
   const priv=opts.rPriv&&opts.sq>0?fvM(a1*opts.sq/100,opts.ret,n)/disc:0,privR=priv/300;
   // ETF-Sparplan: monatlich verzinst, Rate steigt jährlich um Dynamik; bei Rentenbeginn Abgeltungsteuer + Soli auf den Gewinn (30 % Teilfreistellung Aktien-ETF)
-  let eK=opts.etfStart||0,ePaid=eK,eRate=opts.etfRate||0;const ei=(1+(opts.etfR||0)/100)**(1/12)-1,eM=Math.round(n*12);
+  let eK=etfStartV(),ePaid=eK,eRate=etfRateV();const ei=(1+(opts.etfR||0)/100)**(1/12)-1,eM=Math.round(n*12);
   for(let m=0;m<eM;m++){eK=eK*(1+ei)+eRate;ePaid+=eRate;if((m+1)%12===0)eRate*=1+(opts.etfDyn||0)/100}
   const eGain=Math.max(0,eK-ePaid),eTax=eGain*0.7*0.26375,eNet=eK-eTax;
   const pi=(1+(opts.etfPayR||0)/100)**(1/12)-1,pm=Math.max(1,Math.round((opts.etfYrs||25)*12));
@@ -1308,7 +1320,7 @@ function tRechner(el,ks){
   <div class="poslist" style="margin-top:12px">
    <div class="pos"><div class="pt"><span class="pn">Gesetzliche Rente netto</span><b>${E(gNet)}</b></div></div>
    <div class="pos"><div class="pt"><span class="pn">Betriebsrente</span><b>${E(bavR)}</b></div><div class="pd">${E(bavM)} im Monat × ${fh(Math.round(n*10)/10)} Jahre mit ${fh(opts.rBavR)} % → Kapital ${E(bavK)} (heutige Kaufkraft), auf 25 Jahre verteilt. Vor Steuern und KV/PV.</div></div>
-   <div class="pos"><div class="pt"><span class="pn">ETF-Sparplan</span><b>${E(etfR)}</b></div><div class="pd">${(opts.etfRate||0)>0||(opts.etfStart||0)>0?`${E(opts.etfRate||0)} im Monat${opts.etfDyn?` (+${fh(opts.etfDyn)} % pro Jahr)`:''}${opts.etfStart?` + ${E(opts.etfStart)} Startkapital`:''} mit ${fh(opts.etfR)} % Rendite → Depot ${E(eK)} nominal (eingezahlt ${E(ePaid)}, Gewinn ${E(eGain)}). Abgeltungsteuer ca. ${E(eTax)} → ${E(eNet)}. Über ${fh(opts.etfYrs)} Jahre mit ${fh(opts.etfPayR)} % entnommen: ${E(ePayNom)} im Monat nominal = <b>${E(etfR)}</b> in heutiger Kaufkraft.`:'Trage oben eine monatliche Sparrate ein.'}</div></div>
+   <div class="pos"><div class="pt"><span class="pn">ETF-Sparplan</span><b>${E(etfR)}</b></div><div class="pd">${(etfRateV())>0||(etfStartV())>0?`${E(etfRateV())} im Monat${opts.etfDyn?` (+${fh(opts.etfDyn)} % pro Jahr)`:''}${opts.etfStart?` + ${E(opts.etfStart)} Startkapital`:''} mit ${fh(opts.etfR)} % Rendite → Depot ${E(eK)} nominal (eingezahlt ${E(ePaid)}, Gewinn ${E(eGain)}). Abgeltungsteuer ca. ${E(eTax)} → ${E(eNet)}. Über ${fh(opts.etfYrs)} Jahre mit ${fh(opts.etfPayR)} % entnommen: ${E(ePayNom)} im Monat nominal = <b>${E(etfR)}</b> in heutiger Kaufkraft.`:'Trage oben eine monatliche Sparrate ein.'}</div></div>
    ${opts.rPriv?`<div class="pos"><div class="pt"><span class="pn">Privat gespart</span><b>${E(privR)}</b></div><div class="pd">${opts.sq>0?`${fh(opts.sq)} % von ${E(a1)} mit ${fh(opts.ret)} % Rendite (Einstellung unter „Ziele & Sparen“) → ${E(priv)}, auf 25 Jahre verteilt. Vor Steuern.`:'Sparquote unter „Ziele & Sparen“ einstellen.'}</div></div>`:''}
    <div class="pos tot"><div class="pt"><span class="pn">Zusammen</span><b>${E(tot)}</b></div><div class="pd">${P(tot/(a1||1))} deines heutigen Monatswerts (${E(a1)})</div></div></div>
   <h3>Entwicklung deiner Rentenpunkte</h3>
