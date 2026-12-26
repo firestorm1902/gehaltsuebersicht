@@ -13,9 +13,10 @@ function save() {
   catch (e) { toast("Speicher voll. Entferne ein paar Fotos und versuche es noch einmal."); return false; }
 }
 const byId = id => S.items.find(i => i.id === id);
-const U = {tab:"heute", day:0, cat:"alle", wx:null, wxErr:false, sim:null, unfold:true};
+const U = {tab:"heute", day:0, cat:"alle", q:null, wx:null, wxErr:false, sim:null, unfold:true};
 
 const I = {
+  lupe:'<circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/>',
   heute:'<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/><circle cx="12" cy="12" r="4"/>',
   schrank:'<path d="M12 10V8.500c0-1.200 2-1.500 2-3.300A2 2 0 0 0 10 5M12 10L3 16.500c-1 .8-.5 2.500.8 2.500h16.400c1.300 0 1.800-1.700.8-2.500z"/>',
   packen:'<rect x="4" y="7" width="16" height="13" rx="2.500"/><path d="M9 7V4.500h6V7M9 11v5M15 11v5"/>',
@@ -32,7 +33,8 @@ document.addEventListener("error", e => { const i = e.target; if (i.matches?.("i
 const pic = i => i.photo ? `<img class="pic" src="${esc(i.photo)}" alt="">` : garment(i.type, i.color);
 const months = d => d < 45 ? (d < 1 ? "heute" : d === 1 ? "gestern" : `vor ${d} Tagen`) : `vor ${Math.round(d / 30)} Monaten`;
 const lastTxt = i => i.last ? "Getragen " + months(idle(i, today())) : "Noch nicht getragen";
-const oldItems = () => S.items.filter(i => TYPES[i.type].c !== "acc" && idle(i, today()) >= OLD_DAYS).sort((a, b) => idle(b, today()) - idle(a, today()));
+const kept = i => !!i.keep && daysBetween(i.keep, today()) < OLD_DAYS;
+const oldItems = () => S.items.filter(i => TYPES[i.type].c !== "acc" && !kept(i) && idle(i, today()) >= OLD_DAYS).sort((a, b) => idle(b, today()) - idle(a, today()));
 const opts = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(Array.isArray(v) ? v[0] : v.n || v)}</option>`).join("");
 const chips = (o, sel, act, wrap) => `<div class="chips${wrap ? " wrap" : ""}">${Object.entries(o).map(([k, v]) => `<button type="button" class="chip" data-a="${act}" data-v="${k}" aria-pressed="${k === sel}">${esc(Array.isArray(v) ? v[0] : v)}</button>`).join("")}</div>`;
 
@@ -88,6 +90,14 @@ function layout(p, cls) {
   const h = (a, k) => a.length ? `<div class="${k}">${a.map(i => `<button data-a="piece" data-id="${i.id}" style="--i:${n++}" aria-label="${esc(itemName(i))}, tauschen oder ansehen">${pic(i)}</button>`).join("")}</div>` : "";
   return `<div class="lay ${cls}">${h(col.l, "")}${h(col.m, "mid")}${h(col.r, "")}</div>`;
 }
+// Teile im Schrank, gefiltert nach Kategorie und Suche. Beim Tippen wird nur dieser Teil neu gezeichnet.
+function hits() {
+  const q = (U.q || "").trim(), order = Object.keys(TYPES), all = q ? S.items.filter(i => finds(i, q)) : S.items, l = all.filter(i => U.cat === "alle" || TYPES[i.type].c === U.cat);
+  l.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  const say = q ? `<p class="mut sm" role="status" style="margin-top:14px">${l.length} ${l.length === 1 ? "Teil" : "Teile"} gefunden</p>` : "";
+  if (!l.length && q) return `<div class="note" role="status" style="margin-top:16px">Nichts gefunden für „${esc(q)}“${U.cat === "alle" ? ". Such nach Art, Farbe, Name oder Marke." : ` bei ${CATS[U.cat]}.`}</div>${all.length ? `<button class="btn" data-a="findall" style="margin-top:12px">Im ganzen Schrank suchen (${all.length})</button>` : ""}`;
+  return say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${lastTxt(i)}</small></span></button>`).join("")}</div>`;
+}
 const V = {
   heute() {
     const date = addDays(today(), U.day), {p, ctx, w, pl} = lookFor(date), hr = new Date().getHours();
@@ -106,11 +116,11 @@ const V = {
   schrank() {
     const cats = {alle:"Alle"}; for (const c in CATS) if (S.items.some(i => TYPES[i.type].c === c)) cats[c] = CATS[c];
     if (!cats[U.cat]) U.cat = "alle";
-    const l = S.items.filter(i => U.cat === "alle" || TYPES[i.type].c === U.cat), order = Object.keys(TYPES);
-    l.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
-    return head() + `<h1>Dein Schrank</h1><p class="mut" style="margin:4px 0 16px">${S.items.length} ${S.items.length === 1 ? "Teil" : "Teile"}, ${countCombos(S.items)} stimmige Kombinationen</p>
-    <button class="btn main" data-a="add" style="margin-bottom:18px">Teile hinzufügen</button>
-    ${S.items.length ? chips(cats, U.cat, "cat") + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${lastTxt(i)}</small></span></button>`).join("")}</div>` : `<p>Hier hängt noch nichts. Am schnellsten geht es mit Wischen: rechts heißt „hab ich“, links heißt „hab ich nicht“.</p>`}`;
+    const open = U.q !== null && S.items.length > 0;
+    return head() + `<div class="find${open ? " open" : ""}"><h1>Dein Schrank</h1>${open ? `<form class="fbar" data-f="find" role="search">${ico("lupe")}<input type="search" data-c="find" value="${esc(U.q)}" placeholder="Zum Beispiel schwarze Hose" aria-label="Schrank durchsuchen" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button type="button" class="icon" data-a="unfind" aria-label="Suche schließen">${ico("x")}</button></form>` : S.items.length ? `<button class="icon lens" data-a="find" aria-label="Schrank durchsuchen">${ico("lupe")}</button>` : ""}</div>
+    ${open ? "" : `<p class="mut" style="margin:4px 0 16px">${S.items.length} ${S.items.length === 1 ? "Teil" : "Teile"}, ${countCombos(S.items)} stimmige Kombinationen</p>
+    <button class="btn main" data-a="add" style="margin-bottom:18px">Teile hinzufügen</button>`}
+    ${S.items.length ? chips(cats, U.cat, "cat") + `<div id="hits">${hits()}</div>` : `<p>Hier hängt noch nichts. Am schnellsten geht es mit Wischen: rechts heißt „hab ich“, links heißt „hab ich nicht“.</p>`}`;
   },
   packen() {
     const t = S.pack;
@@ -129,8 +139,8 @@ const V = {
     const old = oldItems(), g = findGaps(S.items), sum = S.sold.reduce((a, b) => a + b.price, 0);
     return head() + `<h1>Kreislauf</h1>
     <div style="margin-top:16px"><span class="big">${digits("pc", pc)} %</span>${meter("pcm", pc, pc + " Prozent")}<p class="mut sm">deines Schranks hast du in den letzten 30 Tagen getragen (${act} von ${n} Teilen).</p></div>
-    <div class="sec"><h2>Bereit für Neues</h2><p class="mut sm">Seit über 6 Monaten nicht getragen</p>
-    ${old.length ? old.map(i => `<div class="li" data-k="${i.id}" data-row="${i.id}" style="flex-wrap:wrap"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${lastTxt(i)}</span></div><div class="row" style="width:100%"><button class="btn main" data-a="sell" data-id="${i.id}">Inserat erstellen</button><button class="btn" data-a="restyle" data-id="${i.id}">Neu stylen</button></div></div>`).join("") : `<div class="note">Kein Schrankhüter in Sicht. Sobald ein Teil ein halbes Jahr hängt, taucht es hier auf.</div>`}
+    <div class="sec"><h2>Bereit für Neues</h2><p class="mut sm">Seit über 6 Monaten nicht getragen${old.length ? ". Wische ein Teil nach links für Verkaufen oder Behalten." : ""}</p>
+    ${old.length ? old.map(i => `<div class="swr" data-k="${i.id}" data-row="${i.id}"><div class="li" style="flex-wrap:wrap"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${lastTxt(i)}</span></div><div class="row" style="width:100%"><button class="btn main" data-a="sell" data-id="${i.id}">Inserat erstellen</button><button class="btn" data-a="restyle" data-id="${i.id}">Neu stylen</button></div></div><div class="acts"><button data-a="sell" data-id="${i.id}" aria-label="${esc(itemName(i))} verkaufen">Verkaufen</button><button data-a="keep" data-id="${i.id}" aria-label="${esc(itemName(i))} behalten">Behalten</button></div></div>`).join("") : `<div class="note">Kein Schrankhüter in Sicht. Sobald ein Teil ein halbes Jahr hängt, taucht es hier auf.</div>`}
     ${S.sold.length ? `<p style="margin-top:14px"><b>${S.sold.length} ${S.sold.length === 1 ? "Teil" : "Teile"} weitergegeben</b>, ${sum} € eingenommen</p>` : ""}</div>
     <div class="sec" data-k="gap"><h2>Lücke im Schrank</h2>${g.gaps.length ? `<p class="mut sm">Diese Teile passen zu dem, was du schon hast. Secondhand sucht auf Vinted.</p>` + g.gaps.map(x => { const q = `${TYPES[x.type].n.split(" / ")[0]} ${x.color}`; return `<div class="li" style="flex-wrap:wrap"><span class="th">${garment(x.type, x.color)}</span><div class="tx"><h3>${TYPES[x.type].n}, ${x.color}</h3><span class="mut sm">${x.plus} neue ${x.plus === 1 ? "Kombination" : "Kombinationen"}</span></div><div class="row" style="width:100%"><a class="btn main" target="_blank" rel="noopener" href="https://www.vinted.de/catalog?search_text=${encodeURIComponent(q)}">Secondhand</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(q + " nachhaltig fair kaufen")}">Neu und fair</a></div></div>`; }).join("") : `<div class="note">${n ? "Gerade fehlt dir nichts, das viele neue Outfits bringt." : "Fülle zuerst deinen Schrank, dann suchen wir nach Lücken."}</div>`}</div>`;
   }
@@ -154,7 +164,7 @@ function render() {
 function go(tab, fromBack) {
   if (!S.ready) return; closeSheet();
   if (tab !== U.tab && !fromBack) nav({tab});
-  U.tab = tab; U.unfold = true; render(); $("#view").scrollTop = 0; $("#view").focus({preventScroll:true});
+  U.tab = tab; U.q = null; U.unfold = true; render(); $("#view").scrollTop = 0; $("#view").focus({preventScroll:true});
 }
 // Zurück-Geste: Ein Fenster und jeder Tab-Wechsel bekommen einen Verlaufs-Eintrag.
 // Per X geschlossene Fenster hinterlassen einen verbrauchten Eintrag (dead), der wiederverwendet oder übersprungen wird.
@@ -171,16 +181,17 @@ let onClose = null, back = null, cur = null;
 // Lage eines Fensters: y = 0 offen, y = Höhe zu. Hintergrund tritt mit zurück.
 function place(o, y) {
   o.y = y; const p = Math.max(0, Math.min(1, 1 - y / o.h));
-  o.sh.style.transform = y ? `translateY(${y}px)` : ""; o.dim.style.opacity = p;
+  o.sh.style.transform = y ? `translateY(${y}px)` : ""; o.dim.style.opacity = p; if (o.fly) o.fly(p);
   if (!cur || cur === o) { const b = $("#base"); b.style.transform = p ? `scale(${1 - .045 * p})` : ""; b.style.borderRadius = p ? 22 * p + "px" : ""; }
 }
 function sheet(title, html, o = {}) {
   if (onClose) { const f = onClose; onClose = null; f(); }
   $("#toast").innerHTML = "";
-  const had = !!cur; if (!had) { back = document.activeElement; nav({sheet:1}); } else if (cur.sp) cur.sp.stop();
+  const had = !!cur; if (!had) { back = document.activeElement; nav({sheet:1}); } else { if (cur.sp) cur.sp.stop(); if (cur.fly) cur.fly(1); }
   $("#over").innerHTML = `<div class="over${o.full ? " full" : ""}"><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" tabindex="-1">${o.full ? "" : `<div class="grab"></div>`}<div class="sh"><h2>${esc(title)}</h2><button class="icon" data-a="close" aria-label="Schließen">${ico("x")}</button></div>${html}</div></div>`;
   $("#base").inert = true; onClose = o.onClose || null;
   const sh = $("#over .sheet"), me = cur = {sh, dim:$("#over .dim"), h:sh.offsetHeight, y:0, sp:null};
+  if (!had && o.from && !calm()) me.fly = grow(o.from, sh);
   edges(sh);
   if (calm()) { place(me, 0); $("#base").style.transform = ""; $("#over").firstChild.animate([{opacity:had ? .6 : 0}, {opacity:1}], {duration:160}); }
   else { place(me, had ? 0 : me.h); if (had) sh.animate([{opacity:.4}, {opacity:1}], {duration:180}); else me.sp = spring(me.h, 0, 0, y => place(me, y)); }
@@ -189,6 +200,20 @@ function sheet(title, html, o = {}) {
     if (me.y + v * .18 > me.h * .4) closeSheet(v); else if (calm()) place(me, 0); else me.sp = spring(me.y, 0, v, y => place(me, y));
   });
   sh.focus({preventScroll:true});
+}
+// Das Bild wächst aus der Liste in das Fenster. Es hängt an der Fensterlage p (0 zu, 1 offen), läuft also beim Wegziehen denselben Weg zurück.
+function grow(src, sh) {
+  const dst = sh.querySelector(".hero .gar,.hero .pic"), ph = $("#over").firstChild.getBoundingClientRect(); if (!dst) return null;
+  // Sichtbare Bildfläche innerhalb von object-fit:contain
+  const box = e => { const r = e.getBoundingClientRect(), a = e.naturalWidth ? e.naturalWidth / e.naturalHeight : 1, w = Math.min(r.width, r.height * a), h = w / a; return {x:r.left - ph.left + (r.width - w) / 2, y:r.top - ph.top + (r.height - h) / 2, w, h}; };
+  const a = box(src), b = box(dst); if (!a.w || !b.w) return null;
+  const c = src.cloneNode(true); c.classList.add("flyer"); c.style.cssText = `left:0;top:0;width:${b.w}px;height:${b.h}px`; $("#over").firstChild.append(c);
+  const top0 = sh.scrollTop;
+  return p => {
+    const on = p < 1 && src.isConnected && Math.abs(sh.scrollTop - top0) < 60, k = 1 - p;
+    c.style.visibility = on && p > 0 ? "visible" : "hidden"; dst.style.visibility = on ? "hidden" : ""; src.style.visibility = on && p > 0 ? "hidden" : "";
+    if (on) c.style.transform = `translate(${b.x + (a.x - b.x) * k}px,${b.y - (sh.scrollTop - top0) + (a.y - b.y) * k}px) scale(${1 + (a.w / b.w - 1) * k})`;
+  };
 }
 function closeSheet(v = 0, fromBack) {
   const me = cur; cur = null; if (!me) return;
@@ -349,7 +374,7 @@ async function gotFile(f) {
   ph.src = x.getImageData(0, 0, c.width, c.height);
   const color = process(), t = ph.target && byId(ph.target);
   $("#ph").innerHTML = `<div class="hero checker" style="height:240px"><img class="pic" id="phimg" alt="Vorschau deines Fotos"></div>
-  <label class="chk"><input type="checkbox" data-c="cut" checked style="accent-color:var(--fir)"><span style="text-decoration:none;color:inherit">Hintergrund entfernen</span></label>
+  <label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="cut" checked><span>Hintergrund entfernen</span></label>
   <label class="field">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label>
   ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse"></label><div class="two"><label class="field">Art<select name="type">${opts(TYPES, "tee")}</select></label><label class="field">Farbe<select name="color">${Object.keys(COLORS).map(k => `<option${k === color ? " selected" : ""}>${k}</option>`).join("")}</select></label></div><button class="btn main">In meinen Schrank</button></form>`}`;
   $("#phimg").src = ph.url;
@@ -385,16 +410,17 @@ function process() {
 function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) { const n = parseInt(COLORS[k].x.slice(1), 16), e = (r - (n >> 16)) ** 2 + (g - (n >> 8 & 255)) ** 2 + (b - (n & 255)) ** 2; if (e < d) { d = e; best = k; } } return best; }
 
 // ---------- Einzelnes Teil ----------
-function itemSheet(id) {
+function itemSheet(id, from) {
   const i = byId(id); if (!i) return;
   sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i)}</div>
   <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd></dl>
   ${i.material ? factsHtml(i) : ""}
+  ${oldItems().includes(i) ? `<div class="note">Seit über 6 Monaten nicht getragen.</div><button class="btn" data-a="keep" data-id="${i.id}">Trotzdem behalten</button>` : ""}
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
   <button class="btn main" data-a="restyle" data-id="${i.id}">Outfit damit zeigen</button>
   <button class="btn" data-a="more" data-id="${i.id}">In weiterer Farbe hinzufügen</button>
   <div class="row"><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button><button class="btn" data-a="itemphoto" data-id="${i.id}">${i.photo ? "Foto ersetzen" : "Foto ergänzen"}</button></div>
-  <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`);
+  <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`, {from});
 }
 // Dasselbe Teil in weiteren Farben. Das Foto bleibt weg, es zeigt ja die alte Farbe.
 let mc = null;
@@ -406,7 +432,7 @@ function drawMore() {
   const i = byId(mc.id), same = x => x.type === i.type && (x.name || "") === (i.name || ""), have = new Set(S.items.filter(same).map(x => x.color)), n = mc.cols.length, dup = mc.cols.filter(c => have.has(c));
   $("#mc").innerHTML = `<div class="hero">${garment(i.type, mc.cols[n - 1] || i.color)}</div><p>${esc(i.name || TYPES[i.type].n)} hast du schon in: ${[...have].join(", ")}.</p>
   ${swatches("mccol", Object.keys(COLORS), mc.cols)}<p class="sm mut" role="status">${n ? `Gewählt: ${mc.cols.join(", ")}` : "Tippe alle Farben an, die du noch hast."}${dup.length ? `. Doppelt hast du dann: ${dup.join(", ")}` : ""}</p>
-  <button class="btn main" data-a="mcadd"${n ? "" : " disabled"}>${n > 1 ? `${n} Teile hinzufügen` : "Hinzufügen"}</button>`;
+  <button class="btn main" data-a="mcadd"${n ? "" : ` aria-disabled="true"`}>${n > 1 ? `${n} Teile hinzufügen` : "Hinzufügen"}</button><p class="err" id="mcerr" role="alert" hidden></p>`;
 }
 function pieceSheet(id) {
   const i = byId(id), date = addDays(today(), U.day), cur = lookFor(date).p, c = TYPES[i.type].c;
@@ -537,24 +563,30 @@ async function makePack(f, err, ok) {
 const A = {
   tab(b) { if (b.dataset.v === U.tab) $("#view").scrollTo({top:0, behavior:calm() ? "auto" : "smooth"}); else go(b.dataset.v); }, close:() => closeSheet(), camon:() => camOn(), undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
   start() { sheet("Kurz zu dir", profileForm(true)); }, demos() { sheet("Beispielschrank", demoBtns()); }, demo:b => loadDemo(b.dataset.v),
-  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input type="checkbox" data-c="sound"${S.sound ? " checked" : ""}><span style="text-decoration:none;color:inherit">Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
+  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="sound"${S.sound ? " checked" : ""}><span>Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
   holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
   next() { const d = addDays(today(), U.day), p = planFor(d); S.plans[d] = {occ:p.occ, idx:p.idx + 1, ids:null, must:p.must}; save(); U.unfold = true; render(); },
   fix() { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id)}; save(); render(); toast("Outfit eingeplant"); },
   wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(i => { i.last = d; i.wears++; }); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
-  piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id),
+  piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id, b.querySelector(".gar,.pic")),
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
   more:b => moreSheet(b.dataset.id),
   mccol(b) { const k = b.dataset.v, x = mc.cols.indexOf(k); if (x >= 0) mc.cols.splice(x, 1); else mc.cols.push(k); drawMore(); $(`#mc [data-v="${k}"]`).focus(); },
   mcadd() {
-    if (!mc || !mc.cols.length) return; const i = byId(mc.id), cols = mc.cols, base = {type:i.type};
+    if (!mc) return; if (!mc.cols.length) { const e = $("#mcerr"); e.textContent = "Wähle zuerst mindestens eine Farbe."; e.hidden = false; e.scrollIntoView({block:"nearest"}); return shake($("#mc .sw")); }
+    const i = byId(mc.id), cols = mc.cols, base = {type:i.type};
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (i[k]) base[k] = i[k];
     closeSheet(); change(cols.length > 1 ? `${cols.length} Teile hängen jetzt im Schrank` : `${i.name || TYPES[i.type].n} in ${cols[0]} hängt jetzt im Schrank`, () => { for (const color of cols) addItem({...base, color}); }); U.cat = "alle"; U.tab === "schrank" ? flip(render) : go("schrank");
   },
   restyle:b => restyle(b.dataset.id), sell:b => sellSheet(b.dataset.id), itemphoto:b => photo(b.dataset.id, !!b.closest("#lsimg")),
   del(b) { const id = b.dataset.id; change("Teil entfernt", () => { S.items = S.items.filter(i => i.id !== id); }); closeSheet(); flip(render); },
+  // Bleibt ein halbes Jahr aus der Verkaufsliste
+  keep(b) { const id = b.dataset.id; closeSheet(); change("Behalten. In 6 Monaten fragen wir wieder.", () => { byId(id).keep = today(); }); flip(render); },
+  find() { U.q = ""; U.cat = "alle"; render(); const f = $(".fbar"); f.querySelector("input").focus({preventScroll:true}); if (calm()) return; const w = f.offsetWidth - 44, o = {duration:320, easing:"cubic-bezier(.22,1,.36,1)"}; f.animate([{clipPath:`inset(0 0 0 ${w}px round 24px)`}, {clipPath:"inset(0 round 24px)"}], o); f.querySelector("svg").animate([{transform:`translateX(${w}px)`}, {transform:"none"}], o); },
+  unfind() { U.q = null; render(); const l = $(".lens"); if (!l) return; l.focus({preventScroll:true}); if (!calm()) l.animate([{transform:`translateX(${-($(".find").offsetWidth - 44)}px)`}, {transform:"none"}], {duration:320, easing:"cubic-bezier(.22,1,.36,1)"}); },
+  findall() { U.cat = "alle"; render(); },
   cat(b) { U.cat = b.dataset.v; render(); }, add:addSheet, swipe:() => swipe(false), scan, photo:() => photo(),
   verlauf() {
     sheet("Versionsverlauf", `<div class="stack"><p class="mut">Neue Versionen lädt die App von selbst.</p><button class="btn" data-a="updcheck">Nach Update suchen</button>
@@ -574,7 +606,7 @@ const A = {
   cal:() => calSheet(), calclear() { setCal("Kalender entfernt", () => { S.cal = null; }); },
   imgsave() { if (!ls || !ls.file) return; download(ls.file); toast("Bild gespeichert"); },
   async imgshare() { if (!ls || !ls.file) return; try { await navigator.share({files:[ls.file], title:$("#lst").value}); } catch (e) { if (e.name !== "AbortError") toast("Teilen klappt hier nicht. Speichere das Bild stattdessen."); } },
-  weather() { const w = U.sim || {temp:Math.round(dayWeather(addDays(today(), U.day)).temp), wet:dayWeather(addDays(today(), U.day)).wet}; sheet("Wetter ausprobieren", `<form data-f="sim" class="stack" style="gap:18px"><p>Stell ein Wetter ein und sieh, wie sich dein Outfit ändert.</p><label class="field"><span>Gefühlt <output id="simt">${w.temp}</output> °C</span><input type="range" name="temp" min="-8" max="34" value="${w.temp}" data-c="simt"></label><label class="chk"><input type="checkbox" name="wet"${w.wet ? " checked" : ""}><span style="text-decoration:none;color:inherit">Es regnet</span></label><button class="btn main">Outfit anpassen</button><button type="button" class="btn" data-a="real">Echtes Wetter nutzen</button></form>`); },
+  weather() { const w = U.sim || {temp:Math.round(dayWeather(addDays(today(), U.day)).temp), wet:dayWeather(addDays(today(), U.day)).wet}; sheet("Wetter ausprobieren", `<form data-f="sim" class="stack" style="gap:18px"><p>Stell ein Wetter ein und sieh, wie sich dein Outfit ändert.</p><label class="field"><span>Gefühlt <output id="simt">${w.temp}</output> °C</span><input type="range" name="temp" min="-8" max="34" value="${w.temp}" data-c="simt"></label><label class="chk"><input class="tgl" type="checkbox" role="switch" name="wet"${w.wet ? " checked" : ""}><span>Es regnet</span></label><button class="btn main">Outfit anpassen</button><button type="button" class="btn" data-a="real">Echtes Wetter nutzen</button></form>`); },
   real() { U.sim = null; closeSheet(); clearOpen(); if (S.profile.lat === null) { toast("Trag im Profil deinen Ort ein."); render(); } else { U.unfold = true; render(); loadWeather(); } },
   swcol(b) { if (sw.m.fly) return; const k = b.dataset.v, i = sw.cols.indexOf(k); if (i >= 0) sw.cols.splice(i, 1); else sw.cols.push(k); if (!sw.cols.length) sw.cols = [k]; drawCard(); $(`#sw [data-v="${k}"]`).focus(); },
   swall() { if (sw.m.fly) return; sw.all = true; drawCard(); $("#sw .sw button").focus(); },
@@ -606,11 +638,12 @@ document.addEventListener("click", e => {
   if (e.target.classList.contains("dim")) closeSheet();
 });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && $("#over").firstChild) closeSheet();
+  if (e.key === "Escape") { if ($("#over").firstChild) closeSheet(); else if (U.q !== null && U.tab === "schrank") { e.preventDefault(); A.unfind(); } }
   if (sw && DECK[sw.n] && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); decide(e.key === "ArrowRight"); }
 });
 document.addEventListener("input", e => {
   const c = e.target.dataset.c;
+  if (c === "find") { U.q = e.target.value; $("#hits").innerHTML = hits(); }
   if (c === "simt") $("#simt").value = e.target.value;
   if (c === "tol" && ph) { ph.tol = +e.target.value; process(); $("#phimg").src = ph.url; }
   if (c === "ls" && ls) { const i = byId(ls.id); ls[e.target.name] = e.target.value.trim(); const l = listing(i, ls); $("#lst").value = l.title; $("#lsx").value = l.text; if (e.target.name === "cond") $("#lsp").value = priceFor(i, ls.cond); }
@@ -621,6 +654,7 @@ document.addEventListener("change", e => {
   if (c === "file" && el.files[0]) gotFile(el.files[0]);
   if (c === "calfile" && el.files[0]) { gotCal(el.files[0]); el.value = ""; }
   if (c === "bkfile" && el.files[0]) { gotBackup(el.files[0]); el.value = ""; }
+  if (el.matches(".tgl")) buzz(8);
   if (c === "sound") { S.sound = el.checked; save(); if (S.sound) pling(); }
   if (c === "cut" && ph) { ph.cut = el.checked; process(); $("#phimg").src = ph.url; }
   if (c === "last" && el.value) { const i = byId(el.dataset.id); i.last = addDays(today(), -el.value); if (el.value === "0") i.wears++; save(); render(); itemSheet(i.id); }
@@ -630,6 +664,7 @@ document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, k = f.dataset.f, er = f.querySelector(".err"), btn = f.querySelector(".btn.main");
   const err = (t, field) => { er.textContent = t; er.hidden = false; if (field) { field.setAttribute("aria-invalid", "true"); field.focus(); } shake(field || btn); };
   if (er) er.hidden = true; f.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
+  if (k === "find") f.elements[0].blur();
   if (k === "sim") { U.sim = {temp:+f.elements.temp.value, wet:f.elements.wet.checked}; clearOpen(); closeSheet(); U.unfold = true; render(); }
   if (k === "cal") {
     const e = {date:f.elements.date.value, time:f.elements.time.value, title:f.elements.title.value.trim()}; if (!e.title) return err("Trag ein, was ansteht.", f.elements.title);
@@ -683,7 +718,7 @@ fit(); addEventListener("resize", fit); window.visualViewport?.addEventListener(
 }
 // Nach einem Update an derselben Stelle weitermachen
 let at0 = null; try { at0 = JSON.parse(sessionStorage.getItem("unfld-at")); sessionStorage.removeItem("unfld-at"); } catch (e) {}
-if (at0 && TABS[at0.tab]) Object.assign(U, {tab:at0.tab, day:at0.day, sim:at0.sim, cat:at0.cat, unfold:false});
+if (at0 && TABS[at0.tab]) Object.assign(U, {tab:at0.tab, day:at0.day, sim:at0.sim, cat:at0.cat, q:at0.q ?? null, unfold:false});
 history.replaceState({tab:U.tab}, "");
 render(); loadWeather(); if (at0) $("#view").scrollTop = at0.y;
 { const id = dppId(location.search); if (id) { history.replaceState({tab:U.tab}, "", location.pathname); showDpp(id); } }
@@ -703,7 +738,7 @@ const upd = {
     if (upd.wait || !now || now === APP_VERSION) return;
     upd.wait = setInterval(() => {
       if (!upd.free()) return; clearInterval(upd.wait);
-      try { sessionStorage.setItem("unfld-at", JSON.stringify({tab:U.tab, day:U.day, sim:U.sim, cat:U.cat, y:$("#view").scrollTop})); } catch (e) {}
+      try { sessionStorage.setItem("unfld-at", JSON.stringify({tab:U.tab, day:U.day, sim:U.sim, cat:U.cat, q:U.q, y:$("#view").scrollTop})); } catch (e) {}
       location.reload();
     }, 700);
   }
