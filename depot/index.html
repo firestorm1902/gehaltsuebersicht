@@ -220,7 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.31.0";
+const VERSION = "1.31.1";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -967,7 +967,15 @@ function vPosition(v, key){
   const real = AA.realized.filter(r => r.key === key);
   const divs = A.all.filter(r => isT(r) && r.kind === "dividende");
   const name = (h && h.name) || trades[trades.length - 1].name || key, sym = (h && h.symbol) || trades[0].symbol || "";
-  const pxOf = r => r.price > 0 ? r.price : Math.abs(r.shares) > 0 && Math.abs(r.amount) > 0 ? Math.abs(r.amount) / Math.abs(r.shares) : 0;
+  const pxRaw = r => r.price > 0 ? r.price : Math.abs(r.shares) > 0 && Math.abs(r.amount) > 0 ? Math.abs(r.amount) / Math.abs(r.shares) : 0;
+  // Aktiensplits: Stückzahl und Kurs der Buchungen davor auf heutige Stücke umrechnen (z. B. 1:2 → doppelte Stücke, halber Kurs)
+  const isSplit = r => /SPLIT/i.test(r.type + " " + r.category) && !(pxRaw(r) > 0);
+  const ratio = new Map(), fac = new Map(); let run = 0;
+  trades.forEach(r => { const q = Math.abs(r.shares) || 0, d = r.kind === "kauf" || r.kind === "einbuchung" ? q : -q;
+    if(isSplit(r) && run > 1e-9 && run + d > 1e-9) ratio.set(r, (run + d) / run); run += d; });
+  { let f = 1; for(let i = trades.length - 1; i >= 0; i--){ fac.set(trades[i], f); if(ratio.has(trades[i])) f *= ratio.get(trades[i]); } }
+  const pxOf = r => pxRaw(r) / (fac.get(r) || 1), qOf = r => (Math.abs(r.shares) || 0) * (fac.get(r) || 1);
+  const ratioLab = x => x >= 1 ? "1:" + +x.toFixed(2) : +(1 / x).toFixed(2) + ":1";
   const hp = HISTPX && HISTPX[key];
   const lastTrade = [...trades].reverse().find(r => pxOf(r) > 0);
   const priceNow = h ? h.price : hp && hp.p.length ? hp.p[hp.p.length - 1] : lastTrade ? pxOf(lastTrade) : 0;
@@ -977,12 +985,17 @@ function vPosition(v, key){
   const first = trades[0].date, days = Math.max(0, Math.round((Date.now() - Date.parse(first)) / 864e5));
   const held = days >= 730 ? (days / 365).toLocaleString("de-DE", {maximumFractionDigits: 1}) + " Jahre" : days >= 60 ? Math.round(days / 30.4) + " Monate" : days + " Tage";
   const pct = (a, b) => b ? (a / b * 100).toLocaleString("de-DE", {maximumFractionDigits: 1, signDisplay: "exceptZero"}) + " %" : "";
-  const kindLab = r => r.kind === "verkauf" ? "Verkauf" : r.kind === "einbuchung" ? "Einbuchung" : r.kind === "ausbuchung" ? "Ausbuchung" : isSaveback(r) ? "Saveback" : isPlan(r) ? "Sparplan" : "Kauf";
+  const kindLab = r => isSplit(r) ? "Aktiensplit" : r.kind === "verkauf" ? "Verkauf" : r.kind === "einbuchung" ? "Einbuchung" : r.kind === "ausbuchung" ? "Ausbuchung" : isSaveback(r) ? "Saveback" : isPlan(r) ? "Sparplan" : "Kauf";
 
   // jeder Kauf: Kurs damals → heute
   const rowsT = trades.slice().reverse().map(r => {
-    const p = pxOf(r), q = Math.abs(r.shares), amt = Math.abs(r.amount) || q * p, fp = x => fmtE(x, x < 10 ? 4 : 2);
-    const head = `<tr data-d="${r.date}"__DATA__><td>${r.date}<br><span class="muted">${kindLab(r)}</span></td><td class="n">${fmtN(q)}</td><td class="n">${p ? fp(p) : "–"}</td>`;
+    const p = pxOf(r), q = qOf(r), amt = Math.abs(r.amount) || q * p, fp = x => fmtE(x, x < 10 ? 4 : 2), f = fac.get(r) || 1;
+    const pre = (x, txt) => f !== 1 && x ? `<br><span class="muted" style="font-size:12px">vor Split ${txt}</span>` : "";
+    if(isSplit(r)){
+      const rt = ratio.get(r);
+      return `<tr data-d="${r.date}"><td>${r.date}<br><span class="muted">Aktiensplit</span></td><td class="n">${r.kind === "ausbuchung" ? "−" : "+"}${fmtN(Math.abs(r.shares))}</td><td class="n">${rt ? "Verhältnis " + ratioLab(rt) : "–"}</td><td class="n muted">–</td><td class="n">kostenlos</td><td class="n muted" style="white-space:normal">in den Käufen davor eingerechnet</td><td class="n muted">–</td></tr>`;
+    }
+    const head = `<tr data-d="${r.date}"__DATA__><td>${r.date}<br><span class="muted">${kindLab(r)}</span></td><td class="n">${fmtN(q)}${pre(q, fmtN(Math.abs(r.shares)))}</td><td class="n">${p ? fp(p) + pre(p, fp(pxRaw(r))) : "–"}</td>`;
     if(r.kind === "kauf" && p > 0 && priceNow > 0){
       // je Kauf: damals bezahlt → heute wert, Gewinn/Verlust in € und %
       const paid = amt + Math.abs(r.fee), now = q * priceNow, g = now - paid, d = paid ? g / paid : 0, w = Math.min(100, Math.abs(d) * 100);
@@ -1020,7 +1033,7 @@ function vPosition(v, key){
   const real0 = pts.length > 1;
   if(!real0) pts = trades.filter(r => pxOf(r) > 0).map(r => ({d: r.date, p: pxOf(r)}));
   if(h && priceNow > 0 && (!pts.length || pts[pts.length - 1].d < today)) pts.push({d: today, p: priceNow});
-  const marks = trades.filter(r => pxOf(r) > 0 && (r.kind === "kauf" || r.kind === "verkauf")).map(r => ({d: r.date, p: pxOf(r), sell: r.kind === "verkauf", q: Math.abs(r.shares), lab: kindLab(r)}));
+  const marks = trades.filter(r => pxOf(r) > 0 && (r.kind === "kauf" || r.kind === "verkauf")).map(r => ({d: r.date, p: pxOf(r), sell: r.kind === "verkauf", q: qOf(r), lab: kindLab(r)}));
   priceChart($("#pxChart"), pts, marks, h ? h.cost / h.qty : 0);
   $("#pxNote").textContent = (real0 ? "Tageskurse (" + (/CRYPTO/i.test((h && h.assetClass) || trades[0].assetClass || "") ? "CoinGecko" : "Eulerpool") + ")" : "Keine Tageskurse verfügbar – Linie aus deinen eigenen Kauf- und Verkaufskursen") + ". Grüne Punkte = Käufe, rote = Verkäufe" + (h ? ", gestrichelt = dein Ø Kaufkurs." : ".");
   const Hs = history(A.all, AA.holdings, "alle", key);
