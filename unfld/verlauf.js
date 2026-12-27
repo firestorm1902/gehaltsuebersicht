@@ -1,6 +1,7 @@
 // Versionsverlauf, neueste zuerst. Der oberste Eintrag ist die App-Version. Dieselbe Nummer gehört in sw.js (CACHE).
 "use strict";
 const VERLAUF = [
+  {v:"0.19.0", d:"2026-12-27", t:["Foto beim Zuschneiden drehen"]},
   {v:"0.18.0", d:"2026-12-27", t:["Foto beim Freistellen vergrößern: mit zwei Fingern oder über Plus und Minus", "Der Radierer arbeitet vergrößert feiner"]},
   {v:"0.17.0", d:"2026-12-27", t:["Neuer Reiter „Wäsche“ mit Waschmaschine, in der deine Teile liegen", "Teile aus dem Schrank in die Wäsche legen und zurück in den Schrank holen", "Shorts für Herren haben ein eigenes Bild, gerade geschnitten bis zum Knie"]},
   {v:"0.16.0", d:"2026-12-27", t:["Der Pack-Assistent beachtet deine Tragezahlen und packt genug Teile ein", "Er sagt, was du vor der Reise oder unterwegs waschen musst"]},

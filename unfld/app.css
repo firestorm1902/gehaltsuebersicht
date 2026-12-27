@@ -71,6 +71,7 @@ img.gar{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2px 3px rgb
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}
 .icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}
 .stack{display:grid;gap:12px}.stack>*{min-width:0}
+.btn>svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}
 .row{display:flex;gap:10px;align-items:center}.row>.btn{flex:1;padding-inline:12px}
 .sec{margin-top:36px}.sec>h2{margin-bottom:6px}.sec>p{margin-bottom:14px}
 .chips{--l:0px;--r:0px;-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--l),#000 calc(100% - var(--r)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--l),#000 calc(100% - var(--r)),transparent);display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding:3px 20px}

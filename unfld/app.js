@@ -23,6 +23,7 @@ const I = {
   kreislauf:'<path d="M4.500 12a7.500 7.500 0 0 1 13-5.100L20 9.500M20 4.500v5h-5M19.500 12a7.500 7.500 0 0 1-13 5.100L4 14.500M4 19.500v-5h5"/>',
   cal:'<rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M8 14h3"/>',
   wash:'<rect x="4.500" y="3.500" width="15" height="17" rx="2.500"/><circle cx="12" cy="13.500" r="4"/><path d="M7.500 6.800h2M15.500 6.800h.1"/>',
+  turn:'<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9M19.500 4v5h-5"/>',
   undo:'<path d="M9 5L4.500 9.500 9 14M5 9.500h9.500a5 5 0 0 1 0 10H9"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>', user:'<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>',
@@ -416,9 +417,15 @@ async function gotFile(f) {
   c.getContext("2d", {willReadFrequently:true}).drawImage(img, 0, 0, c.width, c.height);
   ph.crop = {l:0, t:0, r:1, b:1}; cropStep();
 }
+// Viertel nach rechts. Rahmen, Farbstellen und Radierstriche drehen mit, auch im gemerkten Verlauf.
+function turnPhoto() {
+  const f = ph.full, W = f.width, H = f.height, n = document.createElement("canvas"), x = n.getContext("2d", {willReadFrequently:true}), c = ph.crop;
+  n.width = H; n.height = W; x.translate(H, 0); x.rotate(Math.PI / 2); x.drawImage(f, 0, 0); ph.full = n; ph.crop = {l:1 - c.b, t:c.l, r:1 - c.t, b:c.r};
+  for (const s of [ph, ...ph.hist]) { s.picks = s.picks.map(p => ({...p, x:1 - p.y, y:p.x})); s.rubs = s.rubs.map(r => ({d:r.d * W / H, p:r.p.map(([u, v]) => [1 - v, u])})); }
+}
 // Schritt 1: Rahmen ziehen. Werte sind Anteile des ganzen Fotos.
 function cropStep() {
-  $("#ph").innerHTML = `<p>Zieh den Rahmen eng um dein Teil.</p><div class="hero cropper"><div class="crop"><div class="fr"><button type="button" aria-label="Ecke oben links, mit Pfeiltasten verschieben"></button><button type="button" aria-label="Ecke unten rechts, mit Pfeiltasten verschieben"></button><i></i><i></i></div></div></div><button class="btn main" data-a="phcut">Weiter</button>`;
+  $("#ph").innerHTML = `<p>Zieh den Rahmen eng um dein Teil.</p><div class="hero cropper"><div class="crop"><div class="fr"><button type="button" aria-label="Ecke oben links, mit Pfeiltasten verschieben"></button><button type="button" aria-label="Ecke unten rechts, mit Pfeiltasten verschieben"></button><i></i><i></i></div></div></div><div class="row"><button class="btn" data-a="phturn">${ico("turn")}Drehen</button><button class="btn main" data-a="phcut">Weiter</button></div>`;
   const box = $("#ph .crop"), fr = box.firstChild, c = ph.crop, clamp = (v, a, b) => Math.min(b, Math.max(a, v)); box.prepend(ph.full);
   const size = () => { const r = box.getBoundingClientRect(); return {r, mx:Math.min(1, 56 / r.width), my:Math.min(1, 56 / r.height)}; };
   const show = () => { fr.style.cssText = `left:${c.l * 100}%;top:${c.t * 100}%;right:${(1 - c.r) * 100}%;bottom:${(1 - c.b) * 100}%`; };
@@ -863,6 +870,7 @@ const A = {
   dppadd(b) { const {impact, ...d} = DPP[b.dataset.v]; addItem({...d, impact}); save(); closeSheet(); if (S.ready) go("schrank"); toast(`${d.name} hängt jetzt in deinem Schrank`); },
   phcut() { cutStep(); $("#over .sheet").scrollTop = 0; },
   phcrop() { const f = $("#ph form"); if (f) ph.form = Object.fromEntries(new FormData(f)); cropStep(); $("#over .sheet").scrollTop = 0; },
+  phturn() { turnPhoto(); buzz(8); cropStep(); $("#ph [data-a=phturn]").focus({preventScroll:true}); },
   phzoom(b) { const f = +b.dataset.v; ph.zoom(f); if (b.disabled) $(f ? `.zoom [data-v="${f > 1 ? .667 : 1.5}"]` : '.zoom [data-v="1.5"]').focus({preventScroll:true}); },
   phtool(b) { ph.tool = b.dataset.v; drawCut(); },
   phundo() { const h = ph.hist.pop(); if (!h) return; Object.assign(ph, h); $("#ph [data-c=tol]").value = ph.tol; buzz(8); drawCut(); },
