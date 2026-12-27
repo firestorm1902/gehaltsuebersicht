@@ -449,14 +449,14 @@ function cutStep() {
   const t = ph.target && byId(ph.target), o = ph.form || {};
   $("#ph").innerHTML = `<div class="hero checker cropper"><div class="cutbox"><canvas id="phimg" role="img" aria-label="Vorschau deines Fotos"></canvas><i id="phring" hidden></i></div></div>
   <div class="tools" id="phtools"${ph.cut ? "" : " hidden"}><button type="button" class="chip" data-a="phtool" data-v="farbe">Farbe antippen</button><button type="button" class="chip" data-a="phtool" data-v="rub">Radierer</button><button type="button" class="icon" data-a="phundo" aria-label="Rückgängig">${ico("undo")}</button></div>
-  <button class="btn" data-a="phcrop">Zuschneiden</button>
+  <div class="row"><button class="btn" data-a="phcrop">Zuschneiden</button><div class="zoom" role="group" aria-label="Zoom"><button type="button" data-a="phzoom" data-v="0.667" aria-label="Verkleinern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><button type="button" id="phz" data-a="phzoom" data-v="0"></button><button type="button" data-a="phzoom" data-v="1.5" aria-label="Vergrößern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div></div>
   <label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="cut"${ph.cut ? " checked" : ""}><span>Hintergrund entfernen</span></label>
   <div id="phbg" class="stack"${ph.cut ? "" : " hidden"}><p class="sm mut" id="phtip" role="status"></p><label class="field" data-for="farbe">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label><div data-for="farbe"><h3>Hintergrundfarben</h3><div class="bgs" id="phcols"></div></div>
   <label class="field" data-for="rub">Größe<input type="range" min="8" max="90" value="${ph.pen}" data-c="pen"></label></div>
   ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button><p class="err" role="alert" hidden></p>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse" value="${esc(o.name)}"></label><div class="two">${pickField("type", "Art", o.type || "tee")}${pickField("color", "Farbe", o.color || "grau")}<div class="plist" id="plist" role="listbox" hidden></div></div><button class="btn main">In meinen Schrank</button><button class="btn" value="back">Speichern und Rückseite aufnehmen</button><p class="err" role="alert" hidden></p></form>`}`;
-  $("#phimg").onclick = pickBg; rubTool(); drawCut();
+  $("#phimg").onclick = pickBg; rubTool(); drawCut(); zoomTool();
 }
-const TIPS = {farbe:"Tippe im Foto auf alles, was noch weg soll.", rub:"Wische im Foto über alles, was weg soll."};
+const TIPS = {farbe:"Tippe im Foto auf alles, was noch weg soll. Mit zwei Fingern zoomst du.", rub:"Wische im Foto über alles, was weg soll. Mit zwei Fingern zoomst und verschiebst du."};
 // Vor jeder Änderung den Stand merken, der Pfeil holt ihn zurück
 const phMark = () => { ph.hist.push({picks:[...ph.picks], rubs:[...ph.rubs], auto:ph.auto, tol:ph.tol}); if (ph.hist.length > 100) ph.hist.shift(); };
 // Radierer: Striche als Anteile des ganzen Fotos, damit sie einen neuen Zuschnitt überstehen
@@ -465,12 +465,48 @@ function strokes(x, l, w, h) {
   for (const s of l) { x.lineWidth = Math.max(1, s.d * f.width / a.W * w); x.beginPath(); s.p.forEach(([u, v], i) => { const X = (u * f.width - a.X) / a.W * w, Y = (v * f.height - a.Y) / a.H * h; if (!i) { x.moveTo(X, Y); x.lineTo(X + .01, Y); } else x.lineTo(X, Y); }); x.stroke(); }
 }
 function rubTool() {
-  const v = $("#phimg"), ring = $("#phring"); let g = null, r;
+  const v = $("#phimg"), ring = $("#phring"); let g = null, r, br;
   const pt = e => [(ph.at.X + (e.clientX - r.left) / r.width * ph.at.W) / ph.full.width, (ph.at.Y + (e.clientY - r.top) / r.height * ph.at.H) / ph.full.height];
-  const draw = (e, from = 0) => { const x = v.getContext("2d"); x.globalCompositeOperation = "destination-out"; strokes(x, [{d:g.s.d, p:g.s.p.slice(from)}], v.width, v.height); x.globalCompositeOperation = "source-over"; ring.style.cssText = `width:${ph.pen}px;height:${ph.pen}px;left:${e.clientX - r.left}px;top:${e.clientY - r.top}px`; ring.hidden = false; };
-  v.onpointerdown = e => { if (ph.tool !== "rub" || !ph.cut || g || e.button) return; e.preventDefault(); r = v.getBoundingClientRect(); v.setPointerCapture(e.pointerId); g = {id:e.pointerId, s:{d:ph.pen / r.width * ph.at.W / ph.full.width, p:[pt(e)]}}; draw(e); };
-  v.onpointermove = e => { if (!g || e.pointerId !== g.id) return; const n = g.s.p.length, l = e.getCoalescedEvents?.() || []; for (const c of l.length ? l : [e]) g.s.p.push(pt(c)); draw(e, n - 1); };
+  const draw = (e, from = 0) => { const x = v.getContext("2d"); x.globalCompositeOperation = "destination-out"; strokes(x, [{d:g.s.d, p:g.s.p.slice(from)}], v.width, v.height); x.globalCompositeOperation = "source-over"; ring.style.cssText = `width:${ph.pen}px;height:${ph.pen}px;left:${e.clientX - br.left}px;top:${e.clientY - br.top}px`; ring.hidden = false; };
+  v.onpointerdown = e => { if (ph.tool !== "rub" || !ph.cut || g || e.button) return; e.preventDefault(); r = v.getBoundingClientRect(); br = v.parentNode.getBoundingClientRect(); v.setPointerCapture(e.pointerId); g = {id:e.pointerId, x:e.clientX, y:e.clientY, far:0, s:{d:ph.pen / r.width * ph.at.W / ph.full.width, p:[pt(e)]}}; draw(e); };
+  v.onpointermove = e => { if (!g || e.pointerId !== g.id) return; g.far = Math.max(g.far, Math.hypot(e.clientX - g.x, e.clientY - g.y)); const n = g.s.p.length, l = e.getCoalescedEvents?.() || []; for (const c of l.length ? l : [e]) g.s.p.push(pt(c)); draw(e, n - 1); };
   v.onpointerup = v.onpointercancel = e => { if (!g || e.pointerId !== g.id) return; ring.hidden = true; phMark(); ph.rubs.push(g.s); g = null; drawCut(); };
+  // Zweiter Finger: ein gerade begonnener Strich wird verworfen, ein langer zu Ende geführt (dann kein Zoom)
+  ph.busy = () => { if (!g) return false; if (g.far > 24) return true; g = null; ring.hidden = true; v.getContext("2d").putImageData(ph.out, 0, 0); return false; };
+}
+// Zoom: zwei Finger, Strg + Mausrad oder die Knöpfe. x, y = linke obere Fotoecke im Rahmen h.
+// Farbwahl und Radierer messen am sichtbaren Foto, sie treffen deshalb auch vergrößert genau.
+function zoomTool() {
+  const v = $("#phimg"), box = v.parentNode, h = box.parentNode, out = $("#phz"), Z = 6; let z = 1, x = 0, y = 0, g = null, hot = false;
+  const fit = (p, L, W) => W <= L ? (L - W) / 2 : Math.min(16, Math.max(L - W - 16, p));
+  const set = (nz, nx, ny) => {
+    z = Math.min(Z, Math.max(1, nz)); if (z < 1.02) z = 1; x = fit(nx, h.clientWidth, v.offsetWidth * z); y = fit(ny, h.clientHeight, v.offsetHeight * z);
+    v.style.transform = z === 1 ? "" : `translate(${x - box.offsetLeft}px,${y - box.offsetTop}px) scale(${z})`; h.classList.toggle("zoomed", z > 1);
+    const pc = Math.round(z * 100) + " %"; out.textContent = pc; out.setAttribute("aria-label", `Zoom ${pc}, ganzes Foto zeigen`); out.disabled = z === 1; out.previousSibling.disabled = z === 1; out.nextSibling.disabled = z === Z;
+  };
+  const at = (nz, px, py) => { nz = Math.min(Z, Math.max(1, nz)); set(nz, px - (px - x) / z * nz, py - (py - y) / z * nz); };
+  const mid = l => { const r = h.getBoundingClientRect(), n = l.length; return {n, x:l.reduce((a, t) => a + t.clientX, 0) / n - r.left, y:l.reduce((a, t) => a + t.clientY, 0) / n - r.top, d:n > 1 ? Math.max(20, Math.hypot(l[0].clientX - l[1].clientX, l[0].clientY - l[1].clientY)) : 1}; };
+  const pan = () => z > 1 && (ph.tool === "farbe" || !ph.cut), mine = e => [...e.touches].filter(t => h.contains(t.target)).slice(0, 2);
+  const start = l => { g = mid(l); g.x0 = g.x; g.y0 = g.y; g.z0 = z; g.d0 = g.d; g.u = (g.x - x) / z; g.v = (g.y - y) / z; h.classList.remove("soft"); };
+  const move = l => { const m = mid(l); if (m.n > 1 || Math.hypot(m.x - g.x0, m.y - g.y0) > 6) ph.moved = true; if (m.n > 1) { const nz = Math.min(Z, Math.max(1, g.z0 * m.d / g.d0)); set(nz, m.x - g.u * nz, m.y - g.v * nz); } else if (ph.moved) set(z, x + m.x - g.x, y + m.y - g.y); Object.assign(g, m); };
+  set(1, 0, 0);
+  h.addEventListener("touchstart", e => {
+    const l = mine(e); if (l.length < 2) { if (e.touches.length === 1) { ph.moved = hot = false; g = null; } if (pan()) start(l); return; }
+    if (ph.busy()) return; e.preventDefault(); hot = ph.moved = true; start(l);
+  }, {passive:false});
+  h.addEventListener("touchmove", e => {
+    if (!g && !hot) return; e.stopPropagation(); if (e.cancelable) e.preventDefault(); const l = mine(e);
+    if (g && l.length === g.n && (l.length > 1 || pan() || hot)) move(l);
+  }, {passive:false});
+  const end = e => { const l = mine(e); if (hot && l.length) start(l); else g = null; };
+  h.addEventListener("touchend", end); h.addEventListener("touchcancel", end);
+  h.addEventListener("pointerdown", e => { if (e.pointerType === "mouse") { ph.moved = false; if (!e.button && pan()) { e.preventDefault(); start([e]); e.target.setPointerCapture(e.pointerId); } } });
+  h.addEventListener("pointermove", e => { if (e.pointerType === "mouse" && g) move([e]); });
+  const up = e => { if (e.pointerType === "mouse" && g) { g = null; } };
+  h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
+  h.addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault(); h.classList.remove("soft"); const m = mid([e]); at(z * Math.exp(-e.deltaY / 200), m.x, m.y); }, {passive:false});
+  h.addEventListener("gesturestart", e => e.preventDefault());
+  ph.zoom = f => { h.classList.add("soft"); f ? at(z * f, h.clientWidth / 2, h.clientHeight / 2) : set(1, 0, 0); };
 }
 function drawCut(tip) {
   const color = process(), er = $("#ph .err"); if (!ph.own) setPick("color", color); if (er) er.hidden = true;
@@ -511,7 +547,7 @@ function closePick() {
   box.hidden = true; box.innerHTML = ""; el.setAttribute("aria-expanded", "false"); el.removeAttribute("aria-activedescendant"); el.placeholder = ""; el.value = PICK[k].n($(`#ph [name=${k}]`).value);
 }
 function pickBg(e) {
-  if (!ph.cut || ph.tool !== "farbe") return; const {width:w, height:h, data:s} = ph.src, r = e.currentTarget.getBoundingClientRect();
+  if (!ph.cut || ph.tool !== "farbe" || ph.moved) return; const {width:w, height:h, data:s} = ph.src, r = $("#phimg").getBoundingClientRect();
   const x = Math.max(0, Math.min(w - 1, Math.floor((e.clientX - r.left) / r.width * w))), y = Math.max(0, Math.min(h - 1, Math.floor((e.clientY - r.top) / r.height * h)));
   if (!ph.out.data[(y * w + x) * 4 + 3]) { $("#phtip").textContent = "Hier ist schon alles entfernt. " + TIPS.farbe; return; }
   const near = []; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < w && Y < h) near.push((Y * w + X) * 4); }
@@ -827,6 +863,7 @@ const A = {
   dppadd(b) { const {impact, ...d} = DPP[b.dataset.v]; addItem({...d, impact}); save(); closeSheet(); if (S.ready) go("schrank"); toast(`${d.name} hängt jetzt in deinem Schrank`); },
   phcut() { cutStep(); $("#over .sheet").scrollTop = 0; },
   phcrop() { const f = $("#ph form"); if (f) ph.form = Object.fromEntries(new FormData(f)); cropStep(); $("#over .sheet").scrollTop = 0; },
+  phzoom(b) { const f = +b.dataset.v; ph.zoom(f); if (b.disabled) $(f ? `.zoom [data-v="${f > 1 ? .667 : 1.5}"]` : '.zoom [data-v="1.5"]').focus({preventScroll:true}); },
   phtool(b) { ph.tool = b.dataset.v; drawCut(); },
   phundo() { const h = ph.hist.pop(); if (!h) return; Object.assign(ph, h); $("#ph [data-c=tol]").value = ph.tol; buzz(8); drawCut(); },
   pick(b) { if (pf) choosePick(b.dataset.v); },
