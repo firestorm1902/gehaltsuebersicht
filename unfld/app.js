@@ -23,6 +23,7 @@ const I = {
   kreislauf:'<path d="M4.500 12a7.500 7.500 0 0 1 13-5.100L20 9.500M20 4.500v5h-5M19.500 12a7.500 7.500 0 0 1-13 5.100L4 14.500M4 19.500v-5h5"/>',
   cal:'<rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M8 14h3"/>',
   wash:'<rect x="4.500" y="3.500" width="15" height="17" rx="2.500"/><circle cx="12" cy="13.500" r="4"/><path d="M7.500 6.800h2M15.500 6.800h.1"/>',
+  undo:'<path d="M9 5L4.500 9.500 9 14M5 9.500h9.500a5 5 0 0 1 0 10H9"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>', user:'<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>',
   cloud:'<path d="M7 18a4 4 0 0 1-.3-8A5.500 5.500 0 0 1 17 9.500a4.200 4.200 0 0 1 0 8.500z"/>',
@@ -384,7 +385,7 @@ function showDpp(id) {
 // Foto: Freistellen direkt auf dem Gerät
 let ph = null;
 function photo(target, sell) {
-  ph = {target:target || null, sell, tol:38, cut:true, auto:true, picks:[], own:false};
+  ph = {target:target || null, sell, tol:38, cut:true, auto:true, picks:[], rubs:[], hist:[], tool:"farbe", pen:32, own:false};
   sheet("Foto aufnehmen", `<div class="stack" id="ph"><p>Leg das Teil flach auf einen ruhigen, einfarbigen Untergrund. Den Hintergrund entfernen wir direkt auf deinem Gerät.</p>
   <label class="btn main">Kamera öffnen<input type="file" accept="image/*" capture="environment" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label>
   <label class="btn">Aus Fotos wählen<input type="file" accept="image/*" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" role="alert" hidden></p></div>`, {onClose() { ph = null; }});
@@ -432,28 +433,46 @@ function cutStep() {
   v.width = Math.max(1, Math.round(W * k)); v.height = Math.max(1, Math.round(H * k)); x.imageSmoothingQuality = "high"; x.drawImage(f, X, Y, W, H, 0, 0, v.width, v.height);
   ph.src = x.getImageData(0, 0, v.width, v.height); ph.at = {X, Y, W, H};
   const t = ph.target && byId(ph.target), o = ph.form || {};
-  $("#ph").innerHTML = `<div class="hero checker cropper"><canvas id="phimg" role="img" aria-label="Vorschau deines Fotos"></canvas></div>
+  $("#ph").innerHTML = `<div class="hero checker cropper"><div class="cutbox"><canvas id="phimg" role="img" aria-label="Vorschau deines Fotos"></canvas><i id="phring" hidden></i></div></div>
+  <div class="tools" id="phtools"${ph.cut ? "" : " hidden"}><button type="button" class="chip" data-a="phtool" data-v="farbe">Farbe antippen</button><button type="button" class="chip" data-a="phtool" data-v="rub">Radierer</button><button type="button" class="icon" data-a="phundo" aria-label="Rückgängig">${ico("undo")}</button></div>
   <button class="btn" data-a="phcrop">Zuschneiden</button>
   <label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="cut"${ph.cut ? " checked" : ""}><span>Hintergrund entfernen</span></label>
-  <div id="phbg" class="stack"${ph.cut ? "" : " hidden"}><div><h3>Hintergrundfarben</h3><p class="sm mut" id="phtip" role="status"></p><div class="bgs" id="phcols"></div></div>
-  <label class="field">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label></div>
+  <div id="phbg" class="stack"${ph.cut ? "" : " hidden"}><p class="sm mut" id="phtip" role="status"></p><div data-for="farbe"><h3>Hintergrundfarben</h3><div class="bgs" id="phcols"></div></div>
+  <label class="field" data-for="farbe">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label><label class="field" data-for="rub">Größe<input type="range" min="8" max="90" value="${ph.pen}" data-c="pen"></label></div>
   ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button><p class="err" role="alert" hidden></p>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse" value="${esc(o.name)}"></label><div class="two"><label class="field">Art<select name="type">${opts(TYPES, o.type || "tee")}</select></label><label class="field">Farbe<select name="color" data-c="phcolor">${Object.keys(COLORS).map(k => `<option${k === o.color ? " selected" : ""}>${k}</option>`).join("")}</select></label></div><button class="btn main">In meinen Schrank</button><p class="err" role="alert" hidden></p></form>`}`;
-  $("#phimg").onclick = pickBg; drawCut();
+  $("#phimg").onclick = pickBg; rubTool(); drawCut();
 }
-const TIP = "Tippe im Foto auf alles, was noch weg soll.";
+const TIPS = {farbe:"Tippe im Foto auf alles, was noch weg soll.", rub:"Wische im Foto über alles, was weg soll."};
+// Vor jeder Änderung den Stand merken, der Pfeil holt ihn zurück
+const phMark = () => { ph.hist.push({picks:[...ph.picks], rubs:[...ph.rubs], auto:ph.auto, tol:ph.tol}); if (ph.hist.length > 100) ph.hist.shift(); };
+// Radierer: Striche als Anteile des ganzen Fotos, damit sie einen neuen Zuschnitt überstehen
+function strokes(x, l, w, h) {
+  const a = ph.at, f = ph.full; x.lineCap = x.lineJoin = "round";
+  for (const s of l) { x.lineWidth = Math.max(1, s.d * f.width / a.W * w); x.beginPath(); s.p.forEach(([u, v], i) => { const X = (u * f.width - a.X) / a.W * w, Y = (v * f.height - a.Y) / a.H * h; if (!i) { x.moveTo(X, Y); x.lineTo(X + .01, Y); } else x.lineTo(X, Y); }); x.stroke(); }
+}
+function rubTool() {
+  const v = $("#phimg"), ring = $("#phring"); let g = null, r;
+  const pt = e => [(ph.at.X + (e.clientX - r.left) / r.width * ph.at.W) / ph.full.width, (ph.at.Y + (e.clientY - r.top) / r.height * ph.at.H) / ph.full.height];
+  const draw = (e, from = 0) => { const x = v.getContext("2d"); x.globalCompositeOperation = "destination-out"; strokes(x, [{d:g.s.d, p:g.s.p.slice(from)}], v.width, v.height); x.globalCompositeOperation = "source-over"; ring.style.cssText = `width:${ph.pen}px;height:${ph.pen}px;left:${e.clientX - r.left}px;top:${e.clientY - r.top}px`; ring.hidden = false; };
+  v.onpointerdown = e => { if (ph.tool !== "rub" || !ph.cut || g || e.button) return; e.preventDefault(); r = v.getBoundingClientRect(); v.setPointerCapture(e.pointerId); g = {id:e.pointerId, s:{d:ph.pen / r.width * ph.at.W / ph.full.width, p:[pt(e)]}}; draw(e); };
+  v.onpointermove = e => { if (!g || e.pointerId !== g.id) return; const n = g.s.p.length, l = e.getCoalescedEvents?.() || []; for (const c of l.length ? l : [e]) g.s.p.push(pt(c)); draw(e, n - 1); };
+  v.onpointerup = v.onpointercancel = e => { if (!g || e.pointerId !== g.id) return; ring.hidden = true; phMark(); ph.rubs.push(g.s); g = null; drawCut(); };
+}
 function drawCut(tip) {
   const color = process(), s = $("#ph [name=color]"), er = $("#ph .err"); if (s && !ph.own) s.value = color; if (er) er.hidden = true;
-  $("#phtip").textContent = tip || TIP;
+  $("#phtip").textContent = tip || TIPS[ph.tool];
+  $("#phimg").classList.toggle("rub", ph.tool === "rub" && ph.cut); $("#phtools [data-a=phundo]").disabled = !ph.hist.length;
+  document.querySelectorAll("#phtools .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === ph.tool)); document.querySelectorAll("#phbg [data-for]").forEach(x => { x.hidden = x.dataset.for !== ph.tool; });
   const l = [...(ph.auto ? [["auto", ph.med]] : []), ...ph.picks.map((p, i) => [i, p.c])];
   $("#phcols").innerHTML = l.map(([k, c], i) => `<button type="button" data-a="phuncol" data-v="${k}" aria-label="Hintergrundfarbe ${i + 1} wieder zeigen"><i style="background:rgb(${c.map(Math.round)})"></i>${ico("x")}</button>`).join("");
 }
 function pickBg(e) {
-  if (!ph.cut) return; const {width:w, height:h, data:s} = ph.src, r = e.currentTarget.getBoundingClientRect();
+  if (!ph.cut || ph.tool !== "farbe") return; const {width:w, height:h, data:s} = ph.src, r = e.currentTarget.getBoundingClientRect();
   const x = Math.max(0, Math.min(w - 1, Math.floor((e.clientX - r.left) / r.width * w))), y = Math.max(0, Math.min(h - 1, Math.floor((e.clientY - r.top) / r.height * h)));
-  if (!ph.out.data[(y * w + x) * 4 + 3]) { $("#phtip").textContent = "Hier ist schon alles entfernt. " + TIP; return; }
+  if (!ph.out.data[(y * w + x) * 4 + 3]) { $("#phtip").textContent = "Hier ist schon alles entfernt. " + TIPS.farbe; return; }
   const near = []; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < w && Y < h) near.push((Y * w + X) * 4); }
   const c = [0, 1, 2].map(n => near.map(p => s[p + n]).sort((a, b) => a - b)[near.length >> 1]), a = ph.at;
-  ph.picks.push({c, x:(a.X + (x + .5) / w * a.W) / ph.full.width, y:(a.Y + (y + .5) / h * a.H) / ph.full.height}); buzz(8);
+  phMark(); ph.picks.push({c, x:(a.X + (x + .5) / w * a.W) / ph.full.width, y:(a.Y + (y + .5) / h * a.H) / ph.full.height}); buzz(8);
   drawCut("Zu viel weg? Tippe unten auf die Farbe, dann kommt sie zurück.");
 }
 // Flutet vom Rand und von den angetippten Stellen aus alles, was einer Hintergrundfarbe ähnelt; gibt die Hauptfarbe des Teils zurück
@@ -471,6 +490,7 @@ function process() {
     const a = ph.at; for (const p of ph.picks) { const x = Math.floor((p.x * ph.full.width - a.X) / a.W * w), y = Math.floor((p.y * ph.full.height - a.Y) / a.H * h); if (x >= 0 && y >= 0 && x < w && y < h) for (let d = -2; d <= 2; d++) for (let b = -2; b <= 2; b++) if (x + d >= 0 && x + d < w && y + b >= 0 && y + b < h) push((y + b) * w + x + d); }
     const spread = f => { while (q.length) { const p = q.pop(), x = p % w; if (x) f(p - 1); if (x < w - 1) f(p + 1); if (p >= w) f(p - w); if (p < w * (h - 1)) f(p + w); } };
     spread(push);
+    if (ph.rubs.length) { const e = document.createElement("canvas"); e.width = w; e.height = h; const x = e.getContext("2d", {willReadFrequently:true}); strokes(x, ph.rubs, w, h); const d = x.getImageData(0, 0, w, h).data; for (let p = 0; p < w * h; p++) if (d[p * 4 + 3] > 127) bg[p] = 1; }
     // Krümel weg: Inseln unter 1 % des größten Stücks
     const id = new Int32Array(w * h), n = [0]; let k = 0; const mark = p => { if (!bg[p] && !id[p]) { id[p] = k; n[k]++; q.push(p); } };
     for (let p = 0; p < w * h; p++) if (!bg[p] && !id[p]) { k++; n.push(0); mark(p); spread(mark); }
@@ -716,7 +736,9 @@ const A = {
   dppadd(b) { const {impact, ...d} = DPP[b.dataset.v]; addItem({...d, impact}); save(); closeSheet(); if (S.ready) go("schrank"); toast(`${d.name} hängt jetzt in deinem Schrank`); },
   phcut() { cutStep(); $("#over .sheet").scrollTop = 0; },
   phcrop() { const f = $("#ph form"); if (f) ph.form = Object.fromEntries(new FormData(f)); cropStep(); $("#over .sheet").scrollTop = 0; },
-  phuncol(b) { if (b.dataset.v === "auto") ph.auto = false; else ph.picks.splice(+b.dataset.v, 1); drawCut(); },
+  phtool(b) { ph.tool = b.dataset.v; drawCut(); },
+  phundo() { const h = ph.hist.pop(); if (!h) return; Object.assign(ph, h); $("#ph [data-c=tol]").value = ph.tol; buzz(8); drawCut(); },
+  phuncol(b) { phMark(); if (b.dataset.v === "auto") ph.auto = false; else ph.picks.splice(+b.dataset.v, 1); drawCut(); },
   phsave() { const t = byId(ph.target), sell = ph.sell, url = t && phUrl(); if (!url) return; const old = t.photo; t.photo = url; if (!save()) { t.photo = old; return; } render(); sell ? sellSheet(t.id) : itemSheet(t.id); },
   async copy(b) { const t = $("#lst").value + "\n\n" + $("#lsx").value; try { await navigator.clipboard.writeText(t); buzz(15); b.classList.add("ok"); $("#copied").textContent = "Titel und Beschreibung kopiert"; clearTimeout(b.t); b.t = setTimeout(() => { b.classList.remove("ok"); const c = $("#copied"); if (c) c.textContent = ""; }, 1800); } catch (e) { $("#lsx").select(); toast("Kopieren blockiert. Der Text ist markiert, kopiere ihn von Hand."); } },
   sold(b) {
@@ -747,7 +769,7 @@ document.addEventListener("input", e => {
   const c = e.target.dataset.c;
   if (c === "find") { U.q = e.target.value; $("#hits").innerHTML = hits(); }
   if (c === "simt") $("#simt").value = e.target.value;
-  if (c === "tol" && ph) { ph.tol = +e.target.value; drawCut(); }
+  if (c === "tol" && ph) { if (!ph.slide) { phMark(); ph.slide = true; } ph.tol = +e.target.value; drawCut(); }
   if (c === "ls" && ls) { const i = byId(ls.id); ls[e.target.name] = e.target.value.trim(); const l = listing(i, ls); $("#lst").value = l.title; $("#lsx").value = l.text; if (e.target.name === "cond") $("#lsp").value = priceFor(i, ls.cond); }
 });
 document.addEventListener("invalid", e => shake(e.target), true);
@@ -758,7 +780,9 @@ document.addEventListener("change", e => {
   if (c === "bkfile" && el.files[0]) { gotBackup(el.files[0]); el.value = ""; }
   if (el.matches(".tgl")) buzz(8);
   if (c === "sound") { S.sound = el.checked; save(); if (S.sound) pling(); }
-  if (c === "cut" && ph) { ph.cut = el.checked; $("#phbg").hidden = !ph.cut; drawCut(); }
+  if (c === "cut" && ph) { ph.cut = el.checked; $("#phbg").hidden = $("#phtools").hidden = !ph.cut; drawCut(); }
+  if (c === "tol" && ph) ph.slide = false;
+  if (c === "pen" && ph) ph.pen = +el.value;
   if (c === "phcolor" && ph) ph.own = true;
   if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
   if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === (WASH[i.type] || 0)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
