@@ -141,27 +141,36 @@ function findGaps(items, n = 3, gender) {
 
 const PACK_MODES = {tag:["1 Outfit pro Tag","Jeden Tag ein eigener Look"], minimal:["Minimalgepäck","So wenige Teile wie möglich"], eco:["Eco-Modus","Teile mehrfach tragen, Vergessenes zuerst"], spezial:["Spezialgepäck","Mit Ausrüstung für deine Aktivität"]};
 const GEAR = {baden:["Baden",["Badesachen","Strandtuch","Sonnencreme"]], wandern:["Wandern",["Wanderschuhe","Tagesrucksack","Trinkflasche","Blasenpflaster"]], ski:["Wintersport",["Skiunterwäsche","Handschuhe","Skibrille","Skisocken"]], business:["Business",["Laptop und Ladegerät","Kleidersack","Visitenkarten"]]};
+// Die Reise beginnt mit frisch gewaschenen Teilen. Kein Teil wird öfter getragen, als es bis zur Wäsche darf.
+// Minimalgepäck hat alle 4 Tage einen Waschtag, sonst wird unterwegs nur gewaschen, wenn der Schrank nicht reicht.
+// wash = je Tag die Teile, die davor gewaschen werden müssen
 function packTrip(items, trip, ctx) {
-  const used = new Map(), looks = [];
+  const used = new Map(), looks = [], worn = new Map(), fresh = new Set(), wash = [], can = i => !washMax(i) || (worn.get(i) || 0) < washMax(i);
   const reuse = {tag:-1.6, minimal:2.2, eco:1, spezial:-.4}[trip.mode];
   for (let d = 0; d < trip.days; d++) {
     const day = ctx.weather(d);
+    if (trip.mode === "minimal" && d && d % 4 === 0) for (const i of worn.keys()) if (!can(i)) { worn.set(i, 0); fresh.add(i); }
     const bias = i => {
       const u = used.get(i) || 0, c = TYPES[i.type].c, big = c === "shoes" || c === "outer";
-      let s = u ? (big ? Math.max(1.5, reuse) : c === "bottom" ? reuse + .8 : c === "top" && u >= 2 ? -1.5 : reuse) : 0;
+      let s = u ? (big ? Math.max(1.5, reuse) : c === "bottom" ? reuse + .8 : reuse) : 0;
       if (trip.mode === "eco" && idle(i, ctx.today) > 90) s += .8;
       return s;
     };
-    const [p] = buildLooks(items, {...day, occ: trip.occ, style: ctx.style, today: ctx.today, seed: "t" + (trip.mode === "minimal" ? "" : d), bias, n: 1});
+    const o = {...day, occ: trip.occ, style: ctx.style, today: ctx.today, seed: "t" + (trip.mode === "minimal" ? "" : d), bias, n: 1}, clean = items.filter(can);
+    let [p] = buildLooks(clean, o);
+    if (!p && clean.length < items.length) [p] = buildLooks(items, {...o, bias: i => can(i) ? bias(i) : -4});
     if (!p) break;
+    for (const i of p) if (!can(i)) { worn.set(i, 0); fresh.add(i); }
+    wash.push(p.filter(i => fresh.delete(i)).map(i => i.id));
+    p.forEach(i => worn.set(i, (worn.get(i) || 0) + 1));
     p.forEach(i => used.set(i, (used.get(i) || 0) + 1));
     looks.push(p.map(i => i.id));
   }
-  const wash = trip.mode === "minimal" ? Math.min(trip.days, 4) : trip.days;
-  const extra = [`${wash + (trip.mode === "minimal" ? 0 : 1)} × Unterwäsche`, `${wash} × Socken`, "Schlafsachen", "Kulturbeutel", "Ladekabel"];
-  if (wash < trip.days) extra.push("Reisewaschmittel");
+  const sets = trip.mode === "minimal" ? Math.min(trip.days, 4) : trip.days;
+  const extra = [`${sets + (trip.mode === "minimal" ? 0 : 1)} × Unterwäsche`, `${sets} × Socken`, "Schlafsachen", "Kulturbeutel", "Ladekabel"];
+  if (sets < trip.days || wash.some(l => l.length)) extra.push("Reisewaschmittel");
   if (trip.mode === "spezial") extra.push(...GEAR[trip.gear][1]);
-  return {looks, ids: [...used.keys()].map(i => i.id), extra};
+  return {looks, ids: [...used.keys()].map(i => i.id), extra, wash};
 }
 
 const CONDS = {neu:["Neu mit Etikett",1.5], sehrgut:["Sehr gut",1], gut:["Gut",.75], ok:["Zufriedenstellend",.5]};

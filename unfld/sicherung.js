@@ -37,6 +37,6 @@ function readBackup(text, blank) {
   }
   const t = r.pack && obj(r.pack);
   if (t && has(PACK_MODES, t.mode)) S.pack = {occ:occ(t.occ), mode:t.mode, gear:has(GEAR, t.gear) ? t.gear : "wandern", days:int(t.days, 1, 21, 1), dest:str(t.dest, 60), clim:["auto", "warm", "mild", "kalt"].includes(t.clim) ? t.clim : "auto", start:day(t.start) || "",
-    looks:arr(t.looks).slice(0, 21).map(own).filter(l => l.length), ids:own(t.ids), extra:arr(t.extra).slice(0, 60).map(x => str(x, 80)).filter(Boolean), wxTxt:str(t.wxTxt), done:arr(t.done).slice(0, 400).map(x => str(x, 80))};
+    looks:arr(t.looks).slice(0, 21).map(own).filter(l => l.length), wash:arr(t.wash).slice(0, 21).map(own), ids:own(t.ids), extra:arr(t.extra).slice(0, 60).map(x => str(x, 80)).filter(Boolean), wxTxt:str(t.wxTxt), done:arr(t.done).slice(0, 400).map(x => str(x, 80))};
   return {S, date:day(f.date), lost:r.items.length - S.items.length};
 }

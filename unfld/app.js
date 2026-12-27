@@ -155,11 +155,13 @@ const V = {
     if (!t) return head() + `<h1>Pack-Assistent</h1><p class="mut" style="margin:4px 0 20px">Aus deinem Schrank wird eine Packliste mit fertigen Looks.</p>${packForm()}`;
     const its = t.ids.map(byId).filter(Boolean), all = its.length + t.extra.length, done = its.filter(i => t.done.includes(i.id)).length + t.extra.filter(x => t.done.includes(x)).length;
     const chk = (k, l, im) => `<label class="chk"><input type="checkbox" data-c="pack" value="${esc(k)}"${t.done.includes(k) ? " checked" : ""}>${im || ""}<span>${esc(l)}</span></label>`;
+    // Reicht der heutige Stand nicht bis zum ersten Waschen unterwegs, muss das Teil vor der Reise in die Wäsche
+    const pre = i => { let n = 0; for (const [d, l] of t.looks.entries()) { if (t.wash?.[d]?.includes(i.id)) break; if (l.includes(i.id)) n++; } return n > wearsLeft(i) && !t.done.includes(i.id); };
     return head() + `<h1>${esc(t.dest)}</h1><p class="mut" style="margin:4px 0 14px">${t.days} ${t.days === 1 ? "Tag" : "Tage"}, ${OCCS[t.occ][0]}, ${PACK_MODES[t.mode][0]}<br>${esc(t.wxTxt)}</p>
     ${meter("pack", all ? done / all * 100 : 0, `${done} von ${all} gepackt`)}<p class="sm mut">${done} von ${all} gepackt</p>
-    ${t.looks.length ? `<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => chk(i.id, itemName(i), `<span class="pt">${pic(i)}</span>`)).join("")}</div>` : `<div class="note" style="margin-top:20px">Für Looks fehlen noch Teile im Schrank. Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}
+    ${t.looks.length ? `<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => chk(i.id, itemName(i) + (pre(i) ? ", vorher waschen" : ""), `<span class="pt">${pic(i)}</span>`)).join("")}</div>` : `<div class="note" style="margin-top:20px">Für Looks fehlen noch Teile im Schrank. Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}
     <div class="sec"><h2>Außerdem</h2>${t.extra.map(x => chk(x, x)).join("")}</div>
-    ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<div class="li"><h3 class="tx">Tag ${n + 1}</h3><div class="mini">${l.map(byId).filter(Boolean).map(i => `<span title="${esc(itemName(i))}">${pic(i)}</span>`).join("")}</div></div>`).join("")}</div>` : ""}
+    ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<div class="li"><div class="tx"><h3>Tag ${n + 1}</h3>${t.wash?.[n]?.length ? `<span class="mut sm">Davor waschen: ${t.wash[n].map(byId).filter(Boolean).map(i => esc(itemName(i))).join("; ")}</span>` : ""}</div><div class="mini">${l.map(byId).filter(Boolean).map(i => `<span title="${esc(itemName(i))}">${pic(i)}</span>`).join("")}</div></div>`).join("")}</div>` : ""}
     <button class="btn" data-a="packnew" style="margin-top:28px">Neue Reise planen</button>`;
   },
   kreislauf() {
