@@ -94,8 +94,9 @@ async function ovKurs(isin, ids) {
 }
 // Tagesschlusskurse (EUR, gleicher Handelsplatz wie der aktuelle Kurs) – liefert {JJJJ-MM-TT: Kurs}
 async function ovVerlauf(id, notation, ab) {
-  const range = Date.now() - Date.parse(ab) > 360 * DAY ? 'Y3' : Date.now() - Date.parse(ab) > 85 * DAY ? 'Y1' : 'M3';
-  const d = await ov(`/instruments/${id}/eod_history?idNotation=${notation}&range=${range}&startDate=${ab}`, 1);
+  // Pfad: Typ + idNotation (seit 12/2022 muss sie dort stehen); gültige Zeiträume laut Nutzerberichten: M1, Y1, Y5
+  const alt = Date.now() - Date.parse(ab), range = alt > 360 * DAY ? 'Y5' : alt > 28 * DAY ? 'Y1' : 'M1';
+  const d = await ov(`/instruments/${id.split('/')[0]}/${notation}/eod_history?idNotation=${notation}&range=${range}&startDate=${ab}`, 1);
   const out = {};
   const ts = d.datetimeLast || d.datetime || d.date, px = d.last || d.close;
   if (Array.isArray(ts) && Array.isArray(px)) ts.forEach((t, i) => { const ms = typeof t === 'number' ? (t < 1e11 ? t * 1000 : t) : Date.parse(t), v = Number(px[i]); if (ms && v > 0) out[day(ms)] = Number(v.toPrecision(6)); });
