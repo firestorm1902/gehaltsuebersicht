@@ -1036,7 +1036,7 @@
 ['#modalBackdrop', '#moveBackdrop'].forEach(id => APPFX.overlay(id, { panel: '.modal', open: el => el.classList.contains('open'), close: el => el.classList.remove('open') }));
 // Esc schließt den offenen Dialog (auch für „vom Rand wischen“)
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop.open').forEach(b => b.classList.remove('open')); });</script>
-<script>const APP_VERSION = "14.14.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "14.14.1"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
@@ -1998,11 +1998,17 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
               compoundInterest: order.compoundInterest
             });
             const freqLabel = FREQ_LABELS[order.payoutFrequency || "yearly"] || "Jährlich";
+            // Zinsänderungen: Verlauf „3,00 % → ab 01.10. 2,00 %“; die am Stichtag gültige Stufe fett
+            const rcs = (Array.isArray(order.rateChanges) ? order.rateChanges : []).filter(c => c && c.date).sort((a, b) => a.date.localeCompare(b.date));
+            const asOf = order.calcAsOfDate || getTodayISO(), dShort = d => new Date(d + "T00:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: d.slice(0, 4) === String(state.selectedYear) ? undefined : "2-digit" });
+            const stufen = [{ lab: formatPct(order.interestRate), from: "" }, ...rcs.map(c => ({ lab: `ab ${dShort(c.date)} ${formatPct(c.rate)}`, from: c.date }))];
+            const aktiv = stufen.reduce((k, st, i) => st.from <= asOf ? i : k, 0);
+            const rcHTML = rcs.length ? `<div style="font-size:0.75rem;color:var(--muted);margin-top:2px;"><svg class="ico ico-b" aria-hidden="true"><use href="#lu-trending-down"/></svg> Zins: ${stufen.map((st, i) => i === aktiv ? `<strong style="color:var(--text);">${st.lab}</strong>` : st.lab).join(" → ")}</div>` : "";
             calcCellHTML = `
               <div><strong>${formatEUR(calc.totalYearEndInterest)}</strong></div>
               <div style="font-size:0.78rem;color:var(--muted);">
-                ${formatEUR(order.balance)} @ ${formatPct(order.interestRate)} (${freqLabel})
-              </div>
+                ${formatEUR(order.balance)} @ ${formatPct(calc.rateNow)} (${freqLabel})
+              </div>${rcHTML}
               <div style="font-size:0.75rem;color:#1d4ed8;">
                 Aufgelaufen: ${formatEUR(calc.accrued)}
               </div>
@@ -2014,8 +2020,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
                   <span>${formatEUR(calc.totalYearEndInterest)}</span>
                 </div>
                 <div style="color:var(--muted);font-size:0.77rem;margin-top:2px;">
-                  Stand: ${formatEUR(order.balance)} · ${formatPct(order.interestRate)} · Aufgelaufen: ${formatEUR(calc.accrued)}
-                </div>
+                  Stand: ${formatEUR(order.balance)} · ${formatPct(calc.rateNow)} · Aufgelaufen: ${formatEUR(calc.accrued)}
+                </div>${rcHTML}
               </div>
             `;
           }
