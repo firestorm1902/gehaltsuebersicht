@@ -71,6 +71,7 @@ img.gar{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2px 3px rgb
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}
 .icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}
 .stack{display:grid;gap:12px}.stack>*{min-width:0}
+.hero:has(>.turn){position:relative}.turn{position:absolute;right:8px;bottom:8px;background:var(--beige);border:1px solid var(--line)}.turn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}
 .btn>svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}
 .row{display:flex;gap:10px;align-items:center}.row>.btn{flex:1;padding-inline:12px}
 .sec{margin-top:36px}.sec>h2{margin-bottom:6px}.sec>p{margin-bottom:14px}

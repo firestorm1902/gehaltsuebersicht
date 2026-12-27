@@ -605,7 +605,7 @@ function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) 
 // ---------- Einzelnes Teil ----------
 function itemSheet(id, from, side) {
   const i = byId(id); if (!i) return;
-  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i.back && side === "back" ? {photo:i.back} : i)}</div>
+  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i.back && side === "back" ? {photo:i.back} : i)}${i.photo ? `<button type="button" class="icon turn" data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
   ${i.back ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div>` : ""}
   <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) || i.dirty ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
   ${wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
@@ -620,6 +620,23 @@ function itemSheet(id, from, side) {
     : `<div class="row"><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button><button class="btn" data-a="itemphoto" data-id="${i.id}">Foto ergänzen</button></div>`}
   ${i.back ? `<button class="link" style="justify-self:center" data-a="backdel" data-id="${i.id}">Rückseite entfernen</button>` : ""}
   <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`, {from});
+}
+let turning = Promise.resolve();
+// Merkt sich zum gedrehten Bild das Original: Mehrfaches Drehen kostet keine Schärfe, viermal ergibt wieder das Original
+const turned = new Map();
+async function turnSaved(id, k) {
+  const i = byId(id), old = i && i[k]; if (!old) return;
+  const t = turned.get(old) || {src:old, n:0}, n = (t.n + 1) % 4, img = new Image(); let url = t.src;
+  if (n) {
+    img.src = t.src; await img.decode(); const w = img.naturalWidth, h = img.naturalHeight, c = document.createElement("canvas"), x = c.getContext("2d");
+    c.width = n % 2 ? h : w; c.height = n % 2 ? w : h; x.translate(c.width / 2, c.height / 2); x.rotate(n * Math.PI / 2); x.drawImage(img, -w / 2, -h / 2); url = c.toDataURL("image/webp", .88);
+  }
+  if (byId(id) !== i || i[k] !== old) return;
+  i[k] = url; if (!save()) { i[k] = old; return; }
+  turned.set(url, {src:t.src, n}); render();
+  const im = $(`#over .hero:has([data-a=imgturn][data-id="${id}"]) .pic`); if (!im || im.getAttribute("src") !== old) return;
+  if (!calm()) { const W = im.clientWidth, H = im.clientHeight, w = im.naturalWidth, h = im.naturalHeight; await im.animate([{transform:"none"}, {transform:`rotate(90deg) scale(${Math.min(W / h, H / w) / Math.min(W / w, H / h)})`}], {duration:240, easing:"cubic-bezier(.3,0,.2,1)"}).finished.catch(() => {}); }
+  im.src = url; await im.decode().catch(() => {});
 }
 // ---------- Wäsche ----------
 // Waschmaschine: bis zu 7 Teile taumeln in der Trommel, beim Waschen dreht sie schnell
@@ -831,6 +848,8 @@ const A = {
   findall() { U.cat = "alle"; render(); },
   backphoto:b => photo(b.dataset.id, false, true),
   backdel(b) { const i = byId(b.dataset.id); closeSheet(); change("Rückseite entfernt", () => { delete i.back; }); render(); },
+  // Gespeichertes Foto drehen. Schnelle Tipps laufen nacheinander.
+  imgturn(b) { const id = b.dataset.id, k = $("#sides [data-v=back][aria-pressed=true]") ? "back" : "photo"; buzz(8); turning = turning.then(() => turnSaved(id, k)).catch(() => toast("Das Foto lässt sich gerade nicht drehen.")); },
   // Teil umdrehen
   side(b) {
     const i = byId(b.dataset.id), im = $("#over .hero .pic"), src = i[b.dataset.v]; if (!im || im.getAttribute("src") === src) return;
