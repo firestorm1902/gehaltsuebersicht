@@ -197,6 +197,8 @@ img.gar{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2px 3px rgb
 .cam p{background:rgba(29,36,34,.85);border-radius:10px;padding:6px 10px;font-size:14.500px}
 .checker{background:repeating-conic-gradient(oklch(100.0% 0 0) 0 25%,oklch(93.6% 0.012 96) 0 50%) 0 0/20px 20px}
 .cropper{height:auto;display:grid;place-items:center}.cropper canvas{display:block;max-width:100%;max-height:44vh}#phimg{touch-action:manipulation;cursor:crosshair}
+#phimg.rub{touch-action:none}.cutbox{position:relative;overflow:hidden}#phring{position:absolute;translate:-50% -50%;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.500px var(--fir);pointer-events:none}
+.tools{display:flex;align-items:center;gap:6px}.tools .chip{padding-inline:14px}.tools .icon{margin-left:auto}.tools .icon:disabled{opacity:.35;cursor:default}
 .crop{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:move}
 .fr{position:absolute;outline:2px solid #fff;outline-offset:-2px;box-shadow:0 0 0 2000px rgb(20 28 26 / .6)}
 .fr>*{position:absolute;width:26px;height:26px;border:0 solid #fff;filter:drop-shadow(0 0 1px rgb(0 0 0 / .6))}
