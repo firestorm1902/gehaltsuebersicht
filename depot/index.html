@@ -221,7 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.33.1";
+const VERSION = "1.34.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -488,16 +488,19 @@ function loadPriceHistory(all){
 // Anlageklassen für den Verlaufsfilter (Werte aus dem TR-Export)
 const HCLASSES = [["alle","Alle"],["FUND","ETFs"],["STOCK","Aktien"],["CRYPTO","Krypto"],["BOND","Anleihen"]];
 function keyClasses(all){ const m = {}; all.forEach(r => { const k = r.symbol || r.name; if(k && r.assetClass) m[k] = String(r.assetClass).toUpperCase(); }); return m; }
-function history(all, holdingsNow, cls = "alle", only = ""){
+function history(all, holdingsNow, cls = "alle", only = "", days = 0){
   const kc = keyClasses(all);
   const trades = all.filter(r => ["kauf","verkauf","einbuchung","ausbuchung"].includes(r.kind) && (only ? (r.symbol || r.name) === only : (cls === "alle" || kc[r.symbol || r.name] === cls)));
   if(!trades.length) return [];
   const now = new Date(), cur = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
-  const ks = monthKeys([{date:trades[0].date}, {date:cur + "-01"}]);
+  // Punkte: Monatsenden – oder bei days > 0 die letzten „days“ Tage einzeln (für kurze Zeiträume)
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`, today = iso(now);
+  const ks = days ? Array.from({length: days + 1}, (_, i) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + i))) : monthKeys([{date:trades[0].date}, {date:cur + "-01"}]);
   const priceNow = {}; holdingsNow.forEach(h => { priceNow[h.key] = h.price; });
   const pos = {}; let realized = 0, ti = 0; const out = [];
   for(const k of ks){
-    while(ti < trades.length && trades[ti].date.slice(0,7) <= k){
+    const [yy, mm] = k.split("-").map(Number), monthEnd = days ? k : new Date(Date.UTC(yy, mm, 0)).toISOString().slice(0,10), isNow = days ? k === today : k === cur;
+    while(ti < trades.length && trades[ti].date <= monthEnd){
       const r = trades[ti++], key = r.symbol || r.name; if(!key) continue;
       const p = pos[key] ??= {lots:[], price:0};
       const qty = Math.abs(r.shares);
@@ -515,20 +518,19 @@ function history(all, holdingsNow, cls = "alle", only = ""){
       }
     }
     let value = 0, cost = 0, est = false;
-    const [yy, mm] = k.split("-").map(Number), monthEnd = new Date(Date.UTC(yy, mm, 0)).toISOString().slice(0,10);
     for(const [key, p] of Object.entries(pos)){
       const q = p.lots.reduce((a,l) => a + l.qty, 0); if(q <= 1e-6) continue;
       cost += p.lots.reduce((a,l) => a + l.cost, 0);
       // Kurs am Monatsende: heute → aktueller Kurs; sonst echter historischer Kurs; sonst letzter eigener Kaufkurs (Schätzung)
       const hp = HISTPX && HISTPX[key] ? pxAt(HISTPX[key], monthEnd) : 0;
-      let px = k === cur && priceNow[key] > 0 ? priceNow[key] : hp;
-      if(!(px > 0)){ px = p.price; est = true; }
+      let px = isNow && priceNow[key] > 0 ? priceNow[key] : hp;
+      if(!(px > 0)){ px = days && priceNow[key] > 0 ? priceNow[key] : p.price; est = true; } // kurze Zeiträume: aktueller Kurs liegt näher als der alte Kaufkurs
       value += q * px;
     }
     // Gespeicherter Stand aus diesem Monat (mit echten Kursen von damals) hat Vorrang
     const snap = Object.keys(STATE.hist || {}).filter(d => d.startsWith(k)).sort().pop();
-    if(snap && k !== cur && cls === "alle" && !only){ value = STATE.hist[snap].v; cost = STATE.hist[snap].c; }
-    out.push({k, value, cost, realized, pnl: value - cost + realized, snap: (!!snap && cls === "alle" && !only) || k === cur || !est});
+    if(snap && !isNow && cls === "alle" && !only){ value = STATE.hist[snap].v; cost = STATE.hist[snap].c; }
+    out.push({k, value, cost, realized, pnl: value - cost + realized, snap: (!!snap && cls === "alle" && !only) || isNow || !est});
   }
   return out;
 }
@@ -819,6 +821,7 @@ function vOverview(v, year){
     <select id="hPos" aria-label="Einzelposition" style="width:100%;margin:0 0 8px"></select>
     <div class="fchips fade-x${year === "alle" ? "" : " hidden"}" id="hRange" role="group" aria-label="Zeitraum"></div>
     <div class="tiles" id="hSum" style="margin:10px 0 0"></div>
+    <p class="note" id="hEst" style="margin:6px 0 0"></p>
     <h3 class="sub">Gesamtsumme</h3><div id="cHist"></div>
     <h3 class="sub">Gewinn/Verlust</h3><div id="cPnl"></div>
     <p class="note">Gesamtsumme = Wert deiner Positionen am Monatsende, Einstand = was dafür bezahlt wurde. Gewinn/Verlust = Kursgewinn der offenen Positionen plus realisierte Gewinne (ohne Dividenden und Zinsen). Vergangene Monate rechnet die App mit echten Schlusskursen: ETFs und Aktien von Eulerpool (ca. 2 Jahre, werktags abends vom GitHub-Job geholt), Krypto von CoinGecko (ca. 1 Jahr). Wo es keinen Kurs gibt, nimmt sie den letzten eigenen Kauf- oder Verkaufskurs; solche Monate sind im Info-Kästchen als „geschätzt“ markiert.</p>
@@ -836,7 +839,7 @@ function vOverview(v, year){
 
 // Verlauf zeichnen – mit Filter nach Anlageklasse und Zeitraum (bleibt beim Wechsel der Ansicht erhalten)
 let hCls = "alle", hRange = "alle", hPos = "";
-const HRANGES = [["6","6 Monate"],["12","1 Jahr"],["36","3 Jahre"],["alle","Alles"]];
+const HRANGES = [["7d","1 Woche"],["30d","1 Monat"],["90d","3 Monate"],["6","6 Monate"],["12","1 Jahr"],["36","3 Jahre"],["alle","Alles"]];
 function drawHistory(year){
   const kc = keyClasses(A.all), present = new Set(Object.values(kc));
   const classes = HCLASSES.filter(([k]) => k === "alle" || present.has(k));
@@ -857,9 +860,10 @@ function drawHistory(year){
   $("#hPos").onchange = e => { hPos = e.target.value; hideTip(true); drawHistory(year); };
   $("#hRange").onclick = e => { const b = e.target.closest("button"); if(b){ hRange = b.dataset.r; hideTip(true); drawHistory(year); } };
   if(!HISTPX) loadPriceHistory(A.all).then(() => { if($("#cHist")) drawHistory(year); });
-  let H = history(A.all, A.holdings, hCls, hPos);
+  const dayR = year === "alle" && /d$/.test(hRange) ? parseInt(hRange) : 0;
+  let H = history(A.all, A.holdings, hCls, hPos, dayR);
   if(year !== "alle") H = H.filter(h => h.k.startsWith(year));
-  else if(hRange !== "alle") H = H.slice(-(+hRange + 1)); // +1: Startpunkt des Zeitraums
+  else if(hRange !== "alle" && !dayR) H = H.slice(-(+hRange + 1)); // +1: Startpunkt des Zeitraums
   const last = H[H.length - 1] || {value:0, cost:0, pnl:0}, first = H[0] || last;
   const diff = last.pnl - (H.length > 1 ? first.pnl : 0);
   // Kacheln nur einmal bauen; bei Filterwechsel rollen die Ziffern auf die neuen Werte (Number Odometer)
@@ -868,8 +872,10 @@ function drawHistory(year){
   const hs = $("#hSum");
   if(hs.children.length !== vals.length) hs.innerHTML = vals.map(([k]) => tile(k, "")).join("");
   vals.forEach(([k, v, c], i) => { const t = hs.children[i], ve = t.querySelector(".v"); ve.className = "v " + c; APPFX.odometer(ve, fmtE(v)); });
-  const hl = H.map(h => mLabel(h.k));
+  const hl = H.map(h => dayR ? h.k.slice(8, 10) + "." + h.k.slice(5, 7) + "." : mLabel(h.k));
   const est = i => H[i].snap ? "" : '<br><span class="muted">geschätzt aus eigenen Kaufkursen</span>';
+  const estN = H.filter(h => !h.snap).length;
+  $("#hEst").textContent = dayR && estN ? `${estN} von ${H.length} Tagen geschätzt: Für ETFs und Aktien gibt es noch keine Tageskurse – die App nutzt dann ihre gespeicherten Tagesstände (an Tagen, an denen du sie geöffnet hast), sonst den aktuellen Kurs. Kursschwankungen dieser Tage fehlen also.` : "";
   multiLine($("#cHist"), hl, [{name:"Gesamtsumme", color:"var(--s1)", values:H.map(h => h.value)}, {name:"Einstand", color:"var(--text2)", dash:true, values:H.map(h => h.cost)}], {note:est});
   multiLine($("#cPnl"), hl, [{name:"Gewinn/Verlust", color:"var(--pos)", area:true, values:H.map(h => h.pnl)}], {note:est});
 }
