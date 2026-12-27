@@ -17,6 +17,10 @@ function harmony(a, b) {
   let d = Math.abs(x - y); d = Math.min(d, 360 - d);
   return d <= 35 ? .7 : -.6;
 }
+// Wie oft ein Teil bis zur Wäsche getragen wird. Fehlt die Art oder ist die Zahl 0, gibt es keine Grenze.
+const WASH = {tee:1, tank:1, longsleeve:1, joggers:1, shirt:2, dress:2, chinos:3, skirt:3, shorts:3, sweater:4, hoodie:4, cardigan:4, jeans:6};
+const washMax = i => i.max ?? WASH[i.type] ?? 0;
+const wearsLeft = i => washMax(i) ? Math.max(0, washMax(i) - (i.used || 0)) : Infinity;
 const warmthTarget = t => Math.min(12, Math.max(1.5, 11 - t * .36));
 
 // Bewertet alle Kombinationen und liefert die besten n, die sich voneinander unterscheiden
@@ -42,25 +46,30 @@ function buildLooks(items, ctx) {
   let bases = [];
   if (mustCat !== "dress") for (const t of tops) for (const b of bottoms) bases.push([t, b]);
   if (mustCat !== "top" && mustCat !== "bottom") for (const d of dresses) bases.push([d]);
-  const all = [];
-  for (const base of bases) for (const sh of shoes.length ? shoes : [null]) for (const la of layers) for (const ou of outers) {
-    const p = [...base, sh, la, ou].filter(Boolean);
-    let w = 0, v = 0, lo = 9, hi = 0, h = 0, c = 0;
-    for (const i of p) { const t = TYPES[i.type]; w += t.w; v += val.get(i); lo = Math.min(lo, t.f); hi = Math.max(hi, t.f); }
-    for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) { h += harmony(p[i].color, p[j].color); c++; }
-    const gap = w - target;
-    let s = v / p.length * 2 + (c ? h / c * 1.3 : 0) - Math.abs(gap) * (gap < 0 ? .75 : .55) - Math.max(0, hi - lo - 1.2) * .8;
-    if (!ou && temp < 11) s -= 2;
-    if (!ou && wet) s -= .6;
-    if (la && (p[0].type === "sweater" || p[0].type === "hoodie")) s -= .8;
-    all.push({p, s});
+  // Bis zu 30.000 Kombinationen: Zwischensummen je Ebene statt Listen, sortiert werden nur die Nummern
+  const T = i => TYPES[i.type], har = new Map(), H = (a, b) => { const k = a.color + b.color; let v = har.get(k); if (v === undefined) har.set(k, v = harmony(a.color, b.color)); return v; };
+  const sum = (p, i) => { if (!i) return p; const t = T(i); let h = p.h; for (const x of p.p) h += H(x, i); return {p:[...p.p, i], w:p.w + t.w, v:p.v + val.get(i), lo:Math.min(p.lo, t.f), hi:Math.max(p.hi, t.f), h}; };
+  const shs = shoes.length ? shoes : [null], outs = outers.map(o => o && {i:o, w:T(o).w, v:val.get(o), f:T(o).f}), parts = [], score = [];
+  for (const base of bases) {
+    const b0 = base.reduce(sum, {p:[], w:0, v:0, lo:9, hi:0, h:0}), knit = base[0].type === "sweater" || base[0].type === "hoodie";
+    for (const sh of shs) { const b1 = sum(b0, sh); for (const la of layers) {
+      const b2 = sum(b1, la); parts.push(b2.p);
+      for (const o of outs) {
+        let n = b2.p.length, {w, v, lo, hi, h} = b2;
+        if (o) { w += o.w; v += o.v; lo = Math.min(lo, o.f); hi = Math.max(hi, o.f); for (const x of b2.p) h += H(x, o.i); n++; }
+        const gap = w - target, c = n * (n - 1) / 2;
+        let s = v / n * 2 + (c ? h / c * 1.3 : 0) - Math.abs(gap) * (gap < 0 ? .75 : .55) - Math.max(0, hi - lo - 1.2) * .8;
+        if (!o && temp < 11) s -= 2;
+        if (!o && wet) s -= .6;
+        if (la && knit) s -= .8;
+        score.push(s);
+      }
+    } }
   }
-  all.sort((a, b) => b.s - a.s);
-  const out = [];
-  for (const min of [2, 1]) for (const a of all) {
-    if (out.length >= n) break;
-    if (out.every(o => a.p.filter(i => !o.includes(i)).length >= min)) out.push(a.p);
-  }
+  const m = outs.length, sc = Float64Array.from(score), idx = Uint32Array.from(score, (_, i) => i).sort((a, b) => sc[b] - sc[a] || a - b), out = [];
+  const look = i => { const o = outs[i % m], p = parts[i / m | 0]; return o ? [...p, o.i] : [...p]; };
+  const fresh = (i, min) => { const o = outs[i % m], p = parts[i / m | 0]; return out.every(l => { let k = o && !l.includes(o.i) ? 1 : 0; for (const x of p) if (!l.includes(x)) k++; return k >= min; }); };
+  for (const min of [2, 1]) for (const i of idx) { if (out.length >= n) break; if (fresh(i, min)) out.push(look(i)); }
   // Extras zum Schluss
   const acc = items.filter(i => TYPES[i.type].c === "acc").sort((a, b) => val.get(b) - val.get(a));
   return out.map(p => {

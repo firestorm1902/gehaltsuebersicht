@@ -22,6 +22,7 @@ const I = {
   packen:'<rect x="4" y="7" width="16" height="13" rx="2.500"/><path d="M9 7V4.500h6V7M9 11v5M15 11v5"/>',
   kreislauf:'<path d="M4.500 12a7.500 7.500 0 0 1 13-5.100L20 9.500M20 4.500v5h-5M19.500 12a7.500 7.500 0 0 1-13 5.100L4 14.500M4 19.500v-5h5"/>',
   cal:'<rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M8 14h3"/>',
+  wash:'<rect x="4.500" y="3.500" width="15" height="17" rx="2.500"/><circle cx="12" cy="13.500" r="4"/><path d="M7.500 6.800h2M15.500 6.800h.1"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>', user:'<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>',
   cloud:'<path d="M7 18a4 4 0 0 1-.3-8A5.500 5.500 0 0 1 17 9.500a4.200 4.200 0 0 1 0 8.500z"/>',
@@ -75,14 +76,39 @@ function calRow(date, occ) {
   const sub = !S.cal ? "Dann passt der Anlass zu deinen Terminen" : !e ? "Anlass frei wählbar" : (c.occ === occ ? `Bestimmt den Anlass: ${OCCS[occ][0]}` : c.occ ? `Du hast ${OCCS[occ][0]} gewählt` : "Kein Anlass erkannt, wähle ihn selbst") + (more > 0 ? `, ${more} ${more === 1 ? "weiterer Termin" : "weitere Termine"}` : "");
   return `<button class="wx cal" data-a="cal">${ico("cal")}<span><b>${esc(main)}</b><small>${esc(sub)}</small></span></button>`;
 }
-function lookFor(date) {
-  const pl = planFor(date), w = dayWeather(date);
-  const ctx = {temp:w.temp, wet:w.wet, occ:pl.occ, style:S.profile.style, today:today(), seed:date, must:pl.must && byId(pl.must)};
-  let p = pl.ids && pl.ids.map(byId).filter(Boolean);
-  if (p && p.length < pl.ids.length) p = null;
-  if (!p) { const l = buildLooks(S.items, ctx); p = l.length ? l[pl.idx % l.length] : null; }
-  return {p, ctx, w, pl};
+// Gleiche Eingaben, gleiche Looks: die Wochenrechnung fragt dieselben Tage immer wieder ab
+const memo = new Map();
+function looks(items, ctx, minus = new Set()) {
+  const k = JSON.stringify([ctx, [...minus], items.map(i => [i.id, i.type, i.color, i.last, i.added])]);
+  if (!memo.has(k)) { if (memo.size > 60) memo.clear(); memo.set(k, buildLooks(items, {...ctx, bias:i => minus.has(i.id) ? -4 : 0}).map(p => p.map(i => i.id))); }
+  return memo.get(k).map(p => p.map(byId));
 }
+// Rechnet ab heute Tag für Tag mit, wie oft jedes Teil bis zur Wäsche noch geht. Fest eingeplante Outfits gehen vor.
+// left = so oft geht ein Teil an diesem Tag noch, wash = Teile im Look, die vorher gewaschen werden müssen.
+function lookFor(date) {
+  const now = today(), used = new Map(), left = i => wearsLeft(i) - (used.get(i.id) || 0); let r;
+  const fixed = d => { const pl = S.plans[d], p = pl && !pl.worn && pl.ids && pl.ids.map(byId); return p && p.every(Boolean) ? p : null; };
+  for (let d = now; d <= date; d = addDays(d, 1)) {
+    const pl = planFor(d); if (pl.worn && d < date) continue;
+    const w = dayWeather(d), must = pl.must && byId(pl.must), ctx = {temp:w.temp, wet:w.wet, occ:pl.occ, style:S.profile.style, today:now, seed:d, must};
+    let p = pl.worn ? pl.ids.map(byId).filter(Boolean) : fixed(d);
+    if (p && !p.length) p = null;
+    if (!p) {
+      const later = new Map(); for (let n = 1; n < 7; n++) { const x = addDays(now, n); if (x > d) for (const i of fixed(x) || []) later.set(i.id, (later.get(i.id) || 0) + 1); }
+      const clean = S.items.filter(i => left(i) > 0), free = clean.filter(i => left(i) > (later.get(i.id) || 0));
+      let l = looks(free, ctx); if (!l.length && free.length < clean.length) l = looks(clean, ctx);
+      // Bis zu einem späteren Tag kann gewaschen werden, heute nicht
+      if (!l.length && d > now && clean.length < S.items.length) l = looks(S.items, ctx, new Set(S.items.filter(i => !clean.includes(i)).map(i => i.id)));
+      p = l.length ? l[pl.idx % l.length] : null;
+    }
+    r = {p, ctx, w, pl, wash:p && !pl.worn ? p.filter(i => left(i) <= 0) : []};
+    if (d < date) for (const i of p || []) { if (left(i) <= 0) used.set(i.id, (washMax(i) ? wearsLeft(i) - washMax(i) : 0)); used.set(i.id, (used.get(i.id) || 0) + 1); }
+  }
+  return {...r, left};
+}
+const inWash = () => S.items.filter(i => wearsLeft(i) <= 0);
+const wornNow = i => { if (i.last !== today()) { i.wears++; i.used = Math.min(999, (i.used || 0) + 1); } i.last = today(); };
+const washNote = (l, day) => `<div class="note" style="margin:10px 0 12px">${day ? "Bis dahin waschen" : "Vorher waschen"}: ${l.map(i => esc(itemName(i))).join(", ")}</div>`;
 function layout(p, cls) {
   const col = {l:[], m:[], r:[]};
   for (const i of p) { const c = TYPES[i.type].c; (c === "outer" || c === "layer" ? col.l : c === "shoes" || c === "acc" ? col.r : col.m).push(i); }
@@ -96,20 +122,21 @@ function hits() {
   l.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
   const say = q ? `<p class="mut sm" role="status" style="margin-top:14px">${l.length} ${l.length === 1 ? "Teil" : "Teile"} gefunden</p>` : "";
   if (!l.length && q) return `<div class="note" role="status" style="margin-top:16px">Nichts gefunden für „${esc(q)}“${U.cat === "alle" ? ". Such nach Art, Farbe, Name oder Marke." : ` bei ${CATS[U.cat]}.`}</div>${all.length ? `<button class="btn" data-a="findall" style="margin-top:12px">Im ganzen Schrank suchen (${all.length})</button>` : ""}`;
-  return say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${lastTxt(i)}</small></span></button>`).join("")}</div>`;
+  return say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${wearsLeft(i) ? lastTxt(i) : "In der Wäsche"}</small></span></button>`).join("")}</div>`;
 }
 const V = {
   heute() {
-    const date = addDays(today(), U.day), {p, ctx, w, pl} = lookFor(date), hr = new Date().getHours();
+    const date = addDays(today(), U.day), {p, ctx, w, pl, wash} = lookFor(date), hr = new Date().getHours();
     const hi = (hr < 11 ? "Guten Morgen" : hr < 18 ? "Hallo" : "Guten Abend") + (S.profile.name ? ", " + esc(S.profile.name) : "");
-    const old = oldItems()[0], unf = U.unfold; U.unfold = false;
+    const old = oldItems()[0], unf = U.unfold, has = c => S.items.some(i => TYPES[i.type].c === c); U.unfold = false;
     return head() + `<h1>${hi}</h1>
     <div class="days">${[0,1,2,3,4,5,6].map(n => { const d = new Date(addDays(today(), n) + "T12:00"); return `<button data-a="day" data-v="${n}" aria-pressed="${n === U.day}" aria-label="${d.toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"})}">${n ? d.toLocaleDateString("de-DE", {weekday:"short"}).replace(".", "") : "Heute"}<b>${d.getDate()}</b></button>`; }).join("")}</div>
     <button class="wx" data-a="weather">${ico(w.icon)}<span><b>${w.main}</b><small>${esc(w.sub)}</small></span></button>
     ${calRow(date, pl.occ)}
     ${chips(OCCS, pl.occ, "occ")}
-    ${p ? `<section class="look" aria-label="Outfit-Vorschlag">${layout(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p></section>
+    ${p ? `${wash.length ? washNote(wash, U.day) : ""}<section class="look" aria-label="Outfit-Vorschlag">${layout(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p></section>
     ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div>`}`
+    : has("dress") || has("top") && has("bottom") ? `<div class="look stack" style="padding:24px 20px"><h2>Zu viel in der Wäsche</h2><p>Für ein Outfit fehlt ein sauberes Oberteil, Unterteil oder Kleid.</p><button class="btn main" data-a="wash">Wäsche ansehen</button></div>`
     : `<div class="look stack" style="padding:24px 20px"><h2>Noch kein Outfit möglich</h2><p>Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</p><button class="btn main" data-a="add">Teile hinzufügen</button></div>`}
     ${old && !U.day ? `<div class="sec"><h2>Lange nicht gesehen</h2><button class="li" data-a="item" data-id="${old.id}"><span class="th">${pic(old)}</span><span class="tx"><h3>${esc(itemName(old))}</h3><span class="mut sm">${lastTxt(old)}</span></span></button></div>` : ""}`;
   },
@@ -119,7 +146,7 @@ const V = {
     const open = U.q !== null && S.items.length > 0;
     return head() + `<div class="find${open ? " open" : ""}"><h1>Dein Schrank</h1>${open ? `<form class="fbar" data-f="find" role="search">${ico("lupe")}<input type="search" data-c="find" value="${esc(U.q)}" placeholder="Zum Beispiel schwarze Hose" aria-label="Schrank durchsuchen" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button type="button" class="icon" data-a="unfind" aria-label="Suche schließen">${ico("x")}</button></form>` : S.items.length ? `<button class="icon lens" data-a="find" aria-label="Schrank durchsuchen">${ico("lupe")}</button>` : ""}</div>
     ${open ? "" : `<p class="mut" style="margin:4px 0 16px">${S.items.length} ${S.items.length === 1 ? "Teil" : "Teile"}, ${countCombos(S.items)} stimmige Kombinationen</p>
-    <button class="btn main" data-a="add" style="margin-bottom:18px">Teile hinzufügen</button>`}
+    <button class="btn main" data-a="add" style="margin-bottom:18px">Teile hinzufügen</button>${washRow()}`}
     ${S.items.length ? chips(cats, U.cat, "cat") + `<div id="hits">${hits()}</div>` : `<p>Hier hängt noch nichts. Am schnellsten geht es mit Wischen: rechts heißt „hab ich“, links heißt „hab ich nicht“.</p>`}`;
   },
   packen() {
@@ -253,7 +280,7 @@ const profileForm = first => `<form data-f="profile" class="stack" style="gap:18
   <p class="err" role="alert" hidden></p><button class="btn main">${first ? "Weiter zum Wischen" : "Speichern"}</button></form>`;
 function loadDemo(k) {
   const d = DEMOS[k], t = today();
-  S = {...fresh(), sound:S.sound, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, last:addDays(t, -ago), added:addDays(t, -400)}))};
+  S = {...fresh(), sound:S.sound, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
   U.sim = null; U.day = 0; U.cat = "alle"; save(); loadWeather(); go("heute");
 }
 
@@ -413,14 +440,23 @@ function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) 
 function itemSheet(id, from) {
   const i = byId(id); if (!i) return;
   sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i)}</div>
-  <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd></dl>
+  <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
+  ${i.used && washMax(i) ? `<button class="btn${wearsLeft(i) ? "" : " main"}" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}
   ${i.material ? factsHtml(i) : ""}
   ${oldItems().includes(i) ? `<div class="note">Seit über 6 Monaten nicht getragen.</div><button class="btn" data-a="keep" data-id="${i.id}">Trotzdem behalten</button>` : ""}
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
+  <label class="field">Tragen bis zur Wäsche<select data-c="washmax" data-id="${i.id}">${[...new Set([1,2,3,4,5,6,7,8,9,10,15,20,30,0,washMax(i)])].map(n => `<option value="${n}"${n === washMax(i) ? " selected" : ""}>${n ? n + "-mal" : "Ohne Grenze"}${n === (WASH[i.type] || 0) ? " (Vorschlag)" : ""}</option>`).join("")}</select></label>
   <button class="btn main" data-a="restyle" data-id="${i.id}">Outfit damit zeigen</button>
   <button class="btn" data-a="more" data-id="${i.id}">In weiterer Farbe hinzufügen</button>
   <div class="row"><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button><button class="btn" data-a="itemphoto" data-id="${i.id}">${i.photo ? "Foto ersetzen" : "Foto ergänzen"}</button></div>
   <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`, {from});
+}
+// ---------- Wäsche ----------
+function washRow() { const n = inWash().length; return n ? `<button class="wx" data-a="wash">${ico("wash")}<span><b>${n} ${n === 1 ? "Teil" : "Teile"} in der Wäsche</b><small>${n === 1 ? "Wird" : "Werden"} gerade nicht vorgeschlagen</small></span></button>` : ""; }
+function washSheet() { sheet("Wäsche", `<div id="ws"></div>`); drawWash(); }
+function drawWash() {
+  const l = inWash();
+  $("#ws").innerHTML = l.length ? `${l.map(i => `<div class="li"><span class="th">${pic(i)}</span><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${i.used}-mal getragen</span></div><button class="btn" style="width:auto;flex:none;padding-inline:14px" data-a="washed" data-id="${i.id}" aria-label="${esc(itemName(i))} gewaschen">Gewaschen</button></div>`).join("")}${l.length > 1 ? `<button class="btn main" data-a="washall" style="margin-top:20px">Alles gewaschen</button>` : ""}` : `<p>Gerade ist alles sauber.</p>`;
 }
 // Dasselbe Teil in weiteren Farben. Das Foto bleibt weg, es zeigt ja die alte Farbe.
 let mc = null;
@@ -435,10 +471,10 @@ function drawMore() {
   <button class="btn main" data-a="mcadd"${n ? "" : ` aria-disabled="true"`}>${n > 1 ? `${n} Teile hinzufügen` : "Hinzufügen"}</button><p class="err" id="mcerr" role="alert" hidden></p>`;
 }
 function pieceSheet(id) {
-  const i = byId(id), date = addDays(today(), U.day), cur = lookFor(date).p, c = TYPES[i.type].c;
+  const i = byId(id), date = addDays(today(), U.day), {p:cur, left} = lookFor(date), c = TYPES[i.type].c;
   if (planFor(date).worn) return itemSheet(id);
-  const alt = S.items.filter(x => TYPES[x.type].c === c && !cur.includes(x));
-  sheet(`${itemName(i)} tauschen`, `${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => `<button class="it" data-a="swap" data-id="${i.id}" data-to="${x.id}"><span class="th">${pic(x)}</span><span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${lastTxt(x)}</small></span></button>`).join("")}</div>` : `<p>Du hast noch keine Alternative im Schrank.</p>`}
+  const alt = S.items.filter(x => TYPES[x.type].c === c && !cur.includes(x)).sort((a, b) => (left(a) <= 0) - (left(b) <= 0));
+  sheet(`${itemName(i)} tauschen`, `${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => `<button class="it" data-a="swap" data-id="${i.id}" data-to="${x.id}"><span class="th">${pic(x)}</span><span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${left(x) > 0 ? lastTxt(x) : wearsLeft(x) ? "Dann in der Wäsche" : "In der Wäsche"}</small></span></button>`).join("")}</div>` : `<p>Du hast noch keine Alternative im Schrank.</p>`}
   <div class="stack" style="margin-top:20px">${["layer","outer","acc"].includes(c) ? `<button class="btn" data-a="swap" data-id="${i.id}" data-to="">Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${i.id}">Details ansehen</button></div>`);
 }
 function restyle(id) {
@@ -569,15 +605,19 @@ const A = {
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
   next() { const d = addDays(today(), U.day), p = planFor(d); S.plans[d] = {occ:p.occ, idx:p.idx + 1, ids:null, must:p.must}; save(); U.unfold = true; render(); },
   fix() { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id)}; save(); render(); toast("Outfit eingeplant"); },
-  wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(i => { i.last = d; i.wears++; }); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
+  wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(wornNow); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
   piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id, b.querySelector(".gar,.pic")),
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
   more:b => moreSheet(b.dataset.id),
+  wash:() => washSheet(),
+  washed(b) { const i = byId(b.dataset.id), n = $("#ws"); if (!n) closeSheet(); change(`${itemName(i)} ist wieder sauber`, () => { i.used = 0; }); render(); if (n) { if (inWash().length) { drawWash(); $("#ws .btn").focus(); } else closeSheet(); } },
+  washall() { const l = inWash(); closeSheet(); change("Alles wieder sauber im Schrank", () => { for (const i of l) i.used = 0; }); render(); },
   mccol(b) { const k = b.dataset.v, x = mc.cols.indexOf(k); if (x >= 0) mc.cols.splice(x, 1); else mc.cols.push(k); drawMore(); $(`#mc [data-v="${k}"]`).focus(); },
   mcadd() {
     if (!mc) return; if (!mc.cols.length) { const e = $("#mcerr"); e.textContent = "Wähle zuerst mindestens eine Farbe."; e.hidden = false; e.scrollIntoView({block:"nearest"}); return shake($("#mc .sw")); }
     const i = byId(mc.id), cols = mc.cols, base = {type:i.type};
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (i[k]) base[k] = i[k];
+    if (i.max !== undefined) base.max = i.max;
     closeSheet(); change(cols.length > 1 ? `${cols.length} Teile hängen jetzt im Schrank` : `${i.name || TYPES[i.type].n} in ${cols[0]} hängt jetzt im Schrank`, () => { for (const color of cols) addItem({...base, color}); }); U.cat = "alle"; U.tab === "schrank" ? flip(render) : go("schrank");
   },
   restyle:b => restyle(b.dataset.id), sell:b => sellSheet(b.dataset.id), itemphoto:b => photo(b.dataset.id, !!b.closest("#lsimg")),
@@ -657,7 +697,8 @@ document.addEventListener("change", e => {
   if (el.matches(".tgl")) buzz(8);
   if (c === "sound") { S.sound = el.checked; save(); if (S.sound) pling(); }
   if (c === "cut" && ph) { ph.cut = el.checked; process(); $("#phimg").src = ph.url; }
-  if (c === "last" && el.value) { const i = byId(el.dataset.id); i.last = addDays(today(), -el.value); if (el.value === "0") i.wears++; save(); render(); itemSheet(i.id); }
+  if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
+  if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === (WASH[i.type] || 0)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
   if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value; render(); [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
 });
 document.addEventListener("submit", async e => {
