@@ -611,6 +611,7 @@ function itemSheet(id, from, side) {
   ${wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
   ${i.material ? factsHtml(i) : ""}
   ${oldItems().includes(i) ? `<div class="note">Seit über 6 Monaten nicht getragen.</div><button class="btn" data-a="keep" data-id="${i.id}">Trotzdem behalten</button>` : ""}
+  <label class="field">Art ändern<select data-c="itype" data-id="${i.id}">${Object.entries(CATS).map(([c, n]) => `<optgroup label="${n}">${Object.keys(TYPES).filter(t => TYPES[t].c === c).map(t => `<option value="${t}"${t === i.type ? " selected" : ""}>${TYPES[t].n}</option>`).join("")}</optgroup>`).join("")}</select></label>
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
   <label class="field">Tragen bis zur Wäsche<select data-c="washmax" data-id="${i.id}">${washOpts(washMax(i), washType(i.type), "wie die Art")}</select></label>
   <button class="link" style="justify-self:start;margin-top:-12px" data-a="washtypes" data-v="${i.type}">Für alle ändern: ${TYPES[i.type].n}</button>
@@ -638,6 +639,14 @@ async function turnSaved(id, k) {
   const im = $(`#over .hero:has([data-a=imgturn][data-id="${id}"]) .pic`); if (!im || im.getAttribute("src") !== old) return;
   if (!calm()) { const W = im.clientWidth, H = im.clientHeight, w = im.naturalWidth, h = im.naturalHeight; await im.animate([{transform:"none"}, {transform:`rotate(90deg) scale(${Math.min(W / h, H / w) / Math.min(W / w, H / h)})`}], {duration:240, easing:"cubic-bezier(.3,0,.2,1)"}).finished.catch(() => {}); }
   im.src = url; await im.decode().catch(() => {});
+}
+// Aus Jeans wird Cordhose. Offene Pläne mit dem Teil werden nur neu gemischt, wenn es an eine andere Stelle im Outfit rückt.
+function setType(id, t) {
+  const i = byId(id); if (!i || !TYPES[t] || t === i.type) return; const old = JSON.stringify(S), moved = TYPES[t].c !== TYPES[i.type].c;
+  i.type = t; if (i.max === washType(t)) delete i.max;
+  if (moved) for (const d in S.plans) { const p = S.plans[d]; if (!p.worn && p.ids && p.ids.includes(id)) p.ids = null; }
+  if (!save()) { S = JSON.parse(old); return itemSheet(id); }
+  render(); itemSheet(id); $("[data-c=itype]").focus({preventScroll:true}); toast(`Art ist jetzt ${TYPES[t].n}`, () => { S = JSON.parse(old); save(); flip(render); });
 }
 // ---------- Wäsche ----------
 // Waschmaschine: bis zu 7 Teile taumeln in der Trommel, beim Waschen dreht sie schnell
@@ -997,6 +1006,7 @@ document.addEventListener("change", e => {
   if (c === "tol" && ph) ph.slide = false;
   if (c === "pen" && ph) ph.pen = +el.value;
   if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
+  if (c === "itype") setType(el.dataset.id, el.value);
   if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === washType(i.type)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
   if (c === "mcfoto") { mc.foto = el.checked; drawMore(); if (mc.foto) tintShow(byId(mc.id), mc.cols.at(-1)); $("#mc [data-c=mcfoto]").focus({preventScroll:true}); }
   if (c === "washtype") { const t = el.dataset.v, n = +el.value; if (n === (WASH[t] || 0)) delete S.wash[t]; else S.wash[t] = n; save(); render(); drawTypes(t); }
