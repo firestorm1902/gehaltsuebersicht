@@ -1,6 +1,7 @@
 // Versionsverlauf, neueste zuerst. Der oberste Eintrag ist die App-Version. Dieselbe Nummer gehört in sw.js (CACHE).
 "use strict";
 const VERLAUF = [
+  {v:"0.22.0", d:"2026-12-27", t:["Weiße und helle Teile liegen auf einem dunkleren Hintergrund, auch beim Freistellen", "Beim Einfärben in Weiß bleiben Falten besser sichtbar"]},
   {v:"0.21.0", d:"2026-12-27", t:["Eigene Fotos einfärben", "Beim Hinzufügen weiterer Farben wird dein Foto mit eingefärbt"]},
   {v:"0.20.0", d:"2026-12-27", t:["Gespeicherte Fotos im Teil drehen, Vorder- und Rückseite einzeln"]},
   {v:"0.19.0", d:"2026-12-27", t:["Foto beim Zuschneiden drehen"]},

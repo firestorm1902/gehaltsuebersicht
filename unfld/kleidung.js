@@ -122,7 +122,9 @@ const SLUG = {"weiß":"weiss", "grün":"gruen", "dunkelgrün":"dunkelgruen", "t�
 // Shorts gibt es für Herren in einem eigenen Schnitt (bilder/shorts-m-<farbe>.webp)
 const forMen = () => typeof S === "object" && !!S && !!S.profile && S.profile.gender === "m";
 const photoUrl = (type, color, men = forMen()) => { const c = COLORS[color] ? color : "grau"; return `bilder/${type}${men && type === "shorts" ? "-m" : ""}-${SLUG[c] || c}.webp`; };
-const garment = (type, color) => `<img class="gar" src="${photoUrl(type, color)}" data-t="${type}" data-c="${COLORS[color] ? color : "grau"}" width="440" height="440" alt="" decoding="async" draggable="false">`;
+// Helle Farben bekommen die Klasse hell, ihr Rahmen wird dann dunkler (app.css)
+const isLight = c => { const n = parseInt((COLORS[c] || COLORS.grau).x.slice(1), 16), v = s => ((n >> s & 255) / 255) ** 2.2; return .2126 * v(16) + .7152 * v(8) + .0722 * v(0) > .58; };
+const garment = (type, color) => `<img class="gar${isLight(color) ? " hell" : ""}" src="${photoUrl(type, color)}" data-t="${type}" data-c="${COLORS[color] ? color : "grau"}" width="440" height="440" alt="" decoding="async" draggable="false">`;
 // Alles, was Stapel, Beispielschränke und Demo-Pässe zeigen, liegt offline bereit
 const photoList = () => [...new Set([...DECK.flatMap(([t, c]) => c.flatMap(x => [photoUrl(t, x, false), photoUrl(t, x, true)])), ...Object.values(DEMOS).flatMap(d => d.items.map(i => photoUrl(i[0], i[1]))), ...Object.values(DPP).map(d => photoUrl(d.type, d.color))])];
 const LOGO = `<svg class="logo" viewBox="0 0 100 92" role="img" aria-label="unfld"><path d="M50 40V31C50 25 61 24 61 15A10 10 0 0 0 41 14" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M14 40V60A18 18 0 0 0 50 60V58A18 18 0 0 1 86 58V84" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round"/><path d="M43.500 58V46Q43.500 38 51 37L58 35.500A24.500 24.500 0 0 0 43.500 58Z" fill="#8fd0ab"/></svg>`;

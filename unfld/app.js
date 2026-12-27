@@ -33,7 +33,7 @@ const I = {
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 document.addEventListener("error", e => { const i = e.target; if (i.matches?.("img.gar")) i.outerHTML = drawn(i.dataset.t, i.dataset.c); }, true);
-const pic = i => i.photo ? `<img class="pic" src="${esc(i.photo)}" alt="">` : garment(i.type, i.color);
+const pic = i => i.photo ? `<img class="pic${isLight(i.color) ? " hell" : ""}" src="${esc(i.photo)}" alt="">` : garment(i.type, i.color);
 const months = d => d < 45 ? (d < 1 ? "heute" : d === 1 ? "gestern" : `vor ${d} Tagen`) : `vor ${Math.round(d / 30)} Monaten`;
 const lastTxt = i => i.last ? "Getragen " + months(idle(i, today())) : "Noch nicht getragen";
 const kept = i => !!i.keep && daysBetween(i.keep, today()) < OLD_DAYS;
@@ -516,7 +516,7 @@ function zoomTool() {
   ph.zoom = f => { h.classList.add("soft"); f ? at(z * f, h.clientWidth / 2, h.clientHeight / 2) : set(1, 0, 0); };
 }
 function drawCut(tip) {
-  const color = process(), er = $("#ph .err"); if (!ph.own) setPick("color", color); if (er) er.hidden = true;
+  const color = process(), er = $("#ph .err"); $("#ph .checker").classList.toggle("dunkel", isLight(color)); if (!ph.own) setPick("color", color); if (er) er.hidden = true;
   $("#phtip").textContent = tip || TIPS[ph.tool];
   $("#phimg").classList.toggle("rub", ph.tool === "rub" && ph.cut); $("#phtools [data-a=phundo]").disabled = !ph.hist.length;
   document.querySelectorAll("#phtools .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === ph.tool)); document.querySelectorAll("#phbg [data-for]").forEach(x => { x.hidden = x.dataset.for !== ph.tool; });
@@ -605,7 +605,7 @@ function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) 
 // ---------- Einzelnes Teil ----------
 function itemSheet(id, from, side) {
   const i = byId(id); if (!i) return;
-  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i.back && side === "back" ? {photo:i.back} : i)}${i.photo ? `<button type="button" class="icon turn" data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
+  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i.back && side === "back" ? {photo:i.back, color:i.color} : i)}${i.photo ? `<button type="button" class="icon turn" data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
   ${i.back ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div>` : ""}
   <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) || i.dirty ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
   ${wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
@@ -673,7 +673,7 @@ async function tintBoth(i, color) { const o = {photo:await tintUrl(i.photo, colo
 // Vorschau: Es zählt nur der letzte Tipp
 let tintNo = 0;
 async function tintShow(i, color) {
-  const n = ++tintNo, url = color ? await tintUrl(i.photo, color).catch(() => i.photo) : i.photo, im = $("#over .hero .pic"); if (n !== tintNo || !im) return; im.src = url;
+  const n = ++tintNo, url = color ? await tintUrl(i.photo, color).catch(() => i.photo) : i.photo, im = $("#over .hero .pic"); if (n !== tintNo || !im) return; im.src = url; im.classList.toggle("hell", isLight(color || i.color));
   const t = preps.get(i.photo), e = $("#over .tfull"); if (e) e.hidden = !(t && t.p.full);
 }
 const TINT_FULL = `<p class="note tfull" role="status" hidden>Bei diesem Foto ist der Hintergrund noch da, er färbt sich mit. Nimm es besser neu auf und entferne den Hintergrund.</p>`;
@@ -684,8 +684,8 @@ function tintSheet(id) {
   sheet("Foto einfärben", `<div class="stack" id="tn" style="gap:16px"></div>`, {onClose:tintEnd}); tn = {id, col:null}; drawTint();
 }
 function drawTint() {
-  const i = byId(tn.id), old = $("#tn .hero .pic"), src = old ? old.src : i.photo;
-  $("#tn").innerHTML = `<div class="hero"><img class="pic" src="${esc(src)}" alt="Vorschau"></div>${TINT_FULL}${swatches("tncol", Object.keys(COLORS), tn.col ? [tn.col] : []).replace("Farben, mehrere möglich", "Neue Farbe")}
+  const i = byId(tn.id), old = $("#tn .hero .pic"), hell = old ? old.classList.contains("hell") : isLight(i.color), src = old ? old.src : i.photo;
+  $("#tn").innerHTML = `<div class="hero"><img class="pic${hell ? " hell" : ""}" src="${esc(src)}" alt="Vorschau"></div>${TINT_FULL}${swatches("tncol", Object.keys(COLORS), tn.col ? [tn.col] : []).replace("Farben, mehrere möglich", "Neue Farbe")}
   <p class="sm mut" role="status">${tn.col ? `Gewählt: ${tn.col}. ` : "Wähle die neue Farbe. "}${TINT_TIP}</p>
   <button class="btn main" data-a="tnsave"${tn.col ? "" : " disabled"}>Übernehmen</button><button class="btn" data-a="more" data-id="${i.id}">Lieber als weiteres Teil hinzufügen</button>`;
 }
@@ -697,7 +697,7 @@ function moreSheet(id) {
 }
 function drawMore() {
   const i = byId(mc.id), same = x => x.type === i.type && (x.name || "") === (i.name || ""), have = new Set(S.items.filter(same).map(x => x.color)), n = mc.cols.length, dup = mc.cols.filter(c => have.has(c)), old = $("#mc .hero .pic");
-  $("#mc").innerHTML = `<div class="hero">${mc.foto ? `<img class="pic" src="${esc(old ? old.src : i.photo)}" alt="">` : garment(i.type, mc.cols[n - 1] || i.color)}</div><p>${esc(i.name || TYPES[i.type].n)} hast du schon in: ${[...have].join(", ")}.</p>
+  $("#mc").innerHTML = `<div class="hero">${mc.foto ? `<img class="pic${(old ? old.classList.contains("hell") : isLight(i.color)) ? " hell" : ""}" src="${esc(old ? old.src : i.photo)}" alt="">` : garment(i.type, mc.cols[n - 1] || i.color)}</div><p>${esc(i.name || TYPES[i.type].n)} hast du schon in: ${[...have].join(", ")}.</p>
   ${swatches("mccol", Object.keys(COLORS), mc.cols)}<p class="sm mut" role="status">${n ? `Gewählt: ${mc.cols.join(", ")}` : "Tippe alle Farben an, die du noch hast."}${dup.length ? `. Doppelt hast du dann: ${dup.join(", ")}` : ""}</p>
   ${i.photo ? `<div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="mcfoto"${mc.foto ? " checked" : ""}><span>Mein Foto einfärben</span></label><p class="sm mut">${mc.foto ? TINT_TIP : "Die neuen Teile zeigen ein Beispielbild."}</p></div>${mc.foto ? TINT_FULL : ""}` : ""}
   <button class="btn main" data-a="mcadd"${n ? "" : ` aria-disabled="true"`}>${n > 1 ? `${n} Teile hinzufügen` : "Hinzufügen"}</button><p class="err" id="mcerr" role="alert" hidden></p>`;

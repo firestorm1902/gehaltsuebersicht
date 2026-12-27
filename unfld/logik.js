@@ -227,10 +227,11 @@ function tintPrep(d) {
   return {d, lab, keep, L, sp, full:solid > n * .97};
 }
 function tint({d, lab, keep, L, sp}, hex) {
-  const x = parseInt(hex.slice(1), 16), [T, ta, tb] = toLab(x >> 16, x >> 8 & 255, x & 255), out = new Uint8ClampedArray(d), want = Math.max(13, Math.min(sp, T > 90 ? 22 : T < 25 ? 26 : 34));
+  const x = parseInt(hex.slice(1), 16), [T0, ta, tb] = toLab(x >> 16, x >> 8 & 255, x & 255), T = Math.min(T0, 92), out = new Uint8ClampedArray(d), want = Math.max(13, Math.min(sp, T > 90 ? 22 : T < 25 ? 26 : 34));
+  const up = Math.min(1, (99 - T) / (want * 1.1)); // helle Stellen stauchen statt abschneiden, sonst verschwinden Falten in Weiß
   for (let p = 0; p < keep.length; p++) {
     const i = p * 4, k = keep[p]; if (!d[i + 3] || k === 1) continue;
-    const l = lab[p * 3], z = Math.min(want * 1.1, Math.max(-want * 1.25, (l - L) / sp * want)), nl = Math.min(99.5, Math.max(3, T + z)), s = Math.min(1, Math.max(.5, .55 + .45 * nl / Math.max(T, 1)));
+    const l = lab[p * 3], z = Math.min(want * 1.1, Math.max(-want * 1.25, (l - L) / sp * want)), nl = Math.min(99.5, Math.max(3, T + (z > 0 ? z * up : z))), s = Math.min(1, Math.max(.5, .55 + .45 * nl / Math.max(T, 1)));
     const c = fromLab(nl + (l - nl) * k, ta * s + (lab[p * 3 + 1] - ta * s) * k, tb * s + (lab[p * 3 + 2] - tb * s) * k); out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2];
   }
   return out;
