@@ -118,9 +118,10 @@ function countCombos(items) {
   for (const s of S) { for (const t of c("top")) for (const b of c("bottom")) if (ok(t, b, s)) n++; for (const d of c("dress")) if (ok(d, s)) n++; }
   return n;
 }
-function findGaps(items, n = 3) {
+function findGaps(items, n = 3, gender) {
   const base = countCombos(items), res = [];
   for (const [type, cols] of DECK) {
+    if (!forGender(type, gender)) continue;
     if (!["top", "bottom", "dress", "shoes"].includes(TYPES[type].c)) continue;
     let best = null;
     for (const color of cols) {
@@ -178,6 +179,6 @@ function listing(it, o) {
 const WORDS = {tee:"Shirt Oberteil", tank:"Tanktop Oberteil", longsleeve:"Shirt Langarm Oberteil", shirt:"Oberteil", sweater:"Pulli Pullover Oberteil", hoodie:"Pulli Pullover Kapuze Sweatshirt Oberteil", cardigan:"Cardigan Jacke", blazer:"Sakko Jacke", denimjacket:"Jacke", raincoat:"Mantel Jacke", coat:"Mantel Jacke", puffer:"Daunenjacke Winterjacke Jacke", jeans:"Hose", chinos:"Chino Hose", joggers:"Sporthose Hose", shorts:"kurze Hose", skirt:"", dress:"", sneaker:"Turnschuhe Schuhe", boots:"Stiefel Schuhe", loafer:"Slipper Halbschuhe Schuhe", sandal:"Schuhe", scarf:"Tuch", beanie:"Beanie", bag:"Handtasche Beutel"};
 const plain = t => t.toLowerCase().replace(/ß/g, "ss").replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function finds(i, q) {
-  const hay = plain([i.name, i.brand, i.material, i.color, TYPES[i.type].n, CATS[TYPES[i.type].c], WORDS[i.type], i.color === "denim" ? "blau" : ""].filter(Boolean).join(" "));
+  const hay = plain([i.name, i.brand, i.material, i.color, TYPES[i.type].n, CATS[TYPES[i.type].c], WORDS[i.type], COLORS[i.color].s].filter(Boolean).join(" "));
   return plain(q).split(/[\s,]+/).filter(Boolean).every(w => hay.includes(w) || ["n", "s", "e", "en", "er", "es", "em"].some(x => w.endsWith(x) && w.length - x.length > 2 && hay.includes(w.slice(0, -x.length))));
 }

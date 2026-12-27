@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal"}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, cal:null, sound:true});
+const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, cal:null, sound:true});
 let S = fresh();
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.items)) S = {...S, ...r}; } catch (e) {}
 function save() {
@@ -164,7 +164,7 @@ const V = {
   },
   kreislauf() {
     const n = S.items.length, act = S.items.filter(i => i.last && idle(i, today()) <= 30).length, pc = n ? Math.round(act / n * 100) : 0;
-    const old = oldItems(), g = findGaps(S.items), sum = S.sold.reduce((a, b) => a + b.price, 0);
+    const old = oldItems(), g = findGaps(S.items, 3, S.profile.gender), sum = S.sold.reduce((a, b) => a + b.price, 0);
     return head() + `<h1>Kreislauf</h1>
     <div style="margin-top:16px"><span class="big">${digits("pc", pc)} %</span>${meter("pcm", pc, pc + " Prozent")}<p class="mut sm">deines Schranks hast du in den letzten 30 Tagen getragen (${act} von ${n} Teilen).</p></div>
     <div class="sec"><h2>Bereit für Neues</h2><p class="mut sm">Seit über 6 Monaten nicht getragen${old.length ? ". Wische ein Teil nach links für Verkaufen oder Behalten." : ""}</p>
@@ -278,6 +278,7 @@ const profileForm = first => `<form data-f="profile" class="stack" style="gap:18
   <label class="field">Vorname<input name="name" autocomplete="given-name" maxlength="30" value="${esc(S.profile.name)}"></label>
   <label class="field">Ort für das Wetter<input name="city" autocomplete="address-level2" maxlength="60" value="${esc(S.profile.city)}"><small>Der Ort geht an den Wetterdienst Open-Meteo. Alles andere bleibt auf diesem Gerät.</small></label>
   <label class="field">Dein Stil<select name="style">${opts(STYLES, S.profile.style)}</select></label>
+  ${first ? "" : `<label class="field">Kleidung für<select name="gender">${opts(GENDERS, S.profile.gender || "alle")}</select></label>`}
   <p class="err" role="alert" hidden></p><button class="btn main">${first ? "Weiter zum Wischen" : "Speichern"}</button></form>`;
 function loadDemo(k) {
   const d = DEMOS[k], t = today();
@@ -294,30 +295,31 @@ let sw = null;
 const allCols = first => [...new Set([...first, ...Object.keys(COLORS)])];
 const swatches = (act, cols, on) => `<div class="sw${cols.length > 6 ? " all" : ""}" role="group" aria-label="Farben, mehrere möglich">${cols.map(k => `<button type="button" data-a="${act}" data-v="${k}" aria-pressed="${on.includes(k)}" aria-label="${k}"><i style="background:${COLORS[k].x}"></i></button>`).join("")}</div>`;
 function swipe(first) {
-  sw = {n:0, first, log:[], cols:null};
+  sw = {n:0, first, log:[], cols:null, deck:deckFor(S.profile.gender)};
   sheet("Hast du das?", `<div id="sw" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>`, {full:true, onClose() { sw = null; if (S.items.length) S.ready = true; save(); render(); }});
   drawCard();
 }
 function drawCard() {
-  const el = $("#sw"), c = DECK[sw.n];
+  const el = $("#sw"), c = sw.deck[sw.n], g = GENDERS[S.profile.gender] ? S.profile.gender : "alle";
   if (!c) {
     const n = S.items.length;
     el.innerHTML = `<div class="stack" style="margin:auto 0;text-align:center"><h1>${n} ${n === 1 ? "Teil hängt" : "Teile hängen"} im Schrank</h1><p>Daraus ergeben sich ${countCombos(S.items)} stimmige Kombinationen.</p><button class="btn main" data-a="swdone">Outfit für heute zeigen</button></div>`; return;
   }
   if (!sw.cols) sw.cols = [c[1][0]];
-  const nx = DECK[sw.n + 1];
-  el.innerHTML = `<p class="mut sm">${sw.n + 1} von ${DECK.length}. Marke und Alter sind egal.</p>
-  <div class="deck">${nx ? `<div class="card next"></div>` : ""}<div class="card cur"><span class="stamp y">Hab ich</span><span class="stamp n">Hab ich nicht</span><div class="art">${garment(c[0], sw.cols[sw.cols.length - 1] || c[1][0])}</div><h1>${TYPES[c[0]].n}</h1>
+  const nx = sw.deck[sw.n + 1], top = sw.all && el.querySelector(".sw.all")?.scrollTop;
+  el.innerHTML = `<div class="tools" role="group" aria-label="Für wen?">${Object.entries(GENDERS).map(([k, t]) => `<button type="button" class="chip" data-a="swg" data-v="${k}" aria-pressed="${k === g}">${t}</button>`).join("")}</div><p class="mut sm" style="margin-top:8px">${sw.n + 1} von ${sw.deck.length}. Marke und Alter sind egal.</p>
+  <div class="deck">${nx ? `<div class="card next"></div>` : ""}<div class="card cur"><span class="stamp y">Hab ich</span><span class="stamp n">Hab ich nicht</span><div class="art">${garment(c[0], sw.cols[sw.cols.length - 1] || c[1][0])}</div><h1>${cardName(c[0], g)}</h1>
   ${swatches("swcol", sw.all ? allCols(c[1]) : c[1], sw.cols)}${sw.all ? "" : `<button class="link more" data-a="swall">Mehr Farben</button>`}<p class="sm mut">${sw.cols.join(", ")}</p></div></div>
   <div class="row"><button class="btn" data-a="swno">Hab ich nicht</button><button class="btn main" data-a="swyes">Hab ich</button></div>
   <div class="row" style="justify-content:space-between"><button class="link" data-a="swundo"${sw.n ? "" : " style=visibility:hidden"}>Zurück</button><button class="link" data-a="swdone">Fertig</button></div>`;
+  if (top) el.querySelector(".sw.all").scrollTop = top;
   drag(el.querySelector(".cur"));
 }
 // Karte klebt am Finger, Tempo zählt mit, und auch im Flug lässt sie sich wieder greifen
 function drag(card) {
   const m = {x:0, y:0, sp:null, fly:null, card}; sw.m = m; let g = null, t;
   m.show = () => { card.style.transform = `translate(${m.x}px,${m.y}px) rotate(${m.x / 22}deg)`; card.querySelector(".y").style.opacity = Math.max(0, Math.min(1, m.x / 80)); card.querySelector(".n").style.opacity = Math.max(0, Math.min(1, -m.x / 80)); };
-  card.onpointerdown = e => { if (e.target.closest("button")) return; if (m.sp) m.sp.stop(); m.fly = null; g = [e.clientX - m.x, e.clientY - m.y]; t = speed(); t.add(m.x); card.setPointerCapture(e.pointerId); card.classList.add("drag"); };
+  card.onpointerdown = e => { if (e.target.closest("button,.sw.all")) return; if (m.sp) m.sp.stop(); m.fly = null; g = [e.clientX - m.x, e.clientY - m.y]; t = speed(); t.add(m.x); card.setPointerCapture(e.pointerId); card.classList.add("drag"); };
   card.onpointermove = e => { if (g) { m.x = e.clientX - g[0]; m.y = e.clientY - g[1]; t.add(m.x); m.show(); } };
   card.onpointerup = card.onpointercancel = e => {
     if (!g) return; g = null; card.classList.remove("drag"); const v = t.get(), aim = m.x + v * .2;
@@ -326,8 +328,8 @@ function drag(card) {
   };
 }
 function decide(yes, v = 0) {
-  if (!sw || !DECK[sw.n]) return; if (sw.m.fly) sw.m.fly();
-  const s = sw, m = s.m; if (!DECK[s.n]) return; let over = false;
+  if (!sw || !sw.deck[sw.n]) return; if (sw.m.fly) sw.m.fly();
+  const s = sw, m = s.m; if (!s.deck[s.n]) return; let over = false;
   const land = () => { if (over || sw !== s || m.fly !== land) return; over = true; if (m.sp) m.sp.stop(); commit(yes); };
   m.fly = land; buzz(10);
   if (m.sp) m.sp.stop();
@@ -336,7 +338,7 @@ function decide(yes, v = 0) {
   m.sp = spring(m.x, yes ? w * 1.3 : -w * 1.3, v, x => { m.x = x; m.show(); if (Math.abs(x) > w) land(); }, land, 170, 22);
 }
 function commit(yes) {
-  const c = DECK[sw.n], ids = [];
+  const c = sw.deck[sw.n], ids = [];
   if (yes) for (const color of sw.cols.length ? sw.cols : [c[1][0]]) if (!S.items.some(i => i.type === c[0] && i.color === color && !i.name)) ids.push(addItem({type:c[0], color}).id);
   sw.log.push(ids); save(); sw.n++; sw.cols = null; sw.all = false;
   const f = document.activeElement?.closest("#sw") && document.activeElement.dataset.a; drawCard(); if (f) $(`#sw [data-a="${f}"]`)?.focus();
@@ -728,6 +730,8 @@ const A = {
   weather() { const w = U.sim || {temp:Math.round(dayWeather(addDays(today(), U.day)).temp), wet:dayWeather(addDays(today(), U.day)).wet}; sheet("Wetter ausprobieren", `<form data-f="sim" class="stack" style="gap:18px"><p>Stell ein Wetter ein und sieh, wie sich dein Outfit ändert.</p><label class="field"><span>Gefühlt <output id="simt">${w.temp}</output> °C</span><input type="range" name="temp" min="-8" max="34" value="${w.temp}" data-c="simt"></label><label class="chk"><input class="tgl" type="checkbox" role="switch" name="wet"${w.wet ? " checked" : ""}><span>Es regnet</span></label><button class="btn main">Outfit anpassen</button><button type="button" class="btn" data-a="real">Echtes Wetter nutzen</button></form>`); },
   real() { U.sim = null; closeSheet(); clearOpen(); if (S.profile.lat === null) { toast("Trag im Profil deinen Ort ein."); render(); } else { U.unfold = true; render(); loadWeather(); } },
   swcol(b) { if (sw.m.fly) return; const k = b.dataset.v, i = sw.cols.indexOf(k); if (i >= 0) sw.cols.splice(i, 1); else sw.cols.push(k); if (!sw.cols.length) sw.cols = [k]; drawCard(); $(`#sw [data-v="${k}"]`).focus(); },
+  // Schon Durchgesehenes bleibt vorn, der Rest richtet sich nach der Auswahl
+  swg(b) { if (sw.m && sw.m.fly) sw.m.fly(); const v = b.dataset.v, seen = sw.deck.slice(0, sw.n), was = sw.deck[sw.n]; S.profile.gender = v === "alle" ? "" : v; save(); sw.deck = [...seen, ...deckFor(S.profile.gender).filter(c => !seen.includes(c))]; if (sw.deck[sw.n] !== was) { sw.cols = null; sw.all = false; } drawCard(); $(`#sw [data-v="${v}"]`)?.focus({preventScroll:true}); },
   swall() { if (sw.m.fly) return; sw.all = true; drawCard(); $("#sw .sw button").focus(); },
   swyes:() => decide(true), swno:() => decide(false),
   swundo() { if (sw.m && sw.m.fly) sw.m.fly(); if (!sw.n) return; const ids = sw.log.pop(); S.items = S.items.filter(i => !ids.includes(i.id)); sw.n--; sw.cols = null; sw.all = false; drawCard(); },
@@ -763,7 +767,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { if ($("#over").firstChild) closeSheet(); else if (U.q !== null && U.tab === "schrank") { e.preventDefault(); A.unfind(); } }
-  if (sw && DECK[sw.n] && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); decide(e.key === "ArrowRight"); }
+  if (sw && sw.deck[sw.n] && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); decide(e.key === "ArrowRight"); }
 });
 document.addEventListener("input", e => {
   const c = e.target.dataset.c;
@@ -802,7 +806,7 @@ document.addEventListener("submit", async e => {
   if (k === "photo") { const url = phUrl(); if (!url) return; const i = addItem({type:f.elements.type.value, color:f.elements.color.value, name:f.elements.name.value.trim() || undefined, photo:url}); if (!save()) { S.items = S.items.filter(x => x !== i); return; } closeSheet(); go("schrank"); toast("Dein Teil hängt jetzt im Schrank"); }
   if (k === "pack") { busy(btn, true); await makePack(f, t => err(t, f.elements.dest), () => success(btn)); if (btn.isConnected) busy(btn, false); }
   if (k === "profile") {
-    const city = f.elements.city.value.trim(), p = {...S.profile, name:f.elements.name.value.trim(), style:f.elements.style.value};
+    const city = f.elements.city.value.trim(), p = {...S.profile, name:f.elements.name.value.trim(), style:f.elements.style.value}; if (f.elements.gender) p.gender = f.elements.gender.value === "alle" ? "" : f.elements.gender.value;
     if (!city) Object.assign(p, {city:"", lat:null, lon:null});
     else if (city !== S.profile.city || p.lat === null) {
       busy(btn, true); let g, off;

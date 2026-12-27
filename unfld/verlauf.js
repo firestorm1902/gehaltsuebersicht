@@ -1,6 +1,7 @@
 // Versionsverlauf, neueste zuerst. Der oberste Eintrag ist die App-Version. Dieselbe Nummer gehört in sw.js (CACHE).
 "use strict";
 const VERLAUF = [
+  {v:"0.12.0", d:"2026-12-27", t:["35 statt 15 Farben, zum Beispiel Anthrazit, Creme, Oliv, Petrol, Bordeaux und Senf", "Beim Wischen wählen: Alles, Damen oder Herren. Im Profil änderbar", "Die Suche findet auch Farbfamilien: „blau“ zeigt Navy, Denim und Petrol"]},
   {v:"0.11.0", d:"2026-12-27", t:["Radierer für Fotos: Reste einfach wegwischen, Größe einstellbar", "Rückgängig-Pfeil beim Freistellen, Schritt für Schritt"]},
   {v:"0.10.0", d:"2026-12-27", t:["Fotos zuschneiden: Rahmen eng um dein Teil ziehen", "Hintergrundfarben wählen: im Foto auf alles tippen, was noch weg soll. Jede Farbe lässt sich zurückholen", "Kleine Reste vom Hintergrund verschwinden von selbst"]},
   {v:"0.9.0", d:"2026-12-27", t:["Tragen bis zur Wäsche: ein T-Shirt 1-mal, ein Pulli 4-mal, eine Jeans 6-mal. Die Zahl lässt sich bei jedem Teil ändern", "Teile in der Wäsche werden nicht mehr vorgeschlagen. Mit „Gewaschen“ hängen sie wieder im Schrank", "Die Wochenplanung zählt mit und sagt, was bis dahin gewaschen sein muss"]},

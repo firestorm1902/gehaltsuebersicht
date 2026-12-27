@@ -182,7 +182,10 @@ img.gar{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2px 3px rgb
 .card.drag{cursor:grabbing}
 .card .art{flex:1;min-height:0;width:100%;padding:4px 0 10px;pointer-events:none}
 .sw{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap;justify-content:center}
-.sw.all{max-width:240px;margin-inline:auto}
+.sw.all{max-width:332px;margin-inline:auto}
+.card .sw.all{gap:0;max-width:294px}.card .sw.all button{width:42px;height:38px}.card .sw.all i{width:28px;height:28px}
+@media (max-height:700px){.card .sw.all{max-height:130px;flex:none;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y}}
+@media (max-height:600px){.card .sw.all{max-height:90px}.card:has(.sw.all){padding-block:12px}}
 .sw button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
 .sw i{width:30px;height:30px;border-radius:50%;border:1px solid oklch(61.6% 0.011 165);display:block}
 .sw [aria-pressed=true] i{box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--fir)}

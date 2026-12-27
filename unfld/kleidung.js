@@ -29,12 +29,13 @@ const TYPES = {
   bag:       {n:"Tasche",         c:"acc",    w:0,   f:2.7, p:25}
 };
 const CATS = {top:"Oberteile", bottom:"Unterteile", dress:"Kleider", layer:"Darüber", outer:"Jacken", shoes:"Schuhe", acc:"Extras"};
-// h Farbton, null = neutral
+// h Farbton, null = neutral. s = Farbfamilie für die Suche. Neue Farbe: auch Fotos bilder/<typ>-<farbe>.webp für alle Typen anlegen.
 const COLORS = {
-  schwarz:{x:"#2c2f33",h:null}, "weiß":{x:"#fbfaf6",h:null}, grau:{x:"#a3a7a8",h:null}, beige:{x:"#dccbb0",h:null},
-  braun:{x:"#7d5a42",h:null}, navy:{x:"#26344f",h:null}, denim:{x:"#7c9dbd",h:null}, hellblau:{x:"#bdd3e6",h:210},
-  "grün":{x:"#4f7a5e",h:140}, salbei:{x:"#a9c4a6",h:120}, rot:{x:"#b8433f",h:5}, rosa:{x:"#e6b9bb",h:355},
-  gelb:{x:"#e3bd57",h:45}, terrakotta:{x:"#c5764f",h:20}, lila:{x:"#8f7aa8",h:270}
+  schwarz:{x:"#2c2f33",h:null}, anthrazit:{x:"#4b5054",h:null,s:"grau"}, grau:{x:"#a3a7a8",h:null}, hellgrau:{x:"#d2d5d6",h:null}, "weiß":{x:"#fbfaf6",h:null}, creme:{x:"#f1e7d0",h:null,s:"weiß beige"}, beige:{x:"#dccbb0",h:null},
+  camel:{x:"#bd8e58",h:null,s:"braun"}, taupe:{x:"#9b8a7b",h:null,s:"braun"}, braun:{x:"#7d5a42",h:null}, khaki:{x:"#938c68",h:null,s:"grün"}, oliv:{x:"#666840",h:null,s:"grün"}, "dunkelgrün":{x:"#25493a",h:150}, "grün":{x:"#4f7a5e",h:140},
+  salbei:{x:"#a9c4a6",h:120,s:"grün"}, mint:{x:"#b8dfcb",h:150,s:"grün"}, "türkis":{x:"#56adb0",h:182,s:"blau grün"}, petrol:{x:"#1f5b68",h:191,s:"blau grün"}, navy:{x:"#26344f",h:null,s:"dunkelblau"}, blau:{x:"#3563a5",h:215}, denim:{x:"#7c9dbd",h:null,s:"blau"},
+  hellblau:{x:"#bdd3e6",h:210}, flieder:{x:"#c6b5da",h:268,s:"lila"}, lila:{x:"#8f7aa8",h:270}, aubergine:{x:"#4f2c47",h:314,s:"lila"}, bordeaux:{x:"#6d2433",h:348,s:"weinrot"}, rot:{x:"#b8433f",h:5}, pink:{x:"#d14e88",h:333},
+  altrosa:{x:"#c08b8e",h:357}, rosa:{x:"#e6b9bb",h:355}, koralle:{x:"#e77f6d",h:9,s:"orange"}, terrakotta:{x:"#c5764f",h:20,s:"orange"}, orange:{x:"#dd7d32",h:26}, senf:{x:"#c0902d",h:40,s:"gelb"}, gelb:{x:"#e3bd57",h:45}
 };
 // Swipe-Stapel: Typ + Farben zur Auswahl, die erste ist vorausgewählt
 const DECK = [
@@ -47,6 +48,11 @@ const DECK = [
   ["joggers",["grau","schwarz"]], ["tank",["weiß","schwarz"]], ["shorts",["beige","denim","schwarz"]],
   ["sandal",["braun","schwarz"]], ["scarf",["grau","beige","rot"]], ["beanie",["schwarz","grau","grün"]], ["bag",["schwarz","braun","beige"]]
 ];
+// Für wen: Herren ohne Kleid und Rock, Damen mit beidem weiter vorn. Leer = alles.
+const GENDERS = {alle:"Alles", w:"Damen", m:"Herren"};
+const forGender = (type, g) => g !== "m" || type !== "dress" && type !== "skirt";
+const deckFor = g => { const l = DECK.filter(c => forGender(c[0], g)); return g === "w" ? [...l.slice(0, 2), ...l.filter(c => c[0] === "dress" || c[0] === "skirt"), ...l.slice(2).filter(c => c[0] !== "dress" && c[0] !== "skirt")] : l; };
+const cardName = (type, g) => type === "shirt" && g === "m" ? "Hemd" : type === "shirt" && g === "w" ? "Bluse / Hemd" : TYPES[type].n;
 // Demo-Produktpässe (Marken und Angaben sind erfunden)
 const DPP = {
   "leinenhemd":{type:"shirt",color:"grün",name:"Leinenhemd",brand:"EcoWeave",material:"100 % Bio-Leinen",origin:"Portugal",care:"30 °C Schonwäsche, an der Luft trocknen",impact:"Niedriger Wasserverbrauch"},
@@ -56,12 +62,12 @@ const DPP = {
 };
 // Beispielschränke passend zu den Personas: [Typ, Farbe, Tage seit letztem Tragen, wie oft getragen]
 const DEMOS = {
-  johanna:{profile:{name:"Johanna",city:"Berlin",lat:52.524,lon:13.411,style:"laessig"}, occ:"uni", items:[
+  johanna:{profile:{name:"Johanna",city:"Berlin",lat:52.524,lon:13.411,style:"laessig",gender:"w"}, occ:"uni", items:[
     ["tee","weiß",4,31],["tee","schwarz",9,26],["longsleeve","rot",38,6],["shirt","hellblau",52,5],["sweater","grau",212,3],["sweater","grün",6,17],["hoodie","salbei",12,22],
     ["cardigan","beige",20,11],["blazer","navy",241,2],["denimjacket","denim",74,15],["raincoat","gelb",33,8],["coat","beige",3,24],
     ["jeans","denim",2,48],["jeans","schwarz",7,29],["chinos","beige",95,4],["skirt","schwarz",28,9],["dress","terrakotta",228,1],["dress","grün",140,3],
     ["sneaker","weiß",2,60],["boots","schwarz",5,34],["loafer","braun",196,2],["scarf","grau",6,18],["beanie","grün",11,9],["bag","schwarz",2,70]]},
-  lennard:{profile:{name:"Lennard",city:"Köln",lat:50.938,lon:6.960,style:"minimal"}, occ:"buero", items:[
+  lennard:{profile:{name:"Lennard",city:"Köln",lat:50.938,lon:6.960,style:"minimal",gender:"m"}, occ:"buero", items:[
     ["tee","weiß",3,40],["tee","navy",8,28],["shirt","weiß",5,25],["shirt","hellblau",10,19],["sweater","navy",4,21],["sweater","beige",60,6],["hoodie","grau",16,14],
     ["blazer","navy",13,12],["blazer","beige",260,1],["coat","grau",3,20],["raincoat","navy",30,7],
     ["chinos","navy",4,30],["chinos","beige",44,9],["jeans","navy",6,33],["shorts","beige",130,5],["joggers","schwarz",9,15],
@@ -112,7 +118,7 @@ function drawn(type, color) {
   return `<svg class="gar" viewBox="0 0 100 100" aria-hidden="true"><g stroke-linejoin="round" stroke-linecap="round">${back ? `<path d="${back}" fill="${fill}" stroke="#2b3338" stroke-width="1.8"/>` : ""}<path d="${body}" fill="${fill}" stroke="#2b3338" stroke-width="1.8"/><path d="${lines}" fill="none" stroke="${det}" stroke-width="1.3"/>${(dots || []).map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="1.500" fill="${det}"/>`).join("")}${sole ? `<path d="${sole}" fill="${type === "sneaker" ? "#fff" : "#4a3a30"}" stroke="#2b3338" stroke-width="1.8"/>` : ""}</g></svg>`;
 }
 // Produktfoto je Typ und Farbe (Quellen: bilder/quellen.html). Fehlt eins, springt die Zeichnung ein, siehe app.js.
-const SLUG = {"weiß":"weiss", "grün":"gruen"};
+const SLUG = {"weiß":"weiss", "grün":"gruen", "dunkelgrün":"dunkelgruen", "türkis":"tuerkis"};
 const photoUrl = (type, color) => { const c = COLORS[color] ? color : "grau"; return `bilder/${type}-${SLUG[c] || c}.webp`; };
 const garment = (type, color) => `<img class="gar" src="${photoUrl(type, color)}" data-t="${type}" data-c="${COLORS[color] ? color : "grau"}" width="440" height="440" alt="" decoding="async" draggable="false">`;
 // Alles, was Stapel, Beispielschränke und Demo-Pässe zeigen, liegt offline bereit

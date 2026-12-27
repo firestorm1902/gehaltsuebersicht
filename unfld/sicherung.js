@@ -20,7 +20,7 @@ function readBackup(text, blank) {
   }
   const own = v => arr(v).filter(x => ids.has(x)), occ = v => has(OCCS, v) ? v : "freizeit";
   const p = obj(r.profile), at = typeof p.lat === "number" && typeof p.lon === "number";
-  S.profile = {name:str(p.name, 30), city:at ? str(p.city, 60) : "", lat:at ? num(p.lat, -90, 90, null) : null, lon:at ? num(p.lon, -180, 180, null) : null, style:has(STYLES, p.style) ? p.style : "minimal"};
+  S.profile = {name:str(p.name, 30), city:at ? str(p.city, 60) : "", lat:at ? num(p.lat, -90, 90, null) : null, lon:at ? num(p.lon, -180, 180, null) : null, style:has(STYLES, p.style) ? p.style : "minimal", gender:p.gender === "w" || p.gender === "m" ? p.gender : ""};
   S.occ = occ(r.occ); S.sound = r.sound !== false; S.ready = true;
   for (const [d, x] of Object.entries(obj(r.plans)).slice(0, 4000)) {
     if (!day(d)) continue; const l = obj(x);
