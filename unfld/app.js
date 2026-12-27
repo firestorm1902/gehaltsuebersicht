@@ -103,11 +103,12 @@ function lookFor(date) {
       p = l.length ? l[pl.idx % l.length] : null;
     }
     r = {p, ctx, w, pl, wash:p && !pl.worn ? p.filter(i => left(i) <= 0) : []};
-    if (d < date) for (const i of p || []) { if (left(i) <= 0) used.set(i.id, (washMax(i) ? wearsLeft(i) - washMax(i) : 0)); used.set(i.id, (used.get(i.id) || 0) + 1); }
+    if (d < date) for (const i of p || []) { if (left(i) <= 0) used.set(i.id, (washMax(i) ? wearsLeft(i) - washMax(i) : -Infinity)); used.set(i.id, (used.get(i.id) || 0) + 1); }
   }
   return {...r, left};
 }
 const inWash = () => S.items.filter(i => wearsLeft(i) <= 0);
+const clean = i => { i.used = 0; delete i.dirty; };
 const wornNow = i => { if (i.last !== today()) { i.wears++; i.used = Math.min(999, (i.used || 0) + 1); } i.last = today(); };
 const washNote = (l, day) => `<div class="note" style="margin:10px 0 12px">${day ? "Bis dahin waschen" : "Vorher waschen"}: ${l.map(i => esc(itemName(i))).join(", ")}</div>`;
 function layout(p, cls) {
@@ -147,8 +148,16 @@ const V = {
     const open = U.q !== null && S.items.length > 0;
     return head() + `<div class="find${open ? " open" : ""}"><h1>Dein Schrank</h1>${open ? `<form class="fbar" data-f="find" role="search">${ico("lupe")}<input type="search" data-c="find" value="${esc(U.q)}" placeholder="Zum Beispiel schwarze Hose" aria-label="Schrank durchsuchen" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button type="button" class="icon" data-a="unfind" aria-label="Suche schließen">${ico("x")}</button></form>` : S.items.length ? `<button class="icon lens" data-a="find" aria-label="Schrank durchsuchen">${ico("lupe")}</button>` : ""}</div>
     ${open ? "" : `<p class="mut" style="margin:4px 0 16px">${S.items.length} ${S.items.length === 1 ? "Teil" : "Teile"}, ${countCombos(S.items)} stimmige Kombinationen</p>
-    <button class="btn main" data-a="add" style="margin-bottom:18px">Teile hinzufügen</button>${washRow()}`}
+    <div class="row" style="margin-bottom:18px;flex-wrap:wrap"><button class="btn main" data-a="add">Teile hinzufügen</button>${S.items.length ? `<button class="btn" data-a="washpick">In die Wäsche</button>` : ""}</div>`}
     ${S.items.length ? chips(cats, U.cat, "cat") + `<div id="hits">${hits()}</div>` : `<p>Hier hängt noch nichts. Am schnellsten geht es mit Wischen: rechts heißt „hab ich“, links heißt „hab ich nicht“.</p>`}`;
+  },
+  wash() {
+    const l = inWash(), drop = U.unfold && !calm(); U.unfold = false;
+    return head() + `<h1>Wäsche</h1><p class="mut" style="margin:4px 0 0" role="status">${l.length ? `${l.length} ${l.length === 1 ? "Teil" : "Teile"} in der Wäsche. ${l.length === 1 ? "Es wird" : "Sie werden"} gerade nicht vorgeschlagen.` : "Gerade ist alles sauber."}</p>
+    ${machine(l, drop)}
+    <div class="stack">${l.length ? `<button class="btn main" data-a="washall">${l.length > 1 ? "Alles gewaschen" : "Gewaschen"}</button>` : ""}<button class="btn${l.length || !S.items.length ? "" : " main"}" data-a="${S.items.length ? "washpick" : "add"}">${S.items.length ? "Teile hineinlegen" : "Teile hinzufügen"}</button></div>
+    ${l.length ? `<div class="sec"><h2>In der Trommel</h2>${l.map(i => `<div class="li" data-k="${i.id}"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${i.used ? i.used + "-mal getragen" : "Von dir hineingelegt"}</span></div><button class="btn out" data-a="washed" data-id="${i.id}" aria-label="${esc(itemName(i))} zurück in den Schrank">In den Schrank</button></div>`).join("")}</div>` : ""}
+    <button class="link" style="margin-top:24px" data-a="washtypes">Tragezahl je Kleidungsart</button>`;
   },
   packen() {
     const t = S.pack;
@@ -175,7 +184,7 @@ const V = {
     <div class="sec" data-k="gap"><h2>Lücke im Schrank</h2>${g.gaps.length ? `<p class="mut sm">Diese Teile passen zu dem, was du schon hast. Secondhand sucht auf Vinted.</p>` + g.gaps.map(x => { const q = `${TYPES[x.type].n.split(" / ")[0]} ${x.color}`; return `<div class="li" style="flex-wrap:wrap"><span class="th">${garment(x.type, x.color)}</span><div class="tx"><h3>${TYPES[x.type].n}, ${x.color}</h3><span class="mut sm">${x.plus} neue ${x.plus === 1 ? "Kombination" : "Kombinationen"}</span></div><div class="row" style="width:100%"><a class="btn main" target="_blank" rel="noopener" href="https://www.vinted.de/catalog?search_text=${encodeURIComponent(q)}">Secondhand</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(q + " nachhaltig fair kaufen")}">Neu und fair</a></div></div>`; }).join("") : `<div class="note">${n ? "Gerade fehlt dir nichts, das viele neue Outfits bringt." : "Fülle zuerst deinen Schrank, dann suchen wir nach Lücken."}</div>`}</div>`;
   }
 };
-const TABS = {heute:"Heute", schrank:"Schrank", packen:"Packen", kreislauf:"Kreislauf"};
+const TABS = {heute:"Heute", schrank:"Schrank", wash:"Wäsche", packen:"Packen", kreislauf:"Kreislauf"};
 const verBtn = () => `<button class="ver" data-a="verlauf">Version ${APP_VERSION}, was ist neu?</button>`;
 function render() {
   const v = $("#view");
@@ -555,8 +564,8 @@ function itemSheet(id, from, side) {
   const i = byId(id); if (!i) return;
   sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i.back && side === "back" ? {photo:i.back} : i)}</div>
   ${i.back ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div>` : ""}
-  <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
-  ${i.used && washMax(i) ? `<button class="btn${wearsLeft(i) ? "" : " main"}" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}
+  <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) || i.dirty ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
+  ${wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
   ${i.material ? factsHtml(i) : ""}
   ${oldItems().includes(i) ? `<div class="note">Seit über 6 Monaten nicht getragen.</div><button class="btn" data-a="keep" data-id="${i.id}">Trotzdem behalten</button>` : ""}
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
@@ -570,12 +579,15 @@ function itemSheet(id, from, side) {
   <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`, {from});
 }
 // ---------- Wäsche ----------
-function washRow() { const n = inWash().length; return n ? `<button class="wx" data-a="wash">${ico("wash")}<span><b>${n} ${n === 1 ? "Teil" : "Teile"} in der Wäsche</b><small>${n === 1 ? "Wird" : "Werden"} gerade nicht vorgeschlagen</small></span></button>` : ""; }
-function washSheet() { sheet("Wäsche", `<div id="ws"></div><button class="link" style="margin-top:20px" data-a="washtypes">Tragezahl je Kleidungsart</button>`); drawWash(); }
-function drawWash() {
-  const l = inWash();
-  $("#ws").innerHTML = l.length ? `${l.map(i => `<div class="li"><span class="th">${pic(i)}</span><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${i.used}-mal getragen</span></div><button class="btn" style="width:auto;flex:none;padding-inline:14px" data-a="washed" data-id="${i.id}" aria-label="${esc(itemName(i))} gewaschen">Gewaschen</button></div>`).join("")}${l.length > 1 ? `<button class="btn main" data-a="washall" style="margin-top:20px">Alles gewaschen</button>` : ""}` : `<p>Gerade ist alles sauber.</p>`;
+// Waschmaschine: bis zu 7 Teile taumeln in der Trommel, beim Waschen dreht sie schnell
+const machine = (l, drop) => `<div class="wm${l.length ? "" : " idle"}${drop ? " drop" : ""}" id="wm" role="img" aria-label="Waschmaschine, ${l.length ? `${l.length} ${l.length === 1 ? "Teil" : "Teile"} in der Trommel` : "leer"}"><i class="fach"></i><i class="knob"></i><i class="led"></i><div class="door"><div class="glass"><div class="spin">${l.slice(0, 7).map((i, n, a) => `<span class="wp" style="--a:${Math.round(360 / a.length * n)}deg;--r:${a.length < 2 ? 12 : a.length < 4 ? 24 : 32}%;--n:${n}"><span>${pic(i)}</span></span>`).join("")}</div><i class="water"></i>${[0,1,2,3,4].map(n => `<i class="bub" style="--n:${n}"></i>`).join("")}</div></div></div>`;
+// Teile aus dem Schrank zum Waschen auswählen
+let wp = null;
+function washPick() {
+  const l = S.items.filter(i => wearsLeft(i) > 0).sort((a, b) => (b.used || 0) - (a.used || 0)); wp = new Set();
+  sheet("In die Wäsche", l.length ? `<p class="mut sm" style="margin-bottom:14px">Tippe alles an, was gewaschen werden soll.</p><div class="grid" style="margin:0">${l.map(i => `<button class="it pickw" data-a="wptog" data-id="${i.id}" aria-pressed="false"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${i.used ? i.used + "-mal getragen" : "Sauber"}</small></span></button>`).join("")}</div><div class="foot"><button class="btn main" id="wpgo" data-a="wpgo" disabled>Teile auswählen</button></div>` : `<p>Alle deine Teile sind schon in der Wäsche.</p>`);
 }
+let washing = 0;
 const washOpts = (now, std, word) => [...new Set([1,2,3,4,5,6,7,8,9,10,15,20,30,0,now,std])].sort((a, b) => (a || 1e3) - (b || 1e3)).map(n => `<option value="${n}"${n === now ? " selected" : ""}>${n ? n + "-mal" : "Ohne Grenze"}${word && n === std ? ` (${word})` : ""}</option>`).join("");
 // Zahl je Kleidungsart, gilt für alle Teile dieser Art ohne eigene Zahl
 function typesSheet(t) { sheet("Tragen bis zur Wäsche", `<div id="wt"></div>`); drawTypes(t); }
@@ -741,11 +753,24 @@ const A = {
   piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id, b.querySelector(".gar,.pic")),
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
   more:b => moreSheet(b.dataset.id),
-  wash:() => washSheet(),
-  washed(b) { const i = byId(b.dataset.id), n = $("#ws"); if (!n) closeSheet(); change(`${itemName(i)} ist wieder sauber`, () => { i.used = 0; }); render(); if (n) { if (inWash().length) { drawWash(); $("#ws .btn").focus(); } else closeSheet(); } },
+  wash:() => go("wash"),
+  washed(b) {
+    const i = byId(b.dataset.id), sh = b.closest(".sheet"), was = !wearsLeft(i); if (sh) closeSheet();
+    change(was ? `${itemName(i)} ist wieder im Schrank` : `${itemName(i)} ist wieder sauber`, () => clean(i));
+    if (sh) render(); else { flip(render); ($("#view .out") || $("#view [data-a=washpick]")).focus({preventScroll:true}); }
+  },
+  washput(b) { const i = byId(b.dataset.id); closeSheet(); change(`${itemName(i)} liegt in der Wäsche`, () => { i.dirty = true; }); render(); },
+  washpick:() => washPick(),
+  wptog(b) { const id = b.dataset.id, on = !wp.has(id), n = (on ? wp.add(id) : wp.delete(id), wp.size), g = $("#wpgo"); b.setAttribute("aria-pressed", on); g.disabled = !n; g.textContent = n ? `${n} ${n === 1 ? "Teil" : "Teile"} in die Wäsche` : "Teile auswählen"; },
+  wpgo() { const n = wp.size; if (!n) return; closeSheet(); change(n === 1 ? "1 Teil liegt in der Wäsche" : `${n} Teile liegen in der Wäsche`, () => { for (const i of S.items) if (wp.has(i.id)) i.dirty = true; }); if (U.tab === "wash") { U.unfold = true; render(); } else go("wash"); },
   washtypes(b) { typesSheet(b.dataset.v); },
   washsame(b) { const t = b.dataset.v; for (const i of S.items) if (i.type === t) delete i.max; save(); render(); drawTypes(t); },
-  washall() { const l = inWash(); closeSheet(); change("Alles wieder sauber im Schrank", () => { for (const i of l) i.used = 0; }); render(); },
+  washall() {
+    if (washing) return; const ids = new Set(inWash().map(i => i.id)), m = $("#wm"), end = () => { washing = 0; change("Alles wieder sauber im Schrank", () => { for (const i of S.items) if (ids.has(i.id)) clean(i); }); render(); };
+    if (calm() || !m) return end();
+    m.classList.add("run"); $("#view [data-a=washall]").textContent = "Wird gewaschen"; $("#view").querySelectorAll(".stack .btn,.out").forEach(x => { x.disabled = true; }); if (m.scrollIntoView) m.scrollIntoView({block:"nearest", behavior:"smooth"});
+    washing = setTimeout(end, 2600);
+  },
   mccol(b) { const k = b.dataset.v, x = mc.cols.indexOf(k); if (x >= 0) mc.cols.splice(x, 1); else mc.cols.push(k); drawMore(); $(`#mc [data-v="${k}"]`).focus(); },
   mcadd() {
     if (!mc) return; if (!mc.cols.length) { const e = $("#mcerr"); e.textContent = "Wähle zuerst mindestens eine Farbe."; e.hidden = false; e.scrollIntoView({block:"nearest"}); return shake($("#mc .sw")); }

@@ -12,6 +12,7 @@ function readBackup(text, blank) {
     if (!has(TYPES, i.type) || !has(COLORS, i.color) || typeof i.id !== "string" || !/^[\w-]{1,40}$/.test(i.id) || ids.has(i.id)) continue;
     const o = {id:i.id, type:i.type, color:i.color, added:day(i.added) || day(f.date) || iso(new Date()), last:day(i.last), wears:int(i.wears, 0, 99999, 0)};
     if (typeof i.used === "number") o.used = int(i.used, 0, 999, 0);
+    if (i.dirty === true) o.dirty = true;
     if (typeof i.max === "number") o.max = int(i.max, 0, 99, 0);
     if (day(i.keep)) o.keep = i.keep;
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (str(i[k])) o[k] = str(i[k]);

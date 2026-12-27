@@ -22,7 +22,8 @@ const WASH = {tee:1, tank:1, longsleeve:1, joggers:1, shirt:2, dress:2, chinos:3
 // Reihenfolge: eigene Zahl des Teils (max), eigene Zahl der Art (S.wash), Vorschlag
 const washType = t => (typeof S === "object" && S.wash && S.wash[t]) ?? WASH[t] ?? 0;
 const washMax = i => i.max ?? washType(i.type);
-const wearsLeft = i => washMax(i) ? Math.max(0, washMax(i) - (i.used || 0)) : Infinity;
+// dirty = von Hand in die Wäsche gelegt, unabhängig von der Tragezahl
+const wearsLeft = i => i.dirty ? 0 : washMax(i) ? Math.max(0, washMax(i) - (i.used || 0)) : Infinity;
 const warmthTarget = t => Math.min(12, Math.max(1.5, 11 - t * .36));
 
 // Bewertet alle Kombinationen und liefert die besten n, die sich voneinander unterscheiden
