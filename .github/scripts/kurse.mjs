@@ -64,8 +64,8 @@ const OV = 'https://api.onvista.de/api/v1';
 const OV_ORDER = ['_LSX', '_LUSG', '_GAT', '_TRO', '_GER', '_BBF', '_QUO', '_FRA', '_STU'];
 const OV_NAME = { _LSX: 'LS Exchange', _LUSG: 'Lang & Schwarz', _GAT: 'Tradegate', _TRO: 'gettex', _GER: 'Xetra', _BBF: 'Baader', _QUO: 'Quotrix', _FRA: 'Frankfurt', _STU: 'Stuttgart' };
 let ovAnfragen = 0;
-async function ov(path) {
-  for (let v = 0; v < 3; v++) {
+async function ov(path, versuche = 3) {
+  for (let v = 0; v < versuche; v++) {
     ovAnfragen++;
     const res = await fetch(OV + path, { headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0 (kurse-job)' }, signal: AbortSignal.timeout(20000) });
     if (res.status === 429) { await sleep(8000 * (v + 1)); continue; }
@@ -95,7 +95,7 @@ async function ovKurs(isin, ids) {
 // Tagesschlusskurse (EUR, gleicher Handelsplatz wie der aktuelle Kurs) – liefert {JJJJ-MM-TT: Kurs}
 async function ovVerlauf(id, notation, ab) {
   const range = Date.now() - Date.parse(ab) > 360 * DAY ? 'Y3' : Date.now() - Date.parse(ab) > 85 * DAY ? 'Y1' : 'M3';
-  const d = await ov(`/instruments/${id}/eod_history?idNotation=${notation}&range=${range}&startDate=${ab}`);
+  const d = await ov(`/instruments/${id}/eod_history?idNotation=${notation}&range=${range}&startDate=${ab}`, 1);
   const out = {};
   const ts = d.datetimeLast || d.datetime || d.date, px = d.last || d.close;
   if (Array.isArray(ts) && Array.isArray(px)) ts.forEach((t, i) => { const ms = typeof t === 'number' ? (t < 1e11 ? t * 1000 : t) : Date.parse(t), v = Number(px[i]); if (ms && v > 0) out[day(ms)] = Number(v.toPrecision(6)); });
@@ -119,8 +119,9 @@ for (const isin of isins) {
 }
 console.log(`onvista: ${Object.keys(ovKurse).length} von ${isins.length} Kursen, ${ovAnfragen} Anfragen.`);
 // 0b) Tagesschlusskurse von onvista (EUR): fehlende Tage seit dem letzten bekannten, neue ISINs ca. 2 Jahre
-let ovVerl = 0;
+let ovVerl = 0, ovFehl = 0;
 for (const isin of isins) {
+  if (ovFehl >= 2) break; // Verlauf gesperrt/fehlerhaft → nicht weiter versuchen, aktuelle Kurse haben Vorrang
   const k = ovKurse[isin]; if (!k || !k._notation) continue;
   const have = verlauf[isin] || {}, tage = Object.keys(have).sort(), letzt = tage[tage.length - 1];
   if (letzt && Date.now() - Date.parse(letzt) < 1.5 * DAY) continue;
@@ -131,7 +132,8 @@ for (const isin of isins) {
     const neu = await ovVerlauf(k._id, k._notation, ab);
     verlauf[isin] = Object.fromEntries(Object.entries(eur ? { ...have, ...neu } : neu).filter(([d]) => d >= day(Date.now() - (TAGE + 30) * DAY)).sort());
     verlaufEur.add(isin); ovVerl++;
-  } catch (e) { console.warn(isin, e.message); }
+    ovFehl = 0;
+  } catch (e) { ovFehl++; console.warn(isin, 'Verlauf:', e.message); }
   await sleep(1500);
 }
 for (const k of Object.values(ovKurse)) { delete k._id; delete k._notation; }
