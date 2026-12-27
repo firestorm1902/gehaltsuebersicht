@@ -107,7 +107,7 @@ details.more>.note{margin-top:4px}
 .hero .hs{font-size:15px}.hero .hs b{font-weight:600}
 .subnav{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--grid);margin:0 0 14px;max-width:360px}
 .subnav button{flex:1;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--text2);font:600 14px var(--g-sans,inherit);padding:0 8px}
-.subnav button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgb(0 0 0 / 0.12)}
+.subnav button[aria-pressed=true]{background:var(--surface);color:var(--g-acc);box-shadow:0 1px 3px rgb(0 0 0 / 0.12),inset 0 -2px 0 var(--g-acc)}
 .tf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.tf>div{min-width:0}@media(max-width:560px){.tf{grid-template-columns:1fr}}
 .tf h3{margin:0 0 4px;font:500 13px var(--g-sans,inherit);color:var(--text2)}
 .tf .poslink{display:flex;width:100%;min-width:0;justify-content:space-between;align-items:center;gap:8px;min-height:40px;border-bottom:1px solid var(--grid);text-align:left}.tf .poslink b{flex:1 1 auto;min-width:0}
@@ -221,7 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.33.0";
+const VERSION = "1.33.1";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
