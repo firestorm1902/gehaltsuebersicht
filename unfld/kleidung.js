@@ -33,7 +33,7 @@ const CATS = {top:"Oberteile", bottom:"Unterteile", dress:"Kleider", layer:"Dar�
 const COLORS = {
   schwarz:{x:"#2c2f33",h:null}, anthrazit:{x:"#4b5054",h:null,s:"grau"}, grau:{x:"#a3a7a8",h:null}, hellgrau:{x:"#d2d5d6",h:null}, "weiß":{x:"#fbfaf6",h:null}, creme:{x:"#f1e7d0",h:null,s:"weiß beige"}, beige:{x:"#dccbb0",h:null},
   camel:{x:"#bd8e58",h:null,s:"braun"}, taupe:{x:"#9b8a7b",h:null,s:"braun"}, braun:{x:"#7d5a42",h:null}, khaki:{x:"#938c68",h:null,s:"grün"}, oliv:{x:"#666840",h:null,s:"grün"}, "dunkelgrün":{x:"#25493a",h:150}, "grün":{x:"#4f7a5e",h:140},
-  salbei:{x:"#a9c4a6",h:120,s:"grün"}, mint:{x:"#b8dfcb",h:150,s:"grün"}, "türkis":{x:"#56adb0",h:182,s:"blau grün"}, petrol:{x:"#1f5b68",h:191,s:"blau grün"}, navy:{x:"#26344f",h:null,s:"dunkelblau"}, blau:{x:"#3563a5",h:215}, denim:{x:"#7c9dbd",h:null,s:"blau"},
+  salbei:{x:"#a9c4a6",h:120,s:"hellgrün"}, mint:{x:"#b8dfcb",h:150,s:"grün"}, "türkis":{x:"#56adb0",h:182,s:"blau grün"}, petrol:{x:"#1f5b68",h:191,s:"blau grün"}, navy:{x:"#26344f",h:null,s:"dunkelblau"}, blau:{x:"#3563a5",h:215}, denim:{x:"#7c9dbd",h:null,s:"blau"},
   hellblau:{x:"#bdd3e6",h:210}, flieder:{x:"#c6b5da",h:268,s:"lila"}, lila:{x:"#8f7aa8",h:270}, aubergine:{x:"#4f2c47",h:314,s:"lila"}, bordeaux:{x:"#6d2433",h:348,s:"weinrot"}, rot:{x:"#b8433f",h:5}, pink:{x:"#d14e88",h:333},
   altrosa:{x:"#c08b8e",h:357}, rosa:{x:"#e6b9bb",h:355}, koralle:{x:"#e77f6d",h:9,s:"orange"}, terrakotta:{x:"#c5764f",h:20,s:"orange"}, orange:{x:"#dd7d32",h:26}, senf:{x:"#c0902d",h:40,s:"gelb"}, gelb:{x:"#e3bd57",h:45}
 };

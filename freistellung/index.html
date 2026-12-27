@@ -17,13 +17,13 @@
       --success: #10b981;
       --warning: #f59e0b;
       --danger: #ef4444;
-      --border: #e2e8f0;
+      --border: rgb(15 23 42 / 0.1);
       --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
       --radius: 16px;
       /* zusätzliche Farben, damit Hell/Dunkel umschaltbar ist */
       --subtle: #f8fafc;
       --soft-bg: #f8fbff;
-      --soft-border: #dbeafe;
+      --soft-border: rgb(59 130 246 / 0.2);
       --navy: #1e3a8a;
       --teal: #0f766e;
       --sky: #0369a1;
@@ -70,7 +70,8 @@
     }
 
     .header-title {
-      flex: 1 1 280px;
+      flex: 1 1 min(280px, 100%);
+      min-width: 0;
     }
 
     .header-top h1 {
@@ -78,6 +79,7 @@
       font-weight: 700;
       letter-spacing: -0.02em;
       line-height: 1.2;
+      overflow-wrap: break-word;
     }
 
     .header-top p {
@@ -668,7 +670,7 @@
     .calc-result-row.highlight {
       font-weight: 700;
       color: #1e3a8a;
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid var(--border);
       margin-top: 4px;
       padding-top: 6px;
       font-size: 0.92rem;
@@ -855,7 +857,10 @@
 
       .control-item select {
         width: 100%;
+        min-width: 0;
       }
+      .control-item { flex-wrap: wrap; }
+      .control-item:has(#filingSelect) { flex-basis: 100%; }
 
       .table-wrap {
         display: none;
@@ -927,7 +932,7 @@
         --bg: #0b1120; --card: #151c2c; --text: #e2e8f0; --muted: #94a3b8;
         --primary: #3b82f6; --primary-hover: #2563eb; --primary-soft: rgba(59,130,246,.15);
         --success: #34d399; --warning: #fbbf24; --danger: #f87171;
-        --border: #263247; --shadow: 0 4px 16px rgba(0,0,0,.35);
+        --border: rgb(255 255 255 / 0.1); --shadow: 0 4px 16px rgba(0,0,0,.35);
         --subtle: #111827; --soft-bg: rgba(59,130,246,.08); --soft-border: rgba(96,165,250,.28);
         --navy: #93c5fd; --teal: #5eead4; --sky: #7dd3fc; --track: #2b3648; --plus: #34d399; --minus: #f87171;
       }
@@ -1026,13 +1031,13 @@
 ['#modalBackdrop', '#moveBackdrop'].forEach(id => APPFX.overlay(id, { panel: '.modal', open: el => el.classList.contains('open'), close: el => el.classList.remove('open') }));
 // Esc schließt den offenen Dialog (auch für „vom Rand wischen“)
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop.open').forEach(b => b.classList.remove('open')); });</script>
-<script>const APP_VERSION = "14.13.0"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "14.13.1"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
     <div class="container header-top">
       <div class="header-title">
-        <h1>Freistellungsaufträge &amp; Zinsrechner <span id="appVersion" style="display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:4px 9px;border-radius:99px;vertical-align:middle;margin-left:8px;background:rgba(255,255,255,.18);color:inherit"></span></h1>
+        <h1>Freistellungs&shy;aufträge &amp; Zinsrechner <span id="appVersion" style="display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:4px 9px;border-radius:99px;vertical-align:middle;margin-left:8px;background:rgba(255,255,255,.18);color:inherit"></span></h1>
         <p>Sparer-Pauschbetrag aufteilen &amp; Jahresend-Zinsen je Konto prognostizieren</p>
       </div>
       <div class="controls-bar">

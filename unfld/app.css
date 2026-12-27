@@ -207,7 +207,11 @@ img.gar{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2px 3px rgb
 .fr>*{position:absolute;width:26px;height:26px;border:0 solid #fff;filter:drop-shadow(0 0 1px rgb(0 0 0 / .6))}
 .fr>:nth-child(1){left:0;top:0;border-width:5px 0 0 5px}.fr>:nth-child(2){right:0;bottom:0;border-width:0 5px 5px 0}.fr>:nth-child(3){right:0;top:0;border-width:5px 5px 0 0}.fr>:nth-child(4){left:0;bottom:0;border-width:0 0 5px 5px}
 .fr>:focus-visible{outline:3px solid var(--sage);outline-offset:0}
-.bgs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0 -6px;min-height:48px}.bgs button{position:relative;width:48px;height:48px;display:grid;place-items:center}.bgs i{width:34px;height:34px;border-radius:50%;border:1px solid var(--field)}.bgs svg{position:absolute;right:1px;top:1px;width:18px;height:18px;padding:3px;border-radius:50%;background:var(--fir);fill:none;stroke:var(--on);stroke-width:3;stroke-linecap:round}
+.bgs{display:flex;gap:4px;margin:4px -20px 0;padding:0 14px;min-height:48px;overflow-x:auto;scrollbar-width:none}.bgs::-webkit-scrollbar{display:none}.bgs button{position:relative;flex:none;width:48px;height:48px;display:grid;place-items:center}.bgs i{width:34px;height:34px;border-radius:50%;border:1px solid var(--field)}.bgs svg{position:absolute;right:1px;top:1px;width:18px;height:18px;padding:3px;border-radius:50%;background:var(--fir);fill:none;stroke:var(--on);stroke-width:3;stroke-linecap:round}
+.plist{grid-column:1/-1;position:relative;max-height:228px;overflow:hidden auto;overscroll-behavior:contain;border:1px solid var(--field);border-radius:10px;background:var(--on);padding:4px}.plist[hidden]{display:none}
+.plist button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 10px;border-radius:7px;text-align:left}.plist button.on{background:var(--sage-l)}.plist span{flex:1}.plist i{width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--field)}.plist p{padding:10px}
+.field [data-c=pick]{padding-right:34px;text-overflow:ellipsis;background:var(--on) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23232d30' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/18px}
+.field:has([data-c=pick]){scroll-margin-top:12px}.sheet:has(.plist:not([hidden])){padding-bottom:70vh}
 input[type=range]{width:100%;accent-color:var(--fir);height:32px}
 /* Button-Zustände */
 .btn{position:relative;transition:transform .18s var(--ease-s)}
