@@ -675,7 +675,7 @@ let tn = null, preps = new Map();
 async function tintUrl(src, color) {
   let t = preps.get(src);
   if (!t) { const img = new Image(); img.src = src; await img.decode(); const c = document.createElement("canvas"), x = c.getContext("2d", {willReadFrequently:true}); c.width = img.naturalWidth; c.height = img.naturalHeight; x.drawImage(img, 0, 0); t = {c, x, p:tintPrep(x.getImageData(0, 0, c.width, c.height).data), url:{}}; preps.set(src, t); }
-  if (!t.url[color]) { t.x.putImageData(new ImageData(tint(t.p, COLORS[color].x), t.c.width, t.c.height), 0, 0); t.url[color] = t.c.toDataURL("image/webp", .85); }
+  if (!t.url[color]) { t.x.putImageData(new ImageData(tint(t.p, color[0] === "#" ? color : COLORS[color].x), t.c.width, t.c.height), 0, 0); t.url[color] = t.c.toDataURL("image/webp", .85); }
   return t.url[color];
 }
 // Alle Fotos eines Teils in der Farbe
@@ -687,17 +687,18 @@ async function tintShow(i, color) {
   const t = preps.get(i.photo), e = $("#over .tfull"); if (e) e.hidden = !(t && t.p.full);
 }
 const TINT_FULL = `<p class="note tfull" role="status" hidden>Bei diesem Foto ist der Hintergrund noch da, er färbt sich mit. Nimm es besser neu auf und entferne den Hintergrund.</p>`;
-const tintEnd = () => { tn = null; tintNo++; preps.clear(); };
+const tintEnd = () => { stopCam(); tn = null; tintNo++; preps.clear(); };
 const TINT_TIP = "Muster und Aufdrucke in anderen Farben bleiben, wie sie sind.";
 function tintSheet(id) {
   const i = byId(id); if (!i || !i.photo) return;
-  sheet("Foto einfärben", `<div class="stack" id="tn" style="gap:16px"></div>`, {onClose:tintEnd}); tn = {id, col:null}; drawTint();
+  sheet("Foto einfärben", `<div class="stack" id="tn" style="gap:16px"></div>`, {onClose:tintEnd}); tn = {id, col:null, hex:null, mode:"farben"}; drawTint();
 }
 function drawTint() {
   const i = byId(tn.id), old = $("#tn .hero .pic"), hell = old ? old.classList.contains("hell") : isLight(i.color), src = old ? old.src : i.photo;
-  $("#tn").innerHTML = `<div class="hero"><img class="pic${hell ? " hell" : ""}" src="${esc(src)}" alt="Vorschau"></div>${TINT_FULL}${swatches("tncol", Object.keys(COLORS), tn.col ? [tn.col] : []).replace("Farben, mehrere möglich", "Neue Farbe")}
-  <p class="sm mut" role="status">${tn.col ? `Gewählt: ${tn.col}. ` : "Wähle die neue Farbe. "}${TINT_TIP}</p>
+  $("#tn").innerHTML = `<div class="hero"><img class="pic${hell ? " hell" : ""}" src="${esc(src)}" alt="Vorschau"><canvas class="pic" id="tnlive" role="img" aria-label="Vorschau" hidden></canvas></div>${TINT_FULL}${chips(WAYS, tn.mode, "tnway")}${wayHtml()}
+  <p class="sm now" id="tnnow">${nowHtml()}</p><p class="sm mut">${TINT_TIP}</p>
   <button class="btn main" data-a="tnsave"${tn.col ? "" : " disabled"}>Übernehmen</button><button class="btn" data-a="more" data-id="${i.id}">Lieber als weiteres Teil hinzufügen</button>`;
+  if (tn.hex) { tn.shown = null; setHex(tn.hex); } wayStart();
 }
 // Dasselbe Teil in weiteren Farben. Ein eigenes Foto wird auf Wunsch mit eingefärbt.
 let mc = null;
@@ -855,12 +856,14 @@ const A = {
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
   more:b => moreSheet(b.dataset.id),
   tint:b => tintSheet(b.dataset.id),
-  tncol(b) { tn.col = b.dataset.v; drawTint(); $(`#tn [data-v="${tn.col}"]`).focus({preventScroll:true}); tintShow(byId(tn.id), tn.col); },
+  tnway(b) { if (tn.mode === b.dataset.v) return; stopCam(); tn.mode = b.dataset.v; drawTint(); $(`#tn [data-a=tnway][data-v="${tn.mode}"]`).focus({preventScroll:true}); },
+  camhold() { stopCam(); buzz(20); tn.mode = "frei"; drawTint(); $("#mix").focus({preventScroll:true}); },
+  tncol(b) { tn.hex = null; tn.col = b.dataset.v; drawTint(); $(`#tn [data-v="${tn.col}"]`).focus({preventScroll:true}); tintShow(byId(tn.id), tn.col); },
   async tnsave(b) {
-    const me = tn, i = byId(tn.id), color = tn.col; if (!color || b.disabled) return; b.disabled = true; let o;
-    try { o = await tintBoth(i, color); } catch (e) { if (tn === me) drawTint(); return toast("Das Foto lässt sich gerade nicht einfärben."); }
+    const me = tn, i = byId(tn.id), color = tn.col, want = tn.hex || color; if (!color || b.disabled) return; b.disabled = true; stopCam(); let o;
+    try { o = await tintBoth(i, want); } catch (e) { if (tn === me) drawTint(); return toast("Das Foto lässt sich gerade nicht einfärben."); }
     if (tn !== me) return; const old = JSON.stringify(S); Object.assign(i, o, {color}); if (!save()) { S = JSON.parse(old); return drawTint(); }
-    closeSheet(); render(); toast(`Dein Teil ist jetzt ${color}`, () => { S = JSON.parse(old); save(); flip(render); });
+    closeSheet(); render(); toast(want === color ? `Dein Teil ist jetzt ${color}` : "Dein Teil hat jetzt deine eigene Farbe", () => { S = JSON.parse(old); save(); flip(render); });
   },
   wash:() => go("wash"),
   washed(b) {
@@ -998,6 +1001,7 @@ document.addEventListener("invalid", e => shake(e.target), true);
 document.addEventListener("change", e => {
   const el = e.target, c = el.dataset.c;
   if (c === "file" && el.files[0]) gotFile(el.files[0]);
+  if (c === "pipfile" && el.files[0] && tn) { pipStart(el.files[0]); el.value = ""; }
   if (c === "calfile" && el.files[0]) { gotCal(el.files[0]); el.value = ""; }
   if (c === "bkfile" && el.files[0]) { gotBackup(el.files[0]); el.value = ""; }
   if (el.matches(".tgl")) buzz(8);
