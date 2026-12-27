@@ -1,6 +1,7 @@
 // Versionsverlauf, neueste zuerst. Der oberste Eintrag ist die App-Version. Dieselbe Nummer gehört in sw.js (CACHE).
 "use strict";
 const VERLAUF = [
+  {v:"0.9.0", d:"2026-12-27", t:["Tragen bis zur Wäsche: ein T-Shirt 1-mal, ein Pulli 4-mal, eine Jeans 6-mal. Die Zahl lässt sich bei jedem Teil ändern", "Teile in der Wäsche werden nicht mehr vorgeschlagen. Mit „Gewaschen“ hängen sie wieder im Schrank", "Die Wochenplanung zählt mit und sagt, was bis dahin gewaschen sein muss"]},
   {v:"0.8.0", d:"2026-12-26", t:["Suche im Schrank nach Art, Farbe, Name oder Marke", "Teile wachsen aus dem Schrank in ihre Detailansicht und zurück", "Im Kreislauf nach links wischen: Verkaufen oder Behalten", "Federnde Schalter", "Der graue Knopf bei „Weitere Farben“ sagt, was noch fehlt"]},
   {v:"0.7.0", d:"2026-12-22", t:["Beim Wischen lassen sich alle 15 Farben wählen", "Jedes Teil lässt sich in weiteren Farben oder doppelt hinzufügen"]},
   {v:"0.6.0", d:"2026-12-22", t:["Schrank als Datei sichern und auf jedem Gerät wieder laden"]},
