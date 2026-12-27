@@ -386,11 +386,12 @@ function showDpp(id) {
 
 // Foto: Freistellen direkt auf dem Gerät
 let ph = null;
-function photo(target, sell) {
-  ph = {target:target || null, sell, tol:38, cut:true, auto:true, picks:[], rubs:[], hist:[], tool:"farbe", pen:32, own:false};
-  sheet("Foto aufnehmen", `<div class="stack" id="ph"><p>Leg das Teil flach auf einen ruhigen, einfarbigen Untergrund. Den Hintergrund entfernen wir direkt auf deinem Gerät.</p>
+// back = Rückseite eines vorhandenen Teils (Feld back), sonst das Hauptfoto (Feld photo)
+function photo(target, sell, back) {
+  const me = {target:target || null, sell, back:!!back, tol:38, cut:true, auto:true, picks:[], rubs:[], hist:[], tool:"farbe", pen:32, own:false};
+  sheet(back ? "Rückseite aufnehmen" : "Foto aufnehmen", `<div class="stack" id="ph"><p>${back === "neu" ? "Die Vorderseite ist gespeichert. " : ""}${back ? "Dreh dein Teil um. " : ""}Leg das Teil flach auf einen ruhigen, einfarbigen Untergrund. Den Hintergrund entfernen wir direkt auf deinem Gerät.</p>
   <label class="btn main">Kamera öffnen<input type="file" accept="image/*" capture="environment" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label>
-  <label class="btn">Aus Fotos wählen<input type="file" accept="image/*" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" role="alert" hidden></p></div>`, {onClose() { ph = pf = null; }});
+  <label class="btn">Aus Fotos wählen<input type="file" accept="image/*" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" role="alert" hidden></p></div>`, {onClose() { ph = pf = null; }}); ph = me;
 }
 // Größer nur dort, wo der Browser platzsparendes WebP schreiben kann (Safari nicht)
 const PHOTO_MAX = document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp") ? 640 : 420;
@@ -441,7 +442,7 @@ function cutStep() {
   <label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="cut"${ph.cut ? " checked" : ""}><span>Hintergrund entfernen</span></label>
   <div id="phbg" class="stack"${ph.cut ? "" : " hidden"}><p class="sm mut" id="phtip" role="status"></p><label class="field" data-for="farbe">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label><div data-for="farbe"><h3>Hintergrundfarben</h3><div class="bgs" id="phcols"></div></div>
   <label class="field" data-for="rub">Größe<input type="range" min="8" max="90" value="${ph.pen}" data-c="pen"></label></div>
-  ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button><p class="err" role="alert" hidden></p>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse" value="${esc(o.name)}"></label><div class="two">${pickField("type", "Art", o.type || "tee")}${pickField("color", "Farbe", o.color || "grau")}<div class="plist" id="plist" role="listbox" hidden></div></div><button class="btn main">In meinen Schrank</button><p class="err" role="alert" hidden></p></form>`}`;
+  ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button><p class="err" role="alert" hidden></p>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse" value="${esc(o.name)}"></label><div class="two">${pickField("type", "Art", o.type || "tee")}${pickField("color", "Farbe", o.color || "grau")}<div class="plist" id="plist" role="listbox" hidden></div></div><button class="btn main">In meinen Schrank</button><button class="btn" value="back">Speichern und Rückseite aufnehmen</button><p class="err" role="alert" hidden></p></form>`}`;
   $("#phimg").onclick = pickBg; rubTool(); drawCut();
 }
 const TIPS = {farbe:"Tippe im Foto auf alles, was noch weg soll.", rub:"Wische im Foto über alles, was weg soll."};
@@ -548,9 +549,10 @@ function phUrl() {
 function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) { const n = parseInt(COLORS[k].x.slice(1), 16), e = (r - (n >> 16)) ** 2 + (g - (n >> 8 & 255)) ** 2 + (b - (n & 255)) ** 2; if (e < d) { d = e; best = k; } } return best; }
 
 // ---------- Einzelnes Teil ----------
-function itemSheet(id, from) {
+function itemSheet(id, from, side) {
   const i = byId(id); if (!i) return;
-  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i)}</div>
+  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i.back && side === "back" ? {photo:i.back} : i)}</div>
+  ${i.back ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div>` : ""}
   <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
   ${i.used && washMax(i) ? `<button class="btn${wearsLeft(i) ? "" : " main"}" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}
   ${i.material ? factsHtml(i) : ""}
@@ -559,7 +561,9 @@ function itemSheet(id, from) {
   <label class="field">Tragen bis zur Wäsche<select data-c="washmax" data-id="${i.id}">${[...new Set([1,2,3,4,5,6,7,8,9,10,15,20,30,0,washMax(i)])].map(n => `<option value="${n}"${n === washMax(i) ? " selected" : ""}>${n ? n + "-mal" : "Ohne Grenze"}${n === (WASH[i.type] || 0) ? " (Vorschlag)" : ""}</option>`).join("")}</select></label>
   <button class="btn main" data-a="restyle" data-id="${i.id}">Outfit damit zeigen</button>
   <button class="btn" data-a="more" data-id="${i.id}">In weiterer Farbe hinzufügen</button>
-  <div class="row"><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button><button class="btn" data-a="itemphoto" data-id="${i.id}">${i.photo ? "Foto ersetzen" : "Foto ergänzen"}</button></div>
+  ${i.photo ? `<div class="row"><button class="btn" data-a="itemphoto" data-id="${i.id}">${i.back ? "Vorderseite" : "Foto"} ersetzen</button><button class="btn" data-a="backphoto" data-id="${i.id}">Rückseite ${i.back ? "ersetzen" : "ergänzen"}</button></div><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button>`
+    : `<div class="row"><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button><button class="btn" data-a="itemphoto" data-id="${i.id}">Foto ergänzen</button></div>`}
+  ${i.back ? `<button class="link" style="justify-self:center" data-a="backdel" data-id="${i.id}">Rückseite entfernen</button>` : ""}
   <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`, {from});
 }
 // ---------- Wäsche ----------
@@ -604,7 +608,7 @@ function sellSheet(id) {
   const i = byId(id); if (!i) return;
   ls = {id, brand:i.brand || "", size:"", cond:"sehrgut"};
   const l = listing(i, ls);
-  sheet("Inserat für Vinted", `<div class="stack" style="gap:16px">${i.photo ? `<div class="shot" id="lsimg"><img alt="Bild für das Inserat"><div class="stack"><button class="btn" data-a="imgsave">Bild speichern</button><button class="btn" data-a="imgshare" hidden>Bild teilen</button></div></div>`
+  sheet("Inserat für Vinted", `<div class="stack" style="gap:16px">${i.photo ? `<div class="shot" id="lsimg"><img alt="Bild für das Inserat">${i.back ? `<img alt="Rückseite für das Inserat">` : ""}<div class="stack"><button class="btn" data-a="imgsave">${i.back ? "Bilder" : "Bild"} speichern</button><button class="btn" data-a="imgshare" hidden>${i.back ? "Bilder" : "Bild"} teilen</button></div></div>`
     : `<div class="hero" style="height:150px">${pic(i)}</div><div class="note" id="lsimg">Das ist nur ein Beispielbild. Für dein Inserat brauchst du ein eigenes Foto.<br><button class="link" data-a="itemphoto" data-id="${id}">Foto aufnehmen</button></div>`}
   <div class="two"><label class="field">Marke<input data-c="ls" name="brand" maxlength="40" value="${esc(ls.brand)}"></label><label class="field">Größe<input data-c="ls" name="size" maxlength="12"></label></div>
   <div class="two"><label class="field">Zustand<select data-c="ls" name="cond">${opts(CONDS, ls.cond)}</select></label><label class="field">Preis in €<input id="lsp" type="number" inputmode="numeric" min="1" max="9999" value="${priceFor(i, ls.cond)}"></label></div>
@@ -618,13 +622,16 @@ function sellSheet(id) {
 // Inseratsbild: eigenes Foto mittig auf weißem Quadrat, als JPEG
 async function shot(i, me) {
   try {
-    const img = new Image(); img.src = i.photo; await img.decode();
-    const n = 1080, c = document.createElement("canvas"), x = c.getContext("2d"), k = n * .9 / Math.max(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
-    c.width = c.height = n; x.fillStyle = "#fff"; x.fillRect(0, 0, n, n); x.imageSmoothingQuality = "high"; x.drawImage(img, (n - w) / 2, (n - h) / 2, w, h);
-    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", .9)); if (!blob || ls !== me || !$("#lsimg img")) return;
-    me.file = new File([blob], `unfld-${itemName(i).toLowerCase().replace(/[^a-z0-9äöüß]+/g, "-").replace(/^-|-$/g, "") || "teil"}.jpg`, {type:"image/jpeg"});
-    const u = URL.createObjectURL(blob), im = $("#lsimg img"); im.onload = im.onerror = () => URL.revokeObjectURL(u); im.src = u;
-    $("[data-a=imgshare]").hidden = !(navigator.canShare && navigator.canShare({files:[me.file]}));
+    const files = [], n = 1080, name = itemName(i).toLowerCase().replace(/[^a-z0-9äöüß]+/g, "-").replace(/^-|-$/g, "") || "teil";
+    for (const [no, src] of [i.photo, i.back].filter(Boolean).entries()) {
+      const img = new Image(); img.src = src; await img.decode();
+      const c = document.createElement("canvas"), x = c.getContext("2d"), k = n * .9 / Math.max(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+      c.width = c.height = n; x.fillStyle = "#fff"; x.fillRect(0, 0, n, n); x.imageSmoothingQuality = "high"; x.drawImage(img, (n - w) / 2, (n - h) / 2, w, h);
+      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", .9)), im = document.querySelectorAll("#lsimg img")[no]; if (!blob || ls !== me || !im) return;
+      files.push(new File([blob], `unfld-${name}${no ? "-rueckseite" : ""}.jpg`, {type:"image/jpeg"}));
+      const u = URL.createObjectURL(blob); im.onload = im.onerror = () => URL.revokeObjectURL(u); im.src = u;
+    }
+    me.files = files; $("[data-a=imgshare]").hidden = !(navigator.canShare && navigator.canShare({files}));
   } catch (e) { toast("Das Bild lässt sich nicht aufbereiten."); }
 }
 
@@ -738,6 +745,15 @@ const A = {
   find() { U.q = ""; U.cat = "alle"; render(); const f = $(".fbar"); f.querySelector("input").focus({preventScroll:true}); if (calm()) return; const w = f.offsetWidth - 44, o = {duration:320, easing:"cubic-bezier(.22,1,.36,1)"}; f.animate([{clipPath:`inset(0 0 0 ${w}px round 24px)`}, {clipPath:"inset(0 round 24px)"}], o); f.querySelector("svg").animate([{transform:`translateX(${w}px)`}, {transform:"none"}], o); },
   unfind() { U.q = null; render(); const l = $(".lens"); if (!l) return; l.focus({preventScroll:true}); if (!calm()) l.animate([{transform:`translateX(${-($(".find").offsetWidth - 44)}px)`}, {transform:"none"}], {duration:320, easing:"cubic-bezier(.22,1,.36,1)"}); },
   findall() { U.cat = "alle"; render(); },
+  backphoto:b => photo(b.dataset.id, false, true),
+  backdel(b) { const i = byId(b.dataset.id); closeSheet(); change("Rückseite entfernt", () => { delete i.back; }); render(); },
+  // Teil umdrehen
+  side(b) {
+    const i = byId(b.dataset.id), im = $("#over .hero .pic"), src = i[b.dataset.v]; if (!im || im.getAttribute("src") === src) return;
+    document.querySelectorAll("#sides .chip").forEach(x => x.setAttribute("aria-pressed", x === b)); buzz(8);
+    if (calm()) { im.src = src; return; }
+    im.getAnimations().forEach(a => a.cancel()); im.animate([{transform:"none"}, {transform:"scaleX(0)"}], {duration:130, easing:"ease-in"}).onfinish = () => { im.src = src; im.animate([{transform:"scaleX(0)"}, {transform:"none"}], {duration:240, easing:"cubic-bezier(.22,1,.36,1)"}); };
+  },
   cat(b) { U.cat = b.dataset.v; render(); }, add:addSheet, swipe:() => swipe(false), scan, photo:() => photo(),
   verlauf() {
     sheet("Versionsverlauf", `<div class="stack"><p class="mut">Neue Versionen lädt die App von selbst.</p><button class="btn" data-a="updcheck">Nach Update suchen</button>
@@ -755,8 +771,8 @@ const A = {
     U.sim = null; U.day = 0; U.cat = "alle"; closeSheet(); keep(); go("schrank"); loadWeather(); toast("Sicherung geladen", back);
   },
   cal:() => calSheet(), calclear() { setCal("Kalender entfernt", () => { S.cal = null; }); },
-  imgsave() { if (!ls || !ls.file) return; download(ls.file); toast("Bild gespeichert"); },
-  async imgshare() { if (!ls || !ls.file) return; try { await navigator.share({files:[ls.file], title:$("#lst").value}); } catch (e) { if (e.name !== "AbortError") toast("Teilen klappt hier nicht. Speichere das Bild stattdessen."); } },
+  imgsave() { if (!ls || !ls.files) return; ls.files.forEach(download); toast(ls.files.length > 1 ? "2 Bilder gespeichert" : "Bild gespeichert"); },
+  async imgshare() { if (!ls || !ls.files) return; try { await navigator.share({files:ls.files, title:$("#lst").value}); } catch (e) { if (e.name !== "AbortError") toast("Teilen klappt hier nicht. Speichere das Bild stattdessen."); } },
   weather() { const w = U.sim || {temp:Math.round(dayWeather(addDays(today(), U.day)).temp), wet:dayWeather(addDays(today(), U.day)).wet}; sheet("Wetter ausprobieren", `<form data-f="sim" class="stack" style="gap:18px"><p>Stell ein Wetter ein und sieh, wie sich dein Outfit ändert.</p><label class="field"><span>Gefühlt <output id="simt">${w.temp}</output> °C</span><input type="range" name="temp" min="-8" max="34" value="${w.temp}" data-c="simt"></label><label class="chk"><input class="tgl" type="checkbox" role="switch" name="wet"${w.wet ? " checked" : ""}><span>Es regnet</span></label><button class="btn main">Outfit anpassen</button><button type="button" class="btn" data-a="real">Echtes Wetter nutzen</button></form>`); },
   real() { U.sim = null; closeSheet(); clearOpen(); if (S.profile.lat === null) { toast("Trag im Profil deinen Ort ein."); render(); } else { U.unfold = true; render(); loadWeather(); } },
   swcol(b) { if (sw.m.fly) return; const k = b.dataset.v, i = sw.cols.indexOf(k); if (i >= 0) sw.cols.splice(i, 1); else sw.cols.push(k); if (!sw.cols.length) sw.cols = [k]; drawCard(); $(`#sw [data-v="${k}"]`).focus(); },
@@ -774,7 +790,7 @@ const A = {
   phundo() { const h = ph.hist.pop(); if (!h) return; Object.assign(ph, h); $("#ph [data-c=tol]").value = ph.tol; buzz(8); drawCut(); },
   pick(b) { if (pf) choosePick(b.dataset.v); },
   phuncol(b) { phMark(); if (b.dataset.v === "auto") ph.auto = false; else ph.picks.splice(+b.dataset.v, 1); drawCut(); },
-  phsave() { const t = byId(ph.target), sell = ph.sell, url = t && phUrl(); if (!url) return; const old = t.photo; t.photo = url; if (!save()) { t.photo = old; return; } render(); sell ? sellSheet(t.id) : itemSheet(t.id); },
+  phsave() { const t = byId(ph.target), sell = ph.sell, url = t && phUrl(); if (!url) return; const k = ph.back ? "back" : "photo", old = t[k]; t[k] = url; if (!save()) { if (old) t[k] = old; else delete t[k]; return; } render(); sell ? sellSheet(t.id) : itemSheet(t.id, null, k); },
   async copy(b) { const t = $("#lst").value + "\n\n" + $("#lsx").value; try { await navigator.clipboard.writeText(t); buzz(15); b.classList.add("ok"); $("#copied").textContent = "Titel und Beschreibung kopiert"; clearTimeout(b.t); b.t = setTimeout(() => { b.classList.remove("ok"); const c = $("#copied"); if (c) c.textContent = ""; }, 1800); } catch (e) { $("#lsx").select(); toast("Kopieren blockiert. Der Text ist markiert, kopiere ihn von Hand."); } },
   sold(b) {
     const id = b.dataset.id, price = Math.max(0, Math.round(+$("#lsp").value) || 0); closeSheet(); if (U.tab !== "kreislauf") go("kreislauf");
@@ -843,7 +859,7 @@ document.addEventListener("submit", async e => {
     U.day = Math.max(0, Math.min(6, daysBetween(today(), e.date)));
     setCal(calOcc(e.title) ? `Eingetragen, Anlass: ${OCCS[calOcc(e.title)][0]}` : "Eingetragen. Den Anlass wählst du selbst.", () => { S.cal = {events:[...(S.cal && !S.cal.demo ? S.cal.events : []), e]}; });
   }
-  if (k === "photo") { const url = phUrl(); if (!url) return; const i = addItem({type:f.elements.type.value, color:f.elements.color.value, name:f.elements.name.value.trim() || undefined, photo:url}); if (!save()) { S.items = S.items.filter(x => x !== i); return; } closeSheet(); go("schrank"); toast("Dein Teil hängt jetzt im Schrank"); }
+  if (k === "photo") { const url = phUrl(); if (!url) return; const i = addItem({type:f.elements.type.value, color:f.elements.color.value, name:f.elements.name.value.trim() || undefined, photo:url}); if (!save()) { S.items = S.items.filter(x => x !== i); return; } if (e.submitter?.value === "back") { render(); return photo(i.id, false, "neu"); } closeSheet(); go("schrank"); toast("Dein Teil hängt jetzt im Schrank"); }
   if (k === "pack") { busy(btn, true); await makePack(f, t => err(t, f.elements.dest), () => success(btn)); if (btn.isConnected) busy(btn, false); }
   if (k === "profile") {
     const city = f.elements.city.value.trim(), p = {...S.profile, name:f.elements.name.value.trim(), style:f.elements.style.value}; if (f.elements.gender) p.gender = f.elements.gender.value === "alle" ? "" : f.elements.gender.value;

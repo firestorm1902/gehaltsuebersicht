@@ -15,7 +15,8 @@ function readBackup(text, blank) {
     if (typeof i.max === "number") o.max = int(i.max, 0, 99, 0);
     if (day(i.keep)) o.keep = i.keep;
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (str(i[k])) o[k] = str(i[k]);
-    if (typeof i.photo === "string" && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(i.photo)) o.photo = i.photo;
+    for (const k of ["photo", "back"]) if (typeof i[k] === "string" && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(i[k])) o[k] = i[k];
+    if (!o.photo) delete o.back;
     ids.add(o.id); S.items.push(o);
   }
   const own = v => arr(v).filter(x => ids.has(x)), occ = v => has(OCCS, v) ? v : "freizeit";
