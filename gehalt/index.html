@@ -93,7 +93,7 @@ details.ygrp{padding:0 10px;container-type:inline-size}details.ygrp[open]{paddin
 .bt.n{background:var(--soft);color:var(--acc)}.bt.b{background:color-mix(in srgb,var(--y5) 25%,transparent);color:var(--ink)}
 .hint .bt,.sub .bt{margin:0 6px 0 0}
 .bt.m{background:color-mix(in srgb,var(--y1) 18%,transparent);color:var(--ink)}
-.rtt th{white-space:normal;vertical-align:bottom;line-height:1.25}.rtt th small{display:block;font-weight:400;font-size:11.5px;color:var(--mut)}.rtt td .bt{margin-left:4px}
+.rtt th{white-space:normal;vertical-align:bottom;line-height:1.25}.rtt th small{display:block;font-weight:400;font-size:11.5px;color:var(--mut)}.rtt td .bt{margin-left:4px}.stt td small{display:block;font-size:11.5px;color:var(--mut);font-weight:400}.bnt.stt td,.bnt.stt th{padding-left:2px;padding-right:2px}.bnt.stt{font-size:13px}.bnt.rtt.stt td:first-child{min-width:0}
 .kkv{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:14px}.kkv b{font:400 22px var(--g-serif,inherit)}
 .pos .pt b{text-align:right;flex-shrink:0}.pos .pt small{display:block;font-weight:400;font-size:12px;color:var(--mut);white-space:nowrap}.pos .pt .pn{min-width:0}
 .card .x{display:block;font-size:13px;color:var(--mut);margin-top:8px;padding-top:8px;border-top:1px solid var(--rule);line-height:1.45}
@@ -292,8 +292,9 @@ const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1,signDisplay:'always'});
 const KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-const VERSION='1.37.4';
+const VERSION='1.38.0';
 const CHANGELOG=[
+  ['1.38.0','27.12.2026','Rentenrechner: „Was wäre, wenn du aufhörst einzuzahlen?“ – ETF und AVD bei Stopp jetzt, in 5, 10, 15 … Jahren.'],
   ['1.37.4','27.12.2026','Analyse: gewählter Hauptbereich deutlicher markiert (türkise Schrift und Linie).'],
   ['1.37.3','27.12.2026','Rentenrechner: KV-Freibetrag (197,75 €) und Freigrenze bei der Betriebsrente eingerechnet.'],
   ['1.37.2','27.12.2026','Rentenrechner: „Zusammen“ zusätzlich als geschätztes Netto (nach KV/PV und Steuer auf Betriebsrente/AVD); Nominal erklärt.'],
@@ -1325,6 +1326,12 @@ function tRechner(el,ks){
   let aK=avdStartV()+aBonus,aPaid=avdStartV(),aZ=aBonus;const ai=(1+(opts.avdR||0)/100)**(1/12)-1;
   for(let m=0;m<eM;m++){aK=aK*(1+ai)+aRate;aPaid+=aRate;if((m+1)%12===0){const z=zG+((m+1)/12<=(opts.avdKidY||0)?zK1:0);aK+=z;aZ+=z}}
   const aPayNom=aK>0?(pi?aK*pi/(1-(1+pi)**-pm):aK/pm):0,avdR=aPayNom/disc;
+  // Szenario: Einzahlung nach stopM Monaten beenden (Depot wächst ohne neue Raten weiter bis Rentenbeginn)
+  const etfSim=stop=>{let K=etfStartV(),paid=K,r=etfRateV();for(let m=0;m<eM;m++){const add=m<stop?r:0;K=K*(1+ei)+add;paid+=add;if((m+1)%12===0)r*=1+(opts.etfDyn||0)/100}
+    const net=K-Math.max(0,K-paid)*0.7*0.26375;return{paid,pay:(pi?net*pi/(1-(1+pi)**-pm):net/pm)/disc}};
+  const avdSim=stop=>{let K=avdStartV()+aBonus,paid=0;for(let m=0;m<eM;m++){const add=m<stop?aRate:0;K=K*(1+ai)+add;paid+=add;if((m+1)%12===0&&m<stop)K+=zG+((m+1)/12<=(opts.avdKidY||0)?zK1:0)}
+    return{paid,pay:K>0?(pi?K*pi/(1-(1+pi)**-pm):K/pm)/disc:0}};
+  const nE=v=>eur0.format(v).replace(/\s?€/,'');const stopRows=[];{const yrs=[0,5,10,15,20,25,30,35,40,45,50].filter(y=>y*12<=eM-12);yrs.forEach(y=>stopRows.push([y,y*12]));stopRows.push([null,eM])}
   const need=a1*opts.rNeed/100,gap=need-gNet-bavR-privR-etfR-avdR;
   const tot=gNet+bavR+privR+etfR+avdR,
    // geschätztes Netto aller Bausteine: Betriebsrente KV-pflichtig über dem Freibetrag (1/20 Bezugsgröße, 2026: 197,75 €), PV voll – aber
@@ -1364,6 +1371,13 @@ function tRechner(el,ks){
    <div class="pos tot"><div class="pt"><span class="pn">Zusammen${tot>gNet+etfR+0.5?' <span class="bt m">teils Brutto</span>':' '+bt('Netto')}</span><b>${E(tot)}<small>nominal ${E(tot*disc)}</small></b></div><div class="pd">${P(tot/(a1||1))} deines heutigen Monatswerts (${E(a1)}).</div></div>
    ${tot>gNet+etfR+0.5?`<div class="pos tot"><div class="pt"><span class="pn">Zusammen ${bt('Netto')} geschätzt</span><b>${E(totNet)}<small>nominal ${E(totNet*disc)}</small></b></div><div class="pd">${P(totNet/(a1||1))} deines heutigen Monatswerts. Abgezogen: ${bavKV>0?`${E(bavKV)} Kranken-/Pflegeversicherung auf die Betriebsrente (KV ${P(bavKVr)} auf ${E(bavR-BAV_FB)} über dem Freibetrag von ${E(BAV_FB)}, PV ${P(pvR)} auf die volle Betriebsrente)${xTax>0?' und ':''}`:''}${bavR>0&&!bavOver?`keine Kranken-/Pflegeversicherung auf die Betriebsrente, weil sie unter der Freigrenze von ${E(BAV_FB)} liegt${xTax>0?'; ':''}`:''}${xTax>0?`${E(xTax)} zusätzliche Einkommensteuer auf Betriebsrente${avdR>0?' und AVD':''} (heutiger Tarif)`:''}${!bavKV&&!xTax&&!(bavR>0)?'nichts – unter dem Grundfreibetrag':''}.${opts.rPriv&&privR>0?' „Privat gespart“ ist ohne Steuer gerechnet.':''}</div></div>`:''}
    <p class="hint" style="margin-top:8px"><b>Groß</b> = in heutiger Kaufkraft, also was der Betrag nach heutigen Preisen wert ist – damit kannst du ihn mit deinem Gehalt heute vergleichen. <b>Nominal</b> = die Euro-Summe, die ${Math.floor(retY)} tatsächlich auf deinem Konto ankommt. Sie ist höher, aber wegen ${fh(opts.rInf)} % Inflation pro Jahr kann man sich davon dann nur so viel kaufen wie heute mit dem großen Betrag.</p></div>
+  ${etfRateV()>0||aRate>0?(()=>{const hasA=aRate>0||avdStartV()>0,full=[etfSim(eM),avdSim(eM)];return `<h3>Was wäre, wenn du aufhörst einzuzahlen?</h3>
+  <p class="hint" style="margin-top:-4px">ETF-Sparplan${hasA?' und Altersvorsorgedepot':''}: Du zahlst nur noch die angegebene Zeit ein, danach wächst das Depot ohne neue Raten bis zur Rente weiter${hasA?' (beim AVD enden dann auch die Zulagen)':''}. Monatliche Entnahme ab ${Math.floor(retY)} in <b>heutiger Kaufkraft</b>.</p>
+  <div class="scroll fade-x"><table class="bnt rtt stt"><thead><tr><th>Einzahlen</th><th>Ein&shy;gezahlt<small>€ ab heute</small></th><th>ETF<small>€ netto/Mon.</small></th>${hasA?`<th>AVD<small>€ brutto/Mon.</small></th>`:''}<th>Weniger<small>€/Mon.</small></th></tr></thead><tbody>
+  ${stopRows.map(([y,st])=>{const e=etfSim(st),a=avdSim(st),paid=e.paid-etfStartV()+a.paid,sumP=e.pay+(hasA?a.pay:0),fullP=full[0].pay+(hasA?full[1].pay:0),fu=y===null;
+    return `<tr${fu?' style="font-weight:600"':''}><td>${y===0?'jetzt stoppen':fu?`durch&shy;gehend<small>${fh(Math.round(n*10)/10)} Jahre</small>`:`${y} Jahre<small>bis ${Math.floor(nowY)+y}</small>`}</td><td>${esc(nE(paid))}</td><td>${esc(nE(e.pay))}</td>${hasA?`<td>${esc(nE(a.pay))}</td>`:''}<td class="dn">${fu?'–':'−'+esc(nE(fullP-sumP))}</td></tr>`}).join('')}
+  </tbody></table></div>
+  <p class="hint" style="margin-top:6px">Gleiche Annahmen wie oben (Rendite, Rate +${fh(opts.etfDyn||0)} % pro Jahr, ${fh(opts.etfYrs)} Jahre Entnahme mit ${fh(opts.etfPayR)} %). Früh eingezahltes Geld arbeitet am längsten – die ersten Jahre bringen am meisten.</p>`})():''}
   <h3>Entwicklung deiner Rentenpunkte</h3>
   <div class="scroll fade-x"><table><thead><tr><th>Alter</th><th>Jahr</th><th>Punkte</th><th>Rente heute brutto</th></tr></thead><tbody>${ms.map(([a,y,pp])=>`<tr><td>${a}</td><td>${Math.floor(y)}</td><td>${fh(Math.round(pp*100)/100)}</td><td>${E(pp*RENTENWERT)}</td></tr>`).join('')}</tbody></table></div>
   <p class="hint" style="margin-top:8px">Annahmen: gleichbleibende Punkte pro Jahr (dein Gehalt wächst wie der Durchschnitt aller Versicherten), keine Abschläge, keine Zeiten ohne Beiträge, heutiges Steuer- und Beitragsrecht. Rentenwert heute ${eur.format(RENTENWERT)} (seit 1.7.2026). Verbindlich ist nur deine Renteninformation der Deutschen Rentenversicherung.</p>`;
