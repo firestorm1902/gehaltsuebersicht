@@ -85,7 +85,7 @@ function roll() {
 // Fenster nach unten wegziehen. Kopfzeile immer, Inhalt nur, wenn er ganz oben steht.
 function sheetDrag(sh, full, get, set, release) {
   let y0 = null, base = 0, x0 = 0, on = false, head = false, sp;
-  const begin = (t, x, y) => { head = !!t.closest(".sh,.grab") && !t.closest("button"); if (!head && (full || t.closest("input,textarea,select,.chips,.deck"))) return; y0 = y; x0 = x; on = false; sp = speed(); };
+  const begin = (t, x, y) => { head = !!t.closest(".sh,.grab") && !t.closest("button"); if (!head && (full || t.closest("input,textarea,select,.chips,.deck,.crop"))) return; y0 = y; x0 = x; on = false; sp = speed(); };
   const move = (x, y, e) => {
     if (y0 === null) return;
     if (!on) {

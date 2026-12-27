@@ -384,7 +384,7 @@ function showDpp(id) {
 // Foto: Freistellen direkt auf dem Gerät
 let ph = null;
 function photo(target, sell) {
-  ph = {target:target || null, sell, tol:38, cut:true};
+  ph = {target:target || null, sell, tol:38, cut:true, auto:true, picks:[], own:false};
   sheet("Foto aufnehmen", `<div class="stack" id="ph"><p>Leg das Teil flach auf einen ruhigen, einfarbigen Untergrund. Den Hintergrund entfernen wir direkt auf deinem Gerät.</p>
   <label class="btn main">Kamera öffnen<input type="file" accept="image/*" capture="environment" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label>
   <label class="btn">Aus Fotos wählen<input type="file" accept="image/*" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" role="alert" hidden></p></div>`, {onClose() { ph = null; }});
@@ -395,32 +395,88 @@ async function gotFile(f) {
   const img = new Image(), url = URL.createObjectURL(f);
   try { img.src = url; await img.decode(); } catch (e) { const er = $("#ph .err"); if (er) { er.textContent = "Dieses Bild lässt sich nicht öffnen. Versuche ein anderes Foto."; er.hidden = false; } return; } finally { URL.revokeObjectURL(url); }
   if (!ph) return;
-  const k = Math.min(1, PHOTO_MAX / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+  // Größer als das fertige Foto, damit ein enger Ausschnitt scharf bleibt
+  const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = ph.full = document.createElement("canvas");
   c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
-  const x = c.getContext("2d", {willReadFrequently:true}); x.drawImage(img, 0, 0, c.width, c.height);
-  ph.src = x.getImageData(0, 0, c.width, c.height);
-  const color = process(), t = ph.target && byId(ph.target);
-  $("#ph").innerHTML = `<div class="hero checker" style="height:240px"><img class="pic" id="phimg" alt="Vorschau deines Fotos"></div>
-  <label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="cut" checked><span>Hintergrund entfernen</span></label>
-  <label class="field">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label>
-  ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse"></label><div class="two"><label class="field">Art<select name="type">${opts(TYPES, "tee")}</select></label><label class="field">Farbe<select name="color">${Object.keys(COLORS).map(k => `<option${k === color ? " selected" : ""}>${k}</option>`).join("")}</select></label></div><button class="btn main">In meinen Schrank</button></form>`}`;
-  $("#phimg").src = ph.url;
+  c.getContext("2d", {willReadFrequently:true}).drawImage(img, 0, 0, c.width, c.height);
+  ph.crop = {l:0, t:0, r:1, b:1}; cropStep();
 }
-// Flutet vom Rand aus alles, was der Randfarbe ähnelt; gibt die Hauptfarbe des Teils zurück
+// Schritt 1: Rahmen ziehen. Werte sind Anteile des ganzen Fotos.
+function cropStep() {
+  $("#ph").innerHTML = `<p>Zieh den Rahmen eng um dein Teil.</p><div class="hero cropper"><div class="crop"><div class="fr"><button type="button" aria-label="Ecke oben links, mit Pfeiltasten verschieben"></button><button type="button" aria-label="Ecke unten rechts, mit Pfeiltasten verschieben"></button><i></i><i></i></div></div></div><button class="btn main" data-a="phcut">Weiter</button>`;
+  const box = $("#ph .crop"), fr = box.firstChild, c = ph.crop, clamp = (v, a, b) => Math.min(b, Math.max(a, v)); box.prepend(ph.full);
+  const size = () => { const r = box.getBoundingClientRect(); return {r, mx:Math.min(1, 56 / r.width), my:Math.min(1, 56 / r.height)}; };
+  const show = () => { fr.style.cssText = `left:${c.l * 100}%;top:${c.t * 100}%;right:${(1 - c.r) * 100}%;bottom:${(1 - c.b) * 100}%`; };
+  const set = (k, v, m) => { c[k] = k === "l" || k === "t" ? clamp(v, 0, c[k === "l" ? "r" : "b"] - m) : clamp(v, c[k === "r" ? "l" : "t"] + m, 1); };
+  let g = null; show();
+  box.onpointerdown = e => {
+    if (g || e.button) return; const {r, mx, my} = size(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, nx = 28 / r.width, ny = 28 / r.height;
+    const side = (v, a, b, n) => Math.min(Math.abs(v - a), Math.abs(v - b)) > n ? 0 : Math.abs(v - a) < Math.abs(v - b) ? 1 : 2;
+    const sx = side(x, c.l, c.r, nx), sy = side(y, c.t, c.b, ny), inX = x > c.l - nx && x < c.r + nx, inY = y > c.t - ny && y < c.b + ny;
+    if (!inX || !inY) return;
+    g = {id:e.pointerId, x, y, r, mx, my, h:["", "l", "r"][sx], v:["", "t", "b"][sy], o:{...c}}; box.setPointerCapture(e.pointerId); e.preventDefault();
+  };
+  box.onpointermove = e => {
+    if (!g || e.pointerId !== g.id) return; const dx = (e.clientX - g.r.left) / g.r.width - g.x, dy = (e.clientY - g.r.top) / g.r.height - g.y, o = g.o;
+    if (g.h) set(g.h, o[g.h] + dx, g.mx); if (g.v) set(g.v, o[g.v] + dy, g.my);
+    if (!g.h && !g.v) { const x = clamp(dx, -o.l, 1 - o.r), y = clamp(dy, -o.t, 1 - o.b); c.l = o.l + x; c.r = o.r + x; c.t = o.t + y; c.b = o.b + y; }
+    show();
+  };
+  box.onpointerup = box.onpointercancel = e => { if (g && e.pointerId === g.id) g = null; };
+  fr.querySelectorAll("button").forEach((b, n) => { b.onkeydown = e => { const d = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1]}[e.key]; if (!d) return; e.preventDefault(); const {mx, my} = size(); if (d[0]) set("lr"[n], c["lr"[n]] + d[0] * .02, mx); if (d[1]) set("tb"[n], c["tb"[n]] + d[1] * .02, my); show(); }; });
+}
+// Schritt 2: Freistellen. Tippen im Foto wählt weitere Hintergrundfarben.
+function cutStep() {
+  const f = ph.full, c = ph.crop, X = Math.round(c.l * f.width), Y = Math.round(c.t * f.height), W = Math.max(1, Math.round((c.r - c.l) * f.width)), H = Math.max(1, Math.round((c.b - c.t) * f.height));
+  const k = Math.min(1, PHOTO_MAX / Math.max(W, H)), v = document.createElement("canvas"), x = v.getContext("2d", {willReadFrequently:true});
+  v.width = Math.max(1, Math.round(W * k)); v.height = Math.max(1, Math.round(H * k)); x.imageSmoothingQuality = "high"; x.drawImage(f, X, Y, W, H, 0, 0, v.width, v.height);
+  ph.src = x.getImageData(0, 0, v.width, v.height); ph.at = {X, Y, W, H};
+  const t = ph.target && byId(ph.target), o = ph.form || {};
+  $("#ph").innerHTML = `<div class="hero checker cropper"><canvas id="phimg" role="img" aria-label="Vorschau deines Fotos"></canvas></div>
+  <button class="btn" data-a="phcrop">Zuschneiden</button>
+  <label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="cut"${ph.cut ? " checked" : ""}><span>Hintergrund entfernen</span></label>
+  <div id="phbg" class="stack"${ph.cut ? "" : " hidden"}><div><h3>Hintergrundfarben</h3><p class="sm mut" id="phtip" role="status"></p><div class="bgs" id="phcols"></div></div>
+  <label class="field">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label></div>
+  ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button><p class="err" role="alert" hidden></p>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse" value="${esc(o.name)}"></label><div class="two"><label class="field">Art<select name="type">${opts(TYPES, o.type || "tee")}</select></label><label class="field">Farbe<select name="color" data-c="phcolor">${Object.keys(COLORS).map(k => `<option${k === o.color ? " selected" : ""}>${k}</option>`).join("")}</select></label></div><button class="btn main">In meinen Schrank</button><p class="err" role="alert" hidden></p></form>`}`;
+  $("#phimg").onclick = pickBg; drawCut();
+}
+const TIP = "Tippe im Foto auf alles, was noch weg soll.";
+function drawCut(tip) {
+  const color = process(), s = $("#ph [name=color]"), er = $("#ph .err"); if (s && !ph.own) s.value = color; if (er) er.hidden = true;
+  $("#phtip").textContent = tip || TIP;
+  const l = [...(ph.auto ? [["auto", ph.med]] : []), ...ph.picks.map((p, i) => [i, p.c])];
+  $("#phcols").innerHTML = l.map(([k, c], i) => `<button type="button" data-a="phuncol" data-v="${k}" aria-label="Hintergrundfarbe ${i + 1} wieder zeigen"><i style="background:rgb(${c.map(Math.round)})"></i>${ico("x")}</button>`).join("");
+}
+function pickBg(e) {
+  if (!ph.cut) return; const {width:w, height:h, data:s} = ph.src, r = e.currentTarget.getBoundingClientRect();
+  const x = Math.max(0, Math.min(w - 1, Math.floor((e.clientX - r.left) / r.width * w))), y = Math.max(0, Math.min(h - 1, Math.floor((e.clientY - r.top) / r.height * h)));
+  if (!ph.out.data[(y * w + x) * 4 + 3]) { $("#phtip").textContent = "Hier ist schon alles entfernt. " + TIP; return; }
+  const near = []; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < w && Y < h) near.push((Y * w + X) * 4); }
+  const c = [0, 1, 2].map(n => near.map(p => s[p + n]).sort((a, b) => a - b)[near.length >> 1]), a = ph.at;
+  ph.picks.push({c, x:(a.X + (x + .5) / w * a.W) / ph.full.width, y:(a.Y + (y + .5) / h * a.H) / ph.full.height}); buzz(8);
+  drawCut("Zu viel weg? Tippe unten auf die Farbe, dann kommt sie zurück.");
+}
+// Flutet vom Rand und von den angetippten Stellen aus alles, was einer Hintergrundfarbe ähnelt; gibt die Hauptfarbe des Teils zurück
 function process() {
   const {width:w, height:h, data:s} = ph.src, out = new Uint8ClampedArray(s), bg = new Uint8Array(w * h), q = [];
+  const ref = [], step = Math.max(1, Math.floor((w + h) / 40));
+  for (let x = 0; x < w; x += step) ref.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y += step) ref.push(y * w, y * w + w - 1);
+  ph.med = [0, 1, 2].map(c => ref.map(p => s[p * 4 + c]).sort((a, b) => a - b)[ref.length >> 1]);
   if (ph.cut) {
-    const ref = [], step = Math.max(1, Math.floor((w + h) / 40));
-    for (let x = 0; x < w; x += step) ref.push(x, (h - 1) * w + x);
-    for (let y = 0; y < h; y += step) ref.push(y * w, y * w + w - 1);
-    const cols = ref.map(p => [s[p * 4], s[p * 4 + 1], s[p * 4 + 2]]), med = [0, 1, 2].map(c => cols.map(v => v[c]).sort((a, b) => a - b)[cols.length >> 1]);
-    const like = p => Math.hypot(s[p * 4] - med[0], s[p * 4 + 1] - med[1], s[p * 4 + 2] - med[2]) < ph.tol;
-    const push = p => { if (!bg[p] && like(p)) { bg[p] = 1; q.push(p); } };
+    const cols = [...(ph.auto ? [ph.med] : []), ...ph.picks.map(p => p.c)], tt = ph.tol * ph.tol;
+    const push = p => { if (bg[p]) return; const i = p * 4; for (const c of cols) if ((s[i] - c[0]) ** 2 + (s[i + 1] - c[1]) ** 2 + (s[i + 2] - c[2]) ** 2 < tt) { bg[p] = 1; q.push(p); return; } };
     for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
     for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
-    while (q.length) { const p = q.pop(), x = p % w; if (x) push(p - 1); if (x < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < w * (h - 1)) push(p + w); }
+    const a = ph.at; for (const p of ph.picks) { const x = Math.floor((p.x * ph.full.width - a.X) / a.W * w), y = Math.floor((p.y * ph.full.height - a.Y) / a.H * h); if (x >= 0 && y >= 0 && x < w && y < h) for (let d = -2; d <= 2; d++) for (let b = -2; b <= 2; b++) if (x + d >= 0 && x + d < w && y + b >= 0 && y + b < h) push((y + b) * w + x + d); }
+    const spread = f => { while (q.length) { const p = q.pop(), x = p % w; if (x) f(p - 1); if (x < w - 1) f(p + 1); if (p >= w) f(p - w); if (p < w * (h - 1)) f(p + w); } };
+    spread(push);
+    // Krümel weg: Inseln unter 1 % des größten Stücks
+    const id = new Int32Array(w * h), n = [0]; let k = 0; const mark = p => { if (!bg[p] && !id[p]) { id[p] = k; n[k]++; q.push(p); } };
+    for (let p = 0; p < w * h; p++) if (!bg[p] && !id[p]) { k++; n.push(0); mark(p); spread(mark); }
+    const min = n.reduce((a, b) => Math.max(a, b), 0) / 100; for (let p = 0; p < w * h; p++) if (!bg[p] && n[id[p]] < min) bg[p] = 1;
   }
-  let x0 = w, y0 = h, x1 = 0, y1 = 0; const votes = {};
+  let x0 = w, y0 = h, x1 = -1, y1 = -1; const votes = {};
   for (let p = 0; p < w * h; p++) {
     if (bg[p]) { out[p * 4 + 3] = 0; continue; }
     const x = p % w, y = p / w | 0;
@@ -428,11 +484,14 @@ function process() {
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
     if (p % 7 === 0) { const n = nearest(s[p * 4], s[p * 4 + 1], s[p * 4 + 2]); votes[n] = (votes[n] || 0) + 1; }
   }
-  if (x1 <= x0 || y1 <= y0) { x0 = y0 = 0; x1 = w - 1; y1 = h - 1; }
-  const a = document.createElement("canvas"), b = document.createElement("canvas"); a.width = w; a.height = h; a.getContext("2d").putImageData(new ImageData(out, w, h), 0, 0);
-  b.width = x1 - x0 + 1; b.height = y1 - y0 + 1; b.getContext("2d").drawImage(a, -x0, -y0);
-  ph.url = b.toDataURL("image/webp", .82);
+  ph.box = x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0 + 1, y1 - y0 + 1] : null; ph.out = new ImageData(out, w, h);
+  const v = $("#phimg"); v.width = w; v.height = h; v.getContext("2d").putImageData(ph.out, 0, 0);
   return Object.entries(votes).sort((m, n) => n[1] - m[1])[0]?.[0] || "grau";
+}
+// Fertiges Foto, eng um das Teil geschnitten. null, wenn nichts übrig ist (mit Hinweis).
+function phUrl() {
+  if (!ph.box) { const er = $("#ph .err"); er.textContent = "Vom Teil ist nichts übrig. Verringere die Stärke oder hol eine Farbe zurück."; er.hidden = false; er.scrollIntoView({block:"nearest"}); return null; }
+  const [x, y, w, h] = ph.box, b = document.createElement("canvas"); b.width = w; b.height = h; b.getContext("2d").drawImage($("#phimg"), -x, -y); return b.toDataURL("image/webp", .82);
 }
 function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) { const n = parseInt(COLORS[k].x.slice(1), 16), e = (r - (n >> 16)) ** 2 + (g - (n >> 8 & 255)) ** 2 + (b - (n & 255)) ** 2; if (e < d) { d = e; best = k; } } return best; }
 
@@ -655,7 +714,10 @@ const A = {
   swdone() { if (sw && sw.m && sw.m.fly) sw.m.fly(); S.ready = true; save(); keep(); go("heute"); },
   dpp:b => showDpp(b.dataset.v),
   dppadd(b) { const {impact, ...d} = DPP[b.dataset.v]; addItem({...d, impact}); save(); closeSheet(); if (S.ready) go("schrank"); toast(`${d.name} hängt jetzt in deinem Schrank`); },
-  phsave() { const t = byId(ph.target), sell = ph.sell; if (!t) return; const old = t.photo; t.photo = ph.url; if (!save()) { t.photo = old; return; } render(); sell ? sellSheet(t.id) : itemSheet(t.id); },
+  phcut() { cutStep(); $("#over .sheet").scrollTop = 0; },
+  phcrop() { const f = $("#ph form"); if (f) ph.form = Object.fromEntries(new FormData(f)); cropStep(); $("#over .sheet").scrollTop = 0; },
+  phuncol(b) { if (b.dataset.v === "auto") ph.auto = false; else ph.picks.splice(+b.dataset.v, 1); drawCut(); },
+  phsave() { const t = byId(ph.target), sell = ph.sell, url = t && phUrl(); if (!url) return; const old = t.photo; t.photo = url; if (!save()) { t.photo = old; return; } render(); sell ? sellSheet(t.id) : itemSheet(t.id); },
   async copy(b) { const t = $("#lst").value + "\n\n" + $("#lsx").value; try { await navigator.clipboard.writeText(t); buzz(15); b.classList.add("ok"); $("#copied").textContent = "Titel und Beschreibung kopiert"; clearTimeout(b.t); b.t = setTimeout(() => { b.classList.remove("ok"); const c = $("#copied"); if (c) c.textContent = ""; }, 1800); } catch (e) { $("#lsx").select(); toast("Kopieren blockiert. Der Text ist markiert, kopiere ihn von Hand."); } },
   sold(b) {
     const id = b.dataset.id, price = Math.max(0, Math.round(+$("#lsp").value) || 0); closeSheet(); if (U.tab !== "kreislauf") go("kreislauf");
@@ -685,7 +747,7 @@ document.addEventListener("input", e => {
   const c = e.target.dataset.c;
   if (c === "find") { U.q = e.target.value; $("#hits").innerHTML = hits(); }
   if (c === "simt") $("#simt").value = e.target.value;
-  if (c === "tol" && ph) { ph.tol = +e.target.value; process(); $("#phimg").src = ph.url; }
+  if (c === "tol" && ph) { ph.tol = +e.target.value; drawCut(); }
   if (c === "ls" && ls) { const i = byId(ls.id); ls[e.target.name] = e.target.value.trim(); const l = listing(i, ls); $("#lst").value = l.title; $("#lsx").value = l.text; if (e.target.name === "cond") $("#lsp").value = priceFor(i, ls.cond); }
 });
 document.addEventListener("invalid", e => shake(e.target), true);
@@ -696,7 +758,8 @@ document.addEventListener("change", e => {
   if (c === "bkfile" && el.files[0]) { gotBackup(el.files[0]); el.value = ""; }
   if (el.matches(".tgl")) buzz(8);
   if (c === "sound") { S.sound = el.checked; save(); if (S.sound) pling(); }
-  if (c === "cut" && ph) { ph.cut = el.checked; process(); $("#phimg").src = ph.url; }
+  if (c === "cut" && ph) { ph.cut = el.checked; $("#phbg").hidden = !ph.cut; drawCut(); }
+  if (c === "phcolor" && ph) ph.own = true;
   if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
   if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === (WASH[i.type] || 0)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
   if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value; render(); [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
@@ -712,7 +775,7 @@ document.addEventListener("submit", async e => {
     U.day = Math.max(0, Math.min(6, daysBetween(today(), e.date)));
     setCal(calOcc(e.title) ? `Eingetragen, Anlass: ${OCCS[calOcc(e.title)][0]}` : "Eingetragen. Den Anlass wählst du selbst.", () => { S.cal = {events:[...(S.cal && !S.cal.demo ? S.cal.events : []), e]}; });
   }
-  if (k === "photo") { const i = addItem({type:f.elements.type.value, color:f.elements.color.value, name:f.elements.name.value.trim() || undefined, photo:ph.url}); if (!save()) { S.items = S.items.filter(x => x !== i); return; } closeSheet(); go("schrank"); toast("Dein Teil hängt jetzt im Schrank"); }
+  if (k === "photo") { const url = phUrl(); if (!url) return; const i = addItem({type:f.elements.type.value, color:f.elements.color.value, name:f.elements.name.value.trim() || undefined, photo:url}); if (!save()) { S.items = S.items.filter(x => x !== i); return; } closeSheet(); go("schrank"); toast("Dein Teil hängt jetzt im Schrank"); }
   if (k === "pack") { busy(btn, true); await makePack(f, t => err(t, f.elements.dest), () => success(btn)); if (btn.isConnected) busy(btn, false); }
   if (k === "profile") {
     const city = f.elements.city.value.trim(), p = {...S.profile, name:f.elements.name.value.trim(), style:f.elements.style.value};
