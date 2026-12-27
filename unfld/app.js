@@ -388,7 +388,7 @@ function photo(target, sell) {
   ph = {target:target || null, sell, tol:38, cut:true, auto:true, picks:[], rubs:[], hist:[], tool:"farbe", pen:32, own:false};
   sheet("Foto aufnehmen", `<div class="stack" id="ph"><p>Leg das Teil flach auf einen ruhigen, einfarbigen Untergrund. Den Hintergrund entfernen wir direkt auf deinem Gerät.</p>
   <label class="btn main">Kamera öffnen<input type="file" accept="image/*" capture="environment" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label>
-  <label class="btn">Aus Fotos wählen<input type="file" accept="image/*" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" role="alert" hidden></p></div>`, {onClose() { ph = null; }});
+  <label class="btn">Aus Fotos wählen<input type="file" accept="image/*" data-c="file" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" role="alert" hidden></p></div>`, {onClose() { ph = pf = null; }});
 }
 // Größer nur dort, wo der Browser platzsparendes WebP schreiben kann (Safari nicht)
 const PHOTO_MAX = document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp") ? 640 : 420;
@@ -437,9 +437,9 @@ function cutStep() {
   <div class="tools" id="phtools"${ph.cut ? "" : " hidden"}><button type="button" class="chip" data-a="phtool" data-v="farbe">Farbe antippen</button><button type="button" class="chip" data-a="phtool" data-v="rub">Radierer</button><button type="button" class="icon" data-a="phundo" aria-label="Rückgängig">${ico("undo")}</button></div>
   <button class="btn" data-a="phcrop">Zuschneiden</button>
   <label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="cut"${ph.cut ? " checked" : ""}><span>Hintergrund entfernen</span></label>
-  <div id="phbg" class="stack"${ph.cut ? "" : " hidden"}><p class="sm mut" id="phtip" role="status"></p><div data-for="farbe"><h3>Hintergrundfarben</h3><div class="bgs" id="phcols"></div></div>
-  <label class="field" data-for="farbe">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label><label class="field" data-for="rub">Größe<input type="range" min="8" max="90" value="${ph.pen}" data-c="pen"></label></div>
-  ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button><p class="err" role="alert" hidden></p>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse" value="${esc(o.name)}"></label><div class="two"><label class="field">Art<select name="type">${opts(TYPES, o.type || "tee")}</select></label><label class="field">Farbe<select name="color" data-c="phcolor">${Object.keys(COLORS).map(k => `<option${k === o.color ? " selected" : ""}>${k}</option>`).join("")}</select></label></div><button class="btn main">In meinen Schrank</button><p class="err" role="alert" hidden></p></form>`}`;
+  <div id="phbg" class="stack"${ph.cut ? "" : " hidden"}><p class="sm mut" id="phtip" role="status"></p><label class="field" data-for="farbe">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label><div data-for="farbe"><h3>Hintergrundfarben</h3><div class="bgs" id="phcols"></div></div>
+  <label class="field" data-for="rub">Größe<input type="range" min="8" max="90" value="${ph.pen}" data-c="pen"></label></div>
+  ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button><p class="err" role="alert" hidden></p>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse" value="${esc(o.name)}"></label><div class="two">${pickField("type", "Art", o.type || "tee")}${pickField("color", "Farbe", o.color || "grau")}<div class="plist" id="plist" role="listbox" hidden></div></div><button class="btn main">In meinen Schrank</button><p class="err" role="alert" hidden></p></form>`}`;
   $("#phimg").onclick = pickBg; rubTool(); drawCut();
 }
 const TIPS = {farbe:"Tippe im Foto auf alles, was noch weg soll.", rub:"Wische im Foto über alles, was weg soll."};
@@ -459,12 +459,42 @@ function rubTool() {
   v.onpointerup = v.onpointercancel = e => { if (!g || e.pointerId !== g.id) return; ring.hidden = true; phMark(); ph.rubs.push(g.s); g = null; drawCut(); };
 }
 function drawCut(tip) {
-  const color = process(), s = $("#ph [name=color]"), er = $("#ph .err"); if (s && !ph.own) s.value = color; if (er) er.hidden = true;
+  const color = process(), er = $("#ph .err"); if (!ph.own) setPick("color", color); if (er) er.hidden = true;
   $("#phtip").textContent = tip || TIPS[ph.tool];
   $("#phimg").classList.toggle("rub", ph.tool === "rub" && ph.cut); $("#phtools [data-a=phundo]").disabled = !ph.hist.length;
   document.querySelectorAll("#phtools .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === ph.tool)); document.querySelectorAll("#phbg [data-for]").forEach(x => { x.hidden = x.dataset.for !== ph.tool; });
   const l = [...(ph.auto ? [["auto", ph.med]] : []), ...ph.picks.map((p, i) => [i, p.c])];
   $("#phcols").innerHTML = l.map(([k, c], i) => `<button type="button" data-a="phuncol" data-v="${k}" aria-label="Hintergrundfarbe ${i + 1} wieder zeigen"><i style="background:rgb(${c.map(Math.round)})"></i>${ico("x")}</button>`).join("");
+}
+// Art und Farbe: Feld mit Suche. Der Wert steht im versteckten Feld, die Liste klappt darunter auf.
+const PICK = {
+  type:{all:() => Object.keys(TYPES), n:k => TYPES[k].n, more:k => `${WORDS[k]} ${CATS[TYPES[k].c]}`},
+  color:{all:() => Object.keys(COLORS), n:k => k, more:k => k === "denim" ? "blau" : k === "navy" ? "dunkelblau" : k === "salbei" ? "hellgrün" : k === "terrakotta" ? "orange" : ""}
+};
+let pf = null;
+const pickField = (k, label, v) => `<label class="field">${label}<input id="pk-${k}" data-c="pick" data-k="${k}" value="${esc(PICK[k].n(v))}" role="combobox" aria-expanded="false" aria-controls="plist" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><input type="hidden" name="${k}" value="${esc(v)}"></label>`;
+function setPick(k, v) { const f = $(`#ph [name=${k}]`); if (!f) return; f.value = v; if (!pf || pf.k !== k) $("#pk-" + k).value = PICK[k].n(v); }
+function openPick(el) {
+  if (pf && pf.el === el) return; if (pf) closePick();
+  pf = {el, k:el.dataset.k, i:-1, l:[]}; el.setAttribute("aria-expanded", "true"); el.value = ""; el.placeholder = PICK[pf.k].n($(`#ph [name=${pf.k}]`).value);
+  drawPick(); el.closest(".field").scrollIntoView({block:"start", behavior:calm() ? "auto" : "smooth"});
+}
+function drawPick() {
+  const P = PICK[pf.k], now = $(`#ph [name=${pf.k}]`).value, w = plain(pf.el.value).split(/[\s,]+/).filter(Boolean), box = $("#plist");
+  const rank = k => !w.length ? 0 : plain(P.n(k)).startsWith(w[0]) ? 0 : plain(P.n(k)).includes(w[0]) ? 1 : 2;
+  pf.l = P.all().filter(k => { const h = plain(P.n(k) + " " + P.more(k)); return w.every(x => h.includes(x)); }).sort((a, b) => rank(a) - rank(b));
+  pf.i = w.length ? (pf.l.length ? 0 : -1) : pf.l.indexOf(now); box.hidden = false; box.setAttribute("aria-label", pf.k === "type" ? "Art" : "Farbe");
+  box.innerHTML = pf.l.map((k, i) => `<button type="button" role="option" tabindex="-1" id="po-${i}" data-a="pick" data-v="${esc(k)}" aria-selected="${k === now}">${pf.k === "color" ? `<i style="background:${COLORS[k].x}"></i>` : ""}<span>${esc(P.n(k))}</span>${k === now ? '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ""}</button>`).join("") || `<p class="mut sm" role="status">Nichts gefunden für „${esc(pf.el.value.trim())}“.</p>`;
+  markPick();
+}
+function markPick() {
+  const box = $("#plist"); [...box.querySelectorAll("button")].forEach((b, i) => b.classList.toggle("on", i === pf.i));
+  const b = $("#po-" + pf.i); if (b) { pf.el.setAttribute("aria-activedescendant", b.id); if (b.offsetTop < box.scrollTop || b.offsetTop + b.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = b.offsetTop - 60; } else pf.el.removeAttribute("aria-activedescendant");
+}
+function choosePick(v) { const {k, el} = pf; if (v) { $(`#ph [name=${k}]`).value = v; if (k === "color") ph.own = true; buzz(8); } closePick(); el.blur(); }
+function closePick() {
+  const {k, el} = pf; pf = null; const box = $("#plist"); if (!box || !el.isConnected) return;
+  box.hidden = true; box.innerHTML = ""; el.setAttribute("aria-expanded", "false"); el.removeAttribute("aria-activedescendant"); el.placeholder = ""; el.value = PICK[k].n($(`#ph [name=${k}]`).value);
 }
 function pickBg(e) {
   if (!ph.cut || ph.tool !== "farbe") return; const {width:w, height:h, data:s} = ph.src, r = e.currentTarget.getBoundingClientRect();
@@ -473,7 +503,7 @@ function pickBg(e) {
   const near = []; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < w && Y < h) near.push((Y * w + X) * 4); }
   const c = [0, 1, 2].map(n => near.map(p => s[p + n]).sort((a, b) => a - b)[near.length >> 1]), a = ph.at;
   phMark(); ph.picks.push({c, x:(a.X + (x + .5) / w * a.W) / ph.full.width, y:(a.Y + (y + .5) / h * a.H) / ph.full.height}); buzz(8);
-  drawCut("Zu viel weg? Tippe unten auf die Farbe, dann kommt sie zurück.");
+  drawCut("Zu viel weg? Tippe unten auf die Farbe, dann kommt sie zurück."); const l = $("#phcols"); l.scrollTo({left:l.scrollWidth, behavior:calm() ? "auto" : "smooth"});
 }
 // Flutet vom Rand und von den angetippten Stellen aus alles, was einer Hintergrundfarbe ähnelt; gibt die Hauptfarbe des Teils zurück
 function process() {
@@ -738,6 +768,7 @@ const A = {
   phcrop() { const f = $("#ph form"); if (f) ph.form = Object.fromEntries(new FormData(f)); cropStep(); $("#over .sheet").scrollTop = 0; },
   phtool(b) { ph.tool = b.dataset.v; drawCut(); },
   phundo() { const h = ph.hist.pop(); if (!h) return; Object.assign(ph, h); $("#ph [data-c=tol]").value = ph.tol; buzz(8); drawCut(); },
+  pick(b) { if (pf) choosePick(b.dataset.v); },
   phuncol(b) { phMark(); if (b.dataset.v === "auto") ph.auto = false; else ph.picks.splice(+b.dataset.v, 1); drawCut(); },
   phsave() { const t = byId(ph.target), sell = ph.sell, url = t && phUrl(); if (!url) return; const old = t.photo; t.photo = url; if (!save()) { t.photo = old; return; } render(); sell ? sellSheet(t.id) : itemSheet(t.id); },
   async copy(b) { const t = $("#lst").value + "\n\n" + $("#lsx").value; try { await navigator.clipboard.writeText(t); buzz(15); b.classList.add("ok"); $("#copied").textContent = "Titel und Beschreibung kopiert"; clearTimeout(b.t); b.t = setTimeout(() => { b.classList.remove("ok"); const c = $("#copied"); if (c) c.textContent = ""; }, 1800); } catch (e) { $("#lsx").select(); toast("Kopieren blockiert. Der Text ist markiert, kopiere ihn von Hand."); } },
@@ -761,13 +792,23 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-a]"); if (b) return A[b.dataset.a](b);
   if (e.target.classList.contains("dim")) closeSheet();
 });
+// Tipp in die Auswahlliste lässt den Cursor im Suchfeld, daneben schließt sie
+document.addEventListener("mousedown", e => { if (pf && e.target.closest("#plist")) e.preventDefault(); });
+document.addEventListener("focusin", e => { if (e.target.dataset.c === "pick" && ph) openPick(e.target); });
+document.addEventListener("focusout", e => { if (pf && e.target === pf.el && document.hasFocus()) closePick(); });
 document.addEventListener("keydown", e => {
+  if (pf && e.target === pf.el) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = pf.l.length; if (n) { pf.i = e.key === "ArrowDown" ? (pf.i + 1) % n : (pf.i < 1 ? n : pf.i) - 1; markPick(); } return; }
+    if (e.key === "Enter") { e.preventDefault(); if (pf.i >= 0) choosePick(pf.l[pf.i]); return; }
+    if (e.key === "Escape") { e.preventDefault(); choosePick(); return; }
+  }
   if (e.key === "Escape") { if ($("#over").firstChild) closeSheet(); else if (U.q !== null && U.tab === "schrank") { e.preventDefault(); A.unfind(); } }
   if (sw && DECK[sw.n] && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); decide(e.key === "ArrowRight"); }
 });
 document.addEventListener("input", e => {
   const c = e.target.dataset.c;
   if (c === "find") { U.q = e.target.value; $("#hits").innerHTML = hits(); }
+  if (c === "pick" && ph) { if (!pf) openPick(e.target); else drawPick(); }
   if (c === "simt") $("#simt").value = e.target.value;
   if (c === "tol" && ph) { if (!ph.slide) { phMark(); ph.slide = true; } ph.tol = +e.target.value; drawCut(); }
   if (c === "ls" && ls) { const i = byId(ls.id); ls[e.target.name] = e.target.value.trim(); const l = listing(i, ls); $("#lst").value = l.title; $("#lsx").value = l.text; if (e.target.name === "cond") $("#lsp").value = priceFor(i, ls.cond); }
@@ -783,7 +824,6 @@ document.addEventListener("change", e => {
   if (c === "cut" && ph) { ph.cut = el.checked; $("#phbg").hidden = $("#phtools").hidden = !ph.cut; drawCut(); }
   if (c === "tol" && ph) ph.slide = false;
   if (c === "pen" && ph) ph.pen = +el.value;
-  if (c === "phcolor" && ph) ph.own = true;
   if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
   if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === (WASH[i.type] || 0)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
   if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value; render(); [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
