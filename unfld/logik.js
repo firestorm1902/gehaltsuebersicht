@@ -19,7 +19,9 @@ function harmony(a, b) {
 }
 // Wie oft ein Teil bis zur Wäsche getragen wird. Fehlt die Art oder ist die Zahl 0, gibt es keine Grenze.
 const WASH = {tee:1, tank:1, longsleeve:1, joggers:1, shirt:2, dress:2, chinos:3, skirt:3, shorts:3, sweater:4, hoodie:4, cardigan:4, jeans:6};
-const washMax = i => i.max ?? WASH[i.type] ?? 0;
+// Reihenfolge: eigene Zahl des Teils (max), eigene Zahl der Art (S.wash), Vorschlag
+const washType = t => (typeof S === "object" && S.wash && S.wash[t]) ?? WASH[t] ?? 0;
+const washMax = i => i.max ?? washType(i.type);
 const wearsLeft = i => washMax(i) ? Math.max(0, washMax(i) - (i.used || 0)) : Infinity;
 const warmthTarget = t => Math.min(12, Math.max(1.5, 11 - t * .36));
 

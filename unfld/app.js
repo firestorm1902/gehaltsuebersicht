@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, cal:null, sound:true});
+const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, cal:null, sound:true, wash:{}});
 let S = fresh();
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.items)) S = {...S, ...r}; } catch (e) {}
 function save() {
@@ -282,7 +282,7 @@ const profileForm = first => `<form data-f="profile" class="stack" style="gap:18
   <p class="err" role="alert" hidden></p><button class="btn main">${first ? "Weiter zum Wischen" : "Speichern"}</button></form>`;
 function loadDemo(k) {
   const d = DEMOS[k], t = today();
-  S = {...fresh(), sound:S.sound, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
+  S = {...fresh(), sound:S.sound, wash:S.wash, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
   U.sim = null; U.day = 0; U.cat = "alle"; save(); loadWeather(); go("heute");
 }
 
@@ -558,7 +558,8 @@ function itemSheet(id, from, side) {
   ${i.material ? factsHtml(i) : ""}
   ${oldItems().includes(i) ? `<div class="note">Seit über 6 Monaten nicht getragen.</div><button class="btn" data-a="keep" data-id="${i.id}">Trotzdem behalten</button>` : ""}
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
-  <label class="field">Tragen bis zur Wäsche<select data-c="washmax" data-id="${i.id}">${[...new Set([1,2,3,4,5,6,7,8,9,10,15,20,30,0,washMax(i)])].map(n => `<option value="${n}"${n === washMax(i) ? " selected" : ""}>${n ? n + "-mal" : "Ohne Grenze"}${n === (WASH[i.type] || 0) ? " (Vorschlag)" : ""}</option>`).join("")}</select></label>
+  <label class="field">Tragen bis zur Wäsche<select data-c="washmax" data-id="${i.id}">${washOpts(washMax(i), washType(i.type), "wie die Art")}</select></label>
+  <button class="link" style="justify-self:start;margin-top:-12px" data-a="washtypes" data-v="${i.type}">Für alle ändern: ${TYPES[i.type].n}</button>
   <button class="btn main" data-a="restyle" data-id="${i.id}">Outfit damit zeigen</button>
   <button class="btn" data-a="more" data-id="${i.id}">In weiterer Farbe hinzufügen</button>
   ${i.photo ? `<div class="row"><button class="btn" data-a="itemphoto" data-id="${i.id}">${i.back ? "Vorderseite" : "Foto"} ersetzen</button><button class="btn" data-a="backphoto" data-id="${i.id}">Rückseite ${i.back ? "ersetzen" : "ergänzen"}</button></div><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button>`
@@ -568,10 +569,21 @@ function itemSheet(id, from, side) {
 }
 // ---------- Wäsche ----------
 function washRow() { const n = inWash().length; return n ? `<button class="wx" data-a="wash">${ico("wash")}<span><b>${n} ${n === 1 ? "Teil" : "Teile"} in der Wäsche</b><small>${n === 1 ? "Wird" : "Werden"} gerade nicht vorgeschlagen</small></span></button>` : ""; }
-function washSheet() { sheet("Wäsche", `<div id="ws"></div>`); drawWash(); }
+function washSheet() { sheet("Wäsche", `<div id="ws"></div><button class="link" style="margin-top:20px" data-a="washtypes">Tragezahl je Kleidungsart</button>`); drawWash(); }
 function drawWash() {
   const l = inWash();
   $("#ws").innerHTML = l.length ? `${l.map(i => `<div class="li"><span class="th">${pic(i)}</span><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${i.used}-mal getragen</span></div><button class="btn" style="width:auto;flex:none;padding-inline:14px" data-a="washed" data-id="${i.id}" aria-label="${esc(itemName(i))} gewaschen">Gewaschen</button></div>`).join("")}${l.length > 1 ? `<button class="btn main" data-a="washall" style="margin-top:20px">Alles gewaschen</button>` : ""}` : `<p>Gerade ist alles sauber.</p>`;
+}
+const washOpts = (now, std, word) => [...new Set([1,2,3,4,5,6,7,8,9,10,15,20,30,0,now,std])].sort((a, b) => (a || 1e3) - (b || 1e3)).map(n => `<option value="${n}"${n === now ? " selected" : ""}>${n ? n + "-mal" : "Ohne Grenze"}${word && n === std ? ` (${word})` : ""}</option>`).join("");
+// Zahl je Kleidungsart, gilt für alle Teile dieser Art ohne eigene Zahl
+function typesSheet(t) { sheet("Tragen bis zur Wäsche", `<div id="wt"></div>`); drawTypes(t); }
+function drawTypes(focus) {
+  const has = t => S.items.some(i => i.type === t), all = Object.keys(TYPES), row = t => {
+    const l = S.items.filter(i => i.type === t), own = l.filter(i => i.max !== undefined).length;
+    return `<div class="wtr"><label><span><b>${TYPES[t].n}</b><small>${l.length ? `${l.length} ${l.length === 1 ? "Teil" : "Teile"}` : "Nicht im Schrank"}, Vorschlag: ${WASH[t] ? WASH[t] + "&#8209;mal" : "ohne Grenze"}</small></span><select data-c="washtype" data-v="${t}">${washOpts(washType(t), WASH[t] || 0)}</select></label>${own ? `<p class="sm mut">${own} ${own === 1 ? "Teil hat eine eigene Zahl" : "Teile haben eine eigene Zahl"}. <button type="button" class="link" data-a="washsame" data-v="${t}" aria-label="${TYPES[t].n} angleichen">Angleichen</button></p>` : ""}</div>`; };
+  const mine = all.filter(has), rest = all.filter(t => !has(t));
+  $("#wt").innerHTML = `<p class="mut sm">Gilt für alle Teile einer Art. Bei einzelnen Teilen kannst du davon abweichen.</p>${mine.length ? `<div class="sec" style="margin-top:14px"><h2>In deinem Schrank</h2>${mine.map(row).join("")}</div>` : ""}${rest.length ? `<div class="sec"><h2>Weitere Arten</h2>${rest.map(row).join("")}</div>` : ""}`;
+  const f = focus && $(`#wt select[data-v="${focus}"]`); if (f) { f.focus({preventScroll:true}); f.scrollIntoView({block:"nearest"}); }
 }
 // Dasselbe Teil in weiteren Farben. Das Foto bleibt weg, es zeigt ja die alte Farbe.
 let mc = null;
@@ -717,7 +729,7 @@ async function makePack(f, err, ok) {
 const A = {
   tab(b) { if (b.dataset.v === U.tab) $("#view").scrollTo({top:0, behavior:calm() ? "auto" : "smooth"}); else go(b.dataset.v); }, close:() => closeSheet(), camon:() => camOn(), undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
   start() { sheet("Kurz zu dir", profileForm(true)); }, demos() { sheet("Beispielschrank", demoBtns()); }, demo:b => loadDemo(b.dataset.v),
-  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="sound"${S.sound ? " checked" : ""}><span>Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
+  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Wäsche</h2><p class="sm mut">Wie oft du T-Shirts, Pullis oder Jeans trägst, bevor sie gewaschen werden.</p><button class="btn" data-a="washtypes">Je Kleidungsart einstellen</button></div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="sound"${S.sound ? " checked" : ""}><span>Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe und Tragehistorie, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
   holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
@@ -729,6 +741,8 @@ const A = {
   more:b => moreSheet(b.dataset.id),
   wash:() => washSheet(),
   washed(b) { const i = byId(b.dataset.id), n = $("#ws"); if (!n) closeSheet(); change(`${itemName(i)} ist wieder sauber`, () => { i.used = 0; }); render(); if (n) { if (inWash().length) { drawWash(); $("#ws .btn").focus(); } else closeSheet(); } },
+  washtypes(b) { typesSheet(b.dataset.v); },
+  washsame(b) { const t = b.dataset.v; for (const i of S.items) if (i.type === t) delete i.max; save(); render(); drawTypes(t); },
   washall() { const l = inWash(); closeSheet(); change("Alles wieder sauber im Schrank", () => { for (const i of l) i.used = 0; }); render(); },
   mccol(b) { const k = b.dataset.v, x = mc.cols.indexOf(k); if (x >= 0) mc.cols.splice(x, 1); else mc.cols.push(k); drawMore(); $(`#mc [data-v="${k}"]`).focus(); },
   mcadd() {
@@ -845,7 +859,8 @@ document.addEventListener("change", e => {
   if (c === "tol" && ph) ph.slide = false;
   if (c === "pen" && ph) ph.pen = +el.value;
   if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
-  if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === (WASH[i.type] || 0)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
+  if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === washType(i.type)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
+  if (c === "washtype") { const t = el.dataset.v, n = +el.value; if (n === (WASH[t] || 0)) delete S.wash[t]; else S.wash[t] = n; save(); render(); drawTypes(t); }
   if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value; render(); [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
 });
 document.addEventListener("submit", async e => {
