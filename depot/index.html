@@ -221,7 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.34.1";
+const VERSION = "1.34.2";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -432,19 +432,21 @@ function analyse(rows, year){
 // ===== Historische Kurse: ETFs/Aktien aus kursverlauf.json (GitHub-Job, Eulerpool), Krypto von CoinGecko =====
 // Ergebnis: HISTPX[key] = {d:[Datum…], p:[Kurs in EUR…]}. Die Währung der Eulerpool-Rohkurse bestimmt die App selbst:
 // Es gewinnt die Währung, mit der die Kurse am besten zu deinen eigenen Kauf-/Verkaufskursen am gleichen Tag passen.
-let HISTPX = null, histLoad = null;
+let HISTPX = null, histLoad = null, histN = -1;
 const lastIdx = (arr, v) => { let lo = 0, hi = arr.length - 1, f = -1; while(lo <= hi){ const m = (lo + hi) >> 1; if(arr[m] <= v){ f = m; lo = m + 1; } else hi = m - 1; } return f; };
 function pxAt(h, date, maxGap = 10){ // letzter Kurs am oder vor dem Datum (höchstens maxGap Tage alt)
   const i = lastIdx(h.d, date); if(i < 0) return 0;
   return (Date.parse(date) - Date.parse(h.d[i])) / 864e5 <= maxGap ? h.p[i] : 0;
 }
 function loadPriceHistory(all){
-  if(histLoad) return histLoad;
+  if(histLoad && histN === all.length) return histLoad; // neu laden, wenn sich die Buchungen geändert haben (z. B. nach dem CSV-Import)
+  histN = all.length;
   histLoad = (async () => {
     const out = {};
     // 1) ETFs und Aktien
     try{
       const kv = await (await fetch("../kursverlauf.json", {cache:"no-cache"})).json();
+      let ku = {}; try{ ku = (await (await fetch("../kurse.json", {cache:"no-cache"})).json()).kurse || {}; }catch(e){}
       const fd = Object.keys(kv.fx || {}).sort();
       const fxAt = d => { const i = lastIdx(fd, d); return i >= 0 ? kv.fx[fd[i]] : (fd.length ? kv.fx[fd[0]] : null); };
       const conv = (c, d) => { if(c === "EUR") return 1; const f = fxAt(d); if(!f) return 0; return c === "GBX" ? 1 / (100 * f.GBP) : f[c] ? 1 / f[c] : 0; };
@@ -455,10 +457,15 @@ function loadPriceHistory(all){
         const rd = Object.keys(raw).sort(), rawH = {d:rd, p:rd.map(d => raw[d])};
         if((kv.eur || []).includes(String(key).toUpperCase())){ out[key] = {d:rd, p:rawH.p, ccy:"EUR"}; continue; } // onvista: schon in EUR
         const pairs = rf.slice(-40).map(([d, p]) => [d, p, pxAt(rawH, d, 4)]).filter(x => x[2] > 0);
-        if(!pairs.length) continue;
-        const score = c => { const devs = pairs.map(([d, p, q]) => Math.abs(q * conv(c, d) / p - 1)).sort((a,b) => a - b); return devs[devs.length >> 1]; };
+        const score = c => { const devs = pairs.map(([d, p, q]) => Math.abs(q * conv(c, d) / p - 1)).sort((a,b) => a - b); return devs.length ? devs[devs.length >> 1] : NaN; };
         const ranked = ["EUR","USD","GBP","GBX","CHF"].map(c => [c, score(c)]).filter(x => isFinite(x[1])).sort((a,b) => a[1] - b[1]);
-        const [best, second] = ranked;
+        let [best, second] = ranked;
+        // Zusätzlich: aktueller EUR-Kurs (kurse.json) gegen den letzten Verlaufswert – eindeutig, auch bei wenigen eigenen Käufen
+        const lk = ku[String(key).toUpperCase()], lkD = lk && lk.zeit ? lk.zeit.slice(0, 10) : "", lkRaw = lkD ? pxAt(rawH, lkD, 4) : 0;
+        if(lk && lk.preis > 0 && lk.waehrung === "EUR" && lkRaw > 0){
+          const lr = ["EUR","USD","GBP","GBX","CHF"].map(c => [c, Math.abs(lkRaw * conv(c, lkD) / lk.preis - 1)]).filter(x => isFinite(x[1])).sort((a,b) => a[1] - b[1]);
+          if(lr[0][1] < 0.02 && (!lr[1] || lr[1][1] > 0.04)){ best = [lr[0][0], 0]; second = null; }
+        }
         if(!best || best[1] > 0.06 || (second && second[1] - best[1] < 0.025)) continue; // Währung nicht eindeutig → lieber Schätzung
         out[key] = {d:rd, p:rd.map(d => raw[d] * conv(best[0], d)), ccy:best[0]};
       }

@@ -2,7 +2,7 @@
 // Quellen: 1. onvista (frei, ohne Schlüssel): Kurs von LS Exchange in EUR, dem Handelsplatz von Trade Republic;
 //             sonst Tradegate/gettex/Xetra. Kein Kontingent, aber nur behutsam abfragen (Pausen, 429 → warten).
 //          2. Eulerpool (kostenloser Schlüssel, 1.000 Anfragen/Monat): Reserve für fehlende aktuelle Kurse und
-//             Kursverlauf – der Verlauf nur, wenn er älter als 6 Tage ist (also ca. einmal pro Woche).
+//             Kursverlauf – täglich (ab 900 Anfragen im Monat nur noch wöchentlich). Verlauf von onvista wird versucht, ist aber derzeit gesperrt (429).
 //   kurse.json        – aktueller Kurs je ISIN (in EUR oder als Kandidaten EUR/USD/GBP/GBX, wenn die Währung unsicher ist)
 //   kursverlauf.json  – Tagesschlusskurse der letzten ca. 2 Jahre (Rohwerte in Handelswährung) + EZB-Wechselkurse
 // Sparsam, weil der Free-Plan nur 1.000 Anfragen im Monat erlaubt:
@@ -108,6 +108,8 @@ async function ovVerlauf(id, notation, ab) {
 const isins = readFileSync('kurse-isins.txt', 'utf8').split('\n').map(l => l.replace(/#.*/, '').trim()).filter(l => /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(l));
 const old = existsSync('kurse.json') ? JSON.parse(readFileSync('kurse.json', 'utf8')) : { kurse: {} };
 const oldV = existsSync('kursverlauf.json') ? JSON.parse(readFileSync('kursverlauf.json', 'utf8')) : { fx: {}, verlauf: {} };
+const monat = new Date().toISOString().slice(0, 7), zaehler0 = oldV.zaehler && oldV.zaehler.monat === monat ? oldV.zaehler.n : 0;
+const anfragenMonat = () => zaehler0 + anfragen; // Eulerpool-Anfragen in diesem Kalendermonat (über alle Läufe)
 const verlauf = { ...(oldV.verlauf || {}) }, roh = {}, fehler = {}, verlaufEur = new Set(oldV.eur || []);
 let abbruch = '';
 
@@ -147,13 +149,14 @@ try {
     try { normalize(await call('POST', '/market/quotes/bulk', { isins: rest.slice(i, i + 50) })).forEach(q => { roh[q.isin.toUpperCase()] = { ...q, quelle: 'bulk' }; }); }
     catch (e) { if (e instanceof Kontingent) throw e; console.warn('Sammelabfrage fehlgeschlagen:', e.message); }
   }
-  // 2) Verlauf je ISIN: nur wenn er älter als 6 Tage ist (spart Kontingent); dann alle Tage seit dem letzten bekannten,
+  // 2) Verlauf je ISIN: nur wenn der letzte Tag älter als 1,5 Tage ist; dann alle Tage seit dem letzten bekannten,
   //    neue ISINs einmalig 2 Jahre
   const now = Date.now();
   for (const isin of isins) {
     if (verlaufEur.has(isin)) continue; // kommt schon in EUR von onvista
     const have = verlauf[isin] || {}, tage = Object.keys(have).sort();
-    if (tage.length && now - Date.parse(tage[tage.length - 1]) < 6 * DAY) continue;
+    // täglich nachladen (ca. 17 ISINs × 22 Handelstage ≈ 370 von 1.000 Anfragen im Monat); ab 900 verbrauchten Anfragen nur noch wöchentlich
+    if (tage.length && now - Date.parse(tage[tage.length - 1]) < (anfragenMonat() > 900 ? 6 : 1.5) * DAY) continue;
     const from = tage.length ? Date.parse(tage[tage.length - 1]) - 5 * DAY : now - TAGE * DAY;
     const merge = arr => (Array.isArray(arr) ? arr : []).forEach(p => { const v = Number(p.price), t = toMs(p.timestamp); if (v > 0 && t) have[day(t)] = Number(v.toPrecision(6)); });
     try {
@@ -212,11 +215,11 @@ for (const isin of isins) {
   if (old.kurse && old.kurse[isin]) kurse[isin] = { ...old.kurse[isin], veraltet: true };
 }
 
-console.log(`${anfragen} Anfragen an Eulerpool in diesem Lauf.`);
+console.log(`${anfragen} Anfragen an Eulerpool in diesem Lauf, ${anfragenMonat()} in diesem Monat.`);
 for (const [k, v] of Object.entries(fehler)) console.warn(`${k}: FEHLER ${v}`);
 const frisch = Object.values(kurse).some(k => !k.veraltet);
 const alt = Object.entries(kurse).filter(([, k]) => k.veraltet).map(([i, k]) => k.name || i);
 const hinweis = alt.length ? `Kein aktueller Kurs für ${alt.length} Wertpapier(e)${abbruch ? ' (onvista ohne Kurs, Eulerpool-Kontingent aufgebraucht)' : ''} – dafür gilt der letzte bekannte Kurs` : '';
 writeFileSync('kurse.json', JSON.stringify({ quelle: 'onvista (LS Exchange, EUR); Reserve Eulerpool (Free-Plan), Umrechnung EZB-Referenzkurs', stand: frisch ? new Date().toISOString() : old.stand, kurse, fehler, onvista: ovIds, ...(hinweis ? { hinweis } : {}) }, null, 1) + '\n');
 if (abbruch) console.warn('Hinweis: Eulerpool-Kontingent aufgebraucht – Kursverlauf wird nachgeholt, sobald es wieder frei ist.');
-if (Object.keys(verlauf).length) writeFileSync('kursverlauf.json', JSON.stringify({ quelle: 'onvista (Tagesschlusskurse in EUR, ISINs unter „eur“); sonst Eulerpool (Rohwerte in Handelswährung); Wechselkurse EZB', stand: new Date().toISOString(), fx, eur: [...verlaufEur].sort(), verlauf }) + '\n');
+if (Object.keys(verlauf).length) writeFileSync('kursverlauf.json', JSON.stringify({ quelle: 'onvista (Tagesschlusskurse in EUR, ISINs unter „eur“); sonst Eulerpool (Rohwerte in Handelswährung); Wechselkurse EZB', stand: new Date().toISOString(), zaehler: { monat, n: anfragenMonat() }, fx, eur: [...verlaufEur].sort(), verlauf }) + '\n');
