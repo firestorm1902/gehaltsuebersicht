@@ -618,6 +618,7 @@ function itemSheet(id, from, side) {
   <button class="btn" data-a="more" data-id="${i.id}">In weiterer Farbe hinzufügen</button>
   ${i.photo ? `<div class="row"><button class="btn" data-a="itemphoto" data-id="${i.id}">${i.back ? "Vorderseite" : "Foto"} ersetzen</button><button class="btn" data-a="backphoto" data-id="${i.id}">Rückseite ${i.back ? "ersetzen" : "ergänzen"}</button></div><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button>`
     : `<div class="row"><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button><button class="btn" data-a="itemphoto" data-id="${i.id}">Foto ergänzen</button></div>`}
+  ${i.photo ? `<button class="btn" data-a="tint" data-id="${i.id}">Foto einfärben</button>` : ""}
   ${i.back ? `<button class="link" style="justify-self:center" data-a="backdel" data-id="${i.id}">Rückseite entfernen</button>` : ""}
   <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`, {from});
 }
@@ -659,16 +660,46 @@ function drawTypes(focus) {
   $("#wt").innerHTML = `<p class="mut sm">Gilt für alle Teile einer Art. Bei einzelnen Teilen kannst du davon abweichen.</p>${mine.length ? `<div class="sec" style="margin-top:14px"><h2>In deinem Schrank</h2>${mine.map(row).join("")}</div>` : ""}${rest.length ? `<div class="sec"><h2>Weitere Arten</h2>${rest.map(row).join("")}</div>` : ""}`;
   const f = focus && $(`#wt select[data-v="${focus}"]`); if (f) { f.focus({preventScroll:true}); f.scrollIntoView({block:"nearest"}); }
 }
-// Dasselbe Teil in weiteren Farben. Das Foto bleibt weg, es zeigt ja die alte Farbe.
+// Eigenes Foto in einer anderen Farbe. Vorbereitung und Ergebnis bleiben für das offene Fenster liegen.
+let tn = null, preps = new Map();
+async function tintUrl(src, color) {
+  let t = preps.get(src);
+  if (!t) { const img = new Image(); img.src = src; await img.decode(); const c = document.createElement("canvas"), x = c.getContext("2d", {willReadFrequently:true}); c.width = img.naturalWidth; c.height = img.naturalHeight; x.drawImage(img, 0, 0); t = {c, x, p:tintPrep(x.getImageData(0, 0, c.width, c.height).data), url:{}}; preps.set(src, t); }
+  if (!t.url[color]) { t.x.putImageData(new ImageData(tint(t.p, COLORS[color].x), t.c.width, t.c.height), 0, 0); t.url[color] = t.c.toDataURL("image/webp", .85); }
+  return t.url[color];
+}
+// Alle Fotos eines Teils in der Farbe
+async function tintBoth(i, color) { const o = {photo:await tintUrl(i.photo, color)}; if (i.back) o.back = await tintUrl(i.back, color); return o; }
+// Vorschau: Es zählt nur der letzte Tipp
+let tintNo = 0;
+async function tintShow(i, color) {
+  const n = ++tintNo, url = color ? await tintUrl(i.photo, color).catch(() => i.photo) : i.photo, im = $("#over .hero .pic"); if (n !== tintNo || !im) return; im.src = url;
+  const t = preps.get(i.photo), e = $("#over .tfull"); if (e) e.hidden = !(t && t.p.full);
+}
+const TINT_FULL = `<p class="note tfull" role="status" hidden>Bei diesem Foto ist der Hintergrund noch da, er färbt sich mit. Nimm es besser neu auf und entferne den Hintergrund.</p>`;
+const tintEnd = () => { tn = null; tintNo++; preps.clear(); };
+const TINT_TIP = "Muster und Aufdrucke in anderen Farben bleiben, wie sie sind.";
+function tintSheet(id) {
+  const i = byId(id); if (!i || !i.photo) return;
+  sheet("Foto einfärben", `<div class="stack" id="tn" style="gap:16px"></div>`, {onClose:tintEnd}); tn = {id, col:null}; drawTint();
+}
+function drawTint() {
+  const i = byId(tn.id), old = $("#tn .hero .pic"), src = old ? old.src : i.photo;
+  $("#tn").innerHTML = `<div class="hero"><img class="pic" src="${esc(src)}" alt="Vorschau"></div>${TINT_FULL}${swatches("tncol", Object.keys(COLORS), tn.col ? [tn.col] : []).replace("Farben, mehrere möglich", "Neue Farbe")}
+  <p class="sm mut" role="status">${tn.col ? `Gewählt: ${tn.col}. ` : "Wähle die neue Farbe. "}${TINT_TIP}</p>
+  <button class="btn main" data-a="tnsave"${tn.col ? "" : " disabled"}>Übernehmen</button><button class="btn" data-a="more" data-id="${i.id}">Lieber als weiteres Teil hinzufügen</button>`;
+}
+// Dasselbe Teil in weiteren Farben. Ein eigenes Foto wird auf Wunsch mit eingefärbt.
 let mc = null;
 function moreSheet(id) {
   const i = byId(id); if (!i) return; mc = {id, cols:[]};
-  sheet("Weitere Farben", `<div class="stack" id="mc" style="gap:16px"></div>`, {onClose() { mc = null; }}); mc = {id, cols:[]}; drawMore();
+  sheet("Weitere Farben", `<div class="stack" id="mc" style="gap:16px"></div>`, {onClose() { mc = null; tintEnd(); }}); mc = {id, cols:[], foto:!!i.photo}; drawMore();
 }
 function drawMore() {
-  const i = byId(mc.id), same = x => x.type === i.type && (x.name || "") === (i.name || ""), have = new Set(S.items.filter(same).map(x => x.color)), n = mc.cols.length, dup = mc.cols.filter(c => have.has(c));
-  $("#mc").innerHTML = `<div class="hero">${garment(i.type, mc.cols[n - 1] || i.color)}</div><p>${esc(i.name || TYPES[i.type].n)} hast du schon in: ${[...have].join(", ")}.</p>
+  const i = byId(mc.id), same = x => x.type === i.type && (x.name || "") === (i.name || ""), have = new Set(S.items.filter(same).map(x => x.color)), n = mc.cols.length, dup = mc.cols.filter(c => have.has(c)), old = $("#mc .hero .pic");
+  $("#mc").innerHTML = `<div class="hero">${mc.foto ? `<img class="pic" src="${esc(old ? old.src : i.photo)}" alt="">` : garment(i.type, mc.cols[n - 1] || i.color)}</div><p>${esc(i.name || TYPES[i.type].n)} hast du schon in: ${[...have].join(", ")}.</p>
   ${swatches("mccol", Object.keys(COLORS), mc.cols)}<p class="sm mut" role="status">${n ? `Gewählt: ${mc.cols.join(", ")}` : "Tippe alle Farben an, die du noch hast."}${dup.length ? `. Doppelt hast du dann: ${dup.join(", ")}` : ""}</p>
+  ${i.photo ? `<div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="mcfoto"${mc.foto ? " checked" : ""}><span>Mein Foto einfärben</span></label><p class="sm mut">${mc.foto ? TINT_TIP : "Die neuen Teile zeigen ein Beispielbild."}</p></div>${mc.foto ? TINT_FULL : ""}` : ""}
   <button class="btn main" data-a="mcadd"${n ? "" : ` aria-disabled="true"`}>${n > 1 ? `${n} Teile hinzufügen` : "Hinzufügen"}</button><p class="err" id="mcerr" role="alert" hidden></p>`;
 }
 function pieceSheet(id) {
@@ -813,6 +844,14 @@ const A = {
   piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id, b.querySelector(".gar,.pic")),
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
   more:b => moreSheet(b.dataset.id),
+  tint:b => tintSheet(b.dataset.id),
+  tncol(b) { tn.col = b.dataset.v; drawTint(); $(`#tn [data-v="${tn.col}"]`).focus({preventScroll:true}); tintShow(byId(tn.id), tn.col); },
+  async tnsave(b) {
+    const me = tn, i = byId(tn.id), color = tn.col; if (!color || b.disabled) return; b.disabled = true; let o;
+    try { o = await tintBoth(i, color); } catch (e) { if (tn === me) drawTint(); return toast("Das Foto lässt sich gerade nicht einfärben."); }
+    if (tn !== me) return; const old = JSON.stringify(S); Object.assign(i, o, {color}); if (!save()) { S = JSON.parse(old); return drawTint(); }
+    closeSheet(); render(); toast(`Dein Teil ist jetzt ${color}`, () => { S = JSON.parse(old); save(); flip(render); });
+  },
   wash:() => go("wash"),
   washed(b) {
     const i = byId(b.dataset.id), sh = b.closest(".sheet"), was = !wearsLeft(i); if (sh) closeSheet();
@@ -831,13 +870,16 @@ const A = {
     m.classList.add("run"); $("#view [data-a=washall]").textContent = "Wird gewaschen"; $("#view").querySelectorAll(".stack .btn,.out").forEach(x => { x.disabled = true; }); if (m.scrollIntoView) m.scrollIntoView({block:"nearest", behavior:"smooth"});
     washing = setTimeout(end, 2600);
   },
-  mccol(b) { const k = b.dataset.v, x = mc.cols.indexOf(k); if (x >= 0) mc.cols.splice(x, 1); else mc.cols.push(k); drawMore(); $(`#mc [data-v="${k}"]`).focus(); },
-  mcadd() {
-    if (!mc) return; if (!mc.cols.length) { const e = $("#mcerr"); e.textContent = "Wähle zuerst mindestens eine Farbe."; e.hidden = false; e.scrollIntoView({block:"nearest"}); return shake($("#mc .sw")); }
+  mccol(b) { const k = b.dataset.v, x = mc.cols.indexOf(k); if (x >= 0) mc.cols.splice(x, 1); else mc.cols.push(k); drawMore(); if (mc.foto) tintShow(byId(mc.id), mc.cols.at(-1)); $(`#mc [data-v="${k}"]`).focus(); },
+  async mcadd(b) {
+    if (!mc || mc.busy) return; if (!mc.cols.length) { const e = $("#mcerr"); e.textContent = "Wähle zuerst mindestens eine Farbe."; e.hidden = false; e.scrollIntoView({block:"nearest"}); return shake($("#mc .sw")); }
     const i = byId(mc.id), cols = mc.cols, base = {type:i.type};
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (i[k]) base[k] = i[k];
     if (i.max !== undefined) base.max = i.max;
-    closeSheet(); change(cols.length > 1 ? `${cols.length} Teile hängen jetzt im Schrank` : `${i.name || TYPES[i.type].n} in ${cols[0]} hängt jetzt im Schrank`, () => { for (const color of cols) addItem({...base, color}); }); U.cat = "alle"; U.tab === "schrank" ? flip(render) : go("schrank");
+    // Erst einfärben, dann in einem Schritt speichern. Reicht der Platz nicht, bleibt alles beim Alten.
+    let ph = {}; const me = mc;
+    if (mc.foto) { mc.busy = true; b.disabled = true; b.textContent = "Wird eingefärbt"; try { for (const c of cols) { await new Promise(r => setTimeout(r)); if (mc !== me) return; ph[c] = await tintBoth(i, c); } } catch (e) { if (mc !== me) return; mc.busy = false; drawMore(); return toast("Dein Foto lässt sich nicht einfärben. Schalte „Mein Foto einfärben“ aus, dann klappt es ohne."); } if (mc !== me) return; mc.busy = false; const all = S.items; S.items = [...all, ...cols.map(color => ({...base, id:uid(), type:i.type, color, ...ph[color]}))]; const fits = save(); S.items = all; if (!fits) { save(); drawMore(); return; } }
+    closeSheet(); change(cols.length > 1 ? `${cols.length} Teile hängen jetzt im Schrank` : `${i.name || TYPES[i.type].n} in ${cols[0]} hängt jetzt im Schrank`, () => { for (const color of cols) addItem({...base, color, ...ph[color]}); }); U.cat = "alle"; U.tab === "schrank" ? flip(render) : go("schrank");
   },
   restyle:b => restyle(b.dataset.id), sell:b => sellSheet(b.dataset.id), itemphoto:b => photo(b.dataset.id, !!b.closest("#lsimg")),
   del(b) { const id = b.dataset.id; change("Teil entfernt", () => { S.items = S.items.filter(i => i.id !== id); }); closeSheet(); flip(render); },
@@ -951,6 +993,7 @@ document.addEventListener("change", e => {
   if (c === "pen" && ph) ph.pen = +el.value;
   if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
   if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === washType(i.type)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
+  if (c === "mcfoto") { mc.foto = el.checked; drawMore(); if (mc.foto) tintShow(byId(mc.id), mc.cols.at(-1)); $("#mc [data-c=mcfoto]").focus({preventScroll:true}); }
   if (c === "washtype") { const t = el.dataset.v, n = +el.value; if (n === (WASH[t] || 0)) delete S.wash[t]; else S.wash[t] = n; save(); render(); drawTypes(t); }
   if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value; render(); [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
 });

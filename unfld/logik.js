@@ -194,3 +194,44 @@ function finds(i, q) {
   const hay = plain([i.name, i.brand, i.material, i.color, TYPES[i.type].n, CATS[TYPES[i.type].c], WORDS[i.type], COLORS[i.color].s].filter(Boolean).join(" "));
   return plain(q).split(/[\s,]+/).filter(Boolean).every(w => hay.includes(w) || ["n", "s", "e", "en", "er", "es", "em"].some(x => w.endsWith(x) && w.length - x.length > 2 && hay.includes(w.slice(0, -x.length))));
 }
+
+// ---------- Eigene Fotos einfärben ----------
+// Rechnet in CIELAB: Die Hauptfarbe des Teils wandert zur Zielfarbe, Falten und Schatten bleiben.
+// Was in Farbton oder Helligkeit deutlich abweicht (Aufdruck, Logo, Sohle), behält seine Farbe.
+const LIN = Float32Array.from({length:256}, (_, i) => (i /= 255) <= .04045 ? i / 12.92 : ((i + .055) / 1.055) ** 2.4);
+const labF = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+function toLab(r, g, b) {
+  r = LIN[r]; g = LIN[g]; b = LIN[b];
+  const x = labF((.4124 * r + .3576 * g + .1805 * b) / .95047), y = labF(.2126 * r + .7152 * g + .0722 * b), z = labF((.0193 * r + .1192 * g + .9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+function fromLab(l, a, b) {
+  const y = (l + 16) / 116, inv = t => t > .206893 ? t * t * t : (t - 16 / 116) / 7.787, X = inv(y + a / 500) * .95047, Y = inv(y), Z = inv(y - b / 200) * 1.08883;
+  const c = v => 255 * (v <= .0031308 ? 12.92 * Math.max(0, v) : 1.055 * v ** (1 / 2.4) - .055);
+  return [c(3.2406 * X - 1.5372 * Y - .4986 * Z), c(-.9689 * X + 1.8758 * Y + .0415 * Z), c(.0557 * X - .204 * Y + 1.057 * Z)];
+}
+const ramp = (v, a, b) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+// d = RGBA-Punkte des Fotos. Einmal vorbereiten, dann für jede Farbe anwenden.
+function tintPrep(d) {
+  const n = d.length / 4, lab = new Float32Array(n * 3), keep = new Float32Array(n), s = [[], [], []], step = Math.max(1, Math.floor(n / 40000));
+  for (let p = 0; p < n; p++) if (d[p * 4 + 3]) { const c = toLab(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]); lab.set(c, p * 3); if (d[p * 4 + 3] > 200 && p % step === 0) for (let k = 0; k < 3; k++) s[k].push(c[k]); }
+  for (const l of s) l.sort((a, b) => a - b); const at = (l, q) => l.length ? l[Math.floor((l.length - 1) * q)] : 0;
+  const L = at(s[0], .5), A = at(s[1], .5), B = at(s[2], .5), C = Math.hypot(A, B), sp = Math.max(6, at(s[0], .96) - at(s[0], .04));
+  for (let p = 0; p < n; p++) {
+    if (!d[p * 4 + 3]) continue; const a = lab[p * 3 + 1], b = lab[p * 3 + 2]; let off = Math.hypot(a - A, b - B);
+    // Kräftige Farben werden im Schatten blasser: Nur der Abstand quer zum Farbton zählt voll
+    if (C > 15) { const t = (a * A + b * B) / C; off = Math.hypot((a * B - b * A) / C, Math.max(0, (.45 * C - t) * 1.5, t - 1.6 * C)); }
+    keep[p] = Math.max(ramp(off, 14, 28), ramp(Math.abs(lab[p * 3] - L), 40, 58));
+  }
+  let solid = 0; for (let p = 0; p < n; p++) if (d[p * 4 + 3] > 200) solid++;
+  return {d, lab, keep, L, sp, full:solid > n * .97};
+}
+function tint({d, lab, keep, L, sp}, hex) {
+  const x = parseInt(hex.slice(1), 16), [T, ta, tb] = toLab(x >> 16, x >> 8 & 255, x & 255), out = new Uint8ClampedArray(d), want = Math.max(13, Math.min(sp, T > 90 ? 22 : T < 25 ? 26 : 34));
+  for (let p = 0; p < keep.length; p++) {
+    const i = p * 4, k = keep[p]; if (!d[i + 3] || k === 1) continue;
+    const l = lab[p * 3], z = Math.min(want * 1.1, Math.max(-want * 1.25, (l - L) / sp * want)), nl = Math.min(99.5, Math.max(3, T + z)), s = Math.min(1, Math.max(.5, .55 + .45 * nl / Math.max(T, 1)));
+    const c = fromLab(nl + (l - nl) * k, ta * s + (lab[p * 3 + 1] - ta * s) * k, tb * s + (lab[p * 3 + 2] - tb * s) * k); out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2];
+  }
+  return out;
+}
