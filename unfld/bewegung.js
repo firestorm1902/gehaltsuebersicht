@@ -138,3 +138,28 @@ function sheetDrag(sh, full, get, set, release) {
   // Tastatur: Fokus auf eine Aktion öffnet die Zeile
   document.addEventListener("focusin", e => { const el = e.target.closest && e.target.closest(".swr"), a = el && e.target.closest(".acts"); if (a) { el.scrollLeft = 0; if (open && open.el !== el) to(open, 0); to(row(el), -W); } else if (open && !g && e.target.matches(":focus-visible")) to(open, 0); });
 }
+
+// Teile fliegen im Bogen von A nach B. lift() merkt sich Bild und Ort, bevor sich die Seite ändert, fly() schickt sie danach los.
+function lift(imgs) {
+  if (calm()) return []; const P = document.querySelector("#phone"), o = P.getBoundingClientRect(), ox = o.left + P.clientLeft, oy = o.top + P.clientTop;
+  return [...imgs].slice(0, 7).map(e => {
+    const r = e.getBoundingClientRect(), a = e.naturalWidth ? e.naturalWidth / e.naturalHeight : 1, w = Math.min(r.width, r.height * a), h = w / a, src = e.currentSrc || e.src;
+    // Weggescrollte Teile starten am Rand
+    return {src, w, h, x:r.left - ox + r.width / 2, y:Math.min(P.clientHeight + h / 2, Math.max(-h / 2, r.top - oy + r.height / 2))};
+  }).filter(f => f.w > 0);
+}
+const FLY = {ms:640, gap:85};
+function fly(l, to, size, land) {
+  if (!l.length || !to) return;
+  // Hinter einem offenen Fenster ist die App (#base) verkleinert. Ziel ist der Platz, an dem sie nach dem Schließen liegt.
+  const P = document.querySelector("#phone"), B = document.querySelector("#base"), o = B.getBoundingClientRect(), t = to.getBoundingClientRect(), z = o.width / B.offsetWidth || 1, X = (t.left + t.width / 2 - o.left) / z + B.offsetLeft, Y = (t.top + t.height / 2 - o.top) / z + B.offsetTop;
+  l.forEach((f, n) => {
+    const e = new Image(); e.src = f.src; e.alt = ""; e.className = "air"; e.setAttribute("aria-hidden", "true"); e.style.cssText = `width:${f.w}px;height:${f.h}px;margin:${-f.h / 2}px 0 0 ${-f.w / 2}px`; P.append(e);
+    const k = size / Math.max(f.w, f.h), mx = (f.x + X) / 2 + (X < f.x ? 40 : -40), my = Math.min(f.y, Y) - 70, turn = (X < f.x ? -1 : 1) * (14 + n % 3 * 8), fr = [];
+    for (let i = 0; i <= 14; i++) { const q = i / 14, u = 1 - q, s = 1 + (k - 1) * q ** 1.4; fr.push({transform:`translate(${u * u * f.x + 2 * u * q * mx + q * q * X}px,${u * u * f.y + 2 * u * q * my + q * q * Y}px) rotate(${turn * Math.sin(q * Math.PI)}deg) scale(${s})`, opacity:q < .85 ? 1 : 1 - (q - .85) / .15 * .8}); }
+    const a = e.animate(fr, {duration:FLY.ms, delay:n * FLY.gap, easing:"cubic-bezier(.45,.05,.5,.95)", fill:"both"});
+    a.onfinish = () => { e.remove(); if (land) land(); }; a.oncancel = () => e.remove();
+  });
+}
+// Ziel in der Leiste unten: Das Symbol hüpft bei jeder Landung
+const flyTab = (l, k) => { const b = document.querySelector(`#tabs [data-v="${k}"] svg`); fly(l, b, 22, () => b.animate([{transform:"none"}, {transform:"scale(1.32) rotate(-8deg)", offset:.35}, {transform:"scale(.94)", offset:.7}, {transform:"none"}], {duration:340, easing:"ease-out"})); };

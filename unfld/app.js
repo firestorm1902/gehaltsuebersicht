@@ -153,9 +153,9 @@ const V = {
     ${S.items.length ? chips(cats, U.cat, "cat") + `<div id="hits">${hits()}</div>` : `<p>Hier hängt noch nichts. Am schnellsten geht es mit Wischen: rechts heißt „hab ich“, links heißt „hab ich nicht“.</p>`}`;
   },
   wash() {
-    const l = inWash(), drop = U.unfold && !calm(); U.unfold = false;
+    const l = inWash(), neu = U.neu, drop = (U.unfold || neu) && !calm(); U.unfold = false; U.neu = null;
     return head() + `<h1>Wäsche</h1><p class="mut" style="margin:4px 0 0" role="status">${l.length ? `${l.length} ${l.length === 1 ? "Teil" : "Teile"} in der Wäsche. ${l.length === 1 ? "Es wird" : "Sie werden"} gerade nicht vorgeschlagen.` : "Gerade ist alles sauber."}</p>
-    ${machine(l, drop)}
+    ${machine(neu ? [...l.filter(i => neu.has(i.id)), ...l.filter(i => !neu.has(i.id))] : l, drop, neu)}
     <div class="stack">${l.length ? `<button class="btn main" data-a="washall">${l.length > 1 ? "Alles gewaschen" : "Gewaschen"}</button>` : ""}<button class="btn${l.length || !S.items.length ? "" : " main"}" data-a="${S.items.length ? "washpick" : "add"}">${S.items.length ? "Teile hineinlegen" : "Teile hinzufügen"}</button></div>
     ${l.length ? `<div class="sec"><h2>In der Trommel</h2>${l.map(i => `<div class="li" data-k="${i.id}"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${i.used ? i.used + "-mal getragen" : "Von dir hineingelegt"}</span></div><button class="btn out" data-a="washed" data-id="${i.id}" aria-label="${esc(itemName(i))} zurück in den Schrank">In den Schrank</button></div>`).join("")}</div>` : ""}
     <button class="link" style="margin-top:24px" data-a="washtypes">Tragezahl je Kleidungsart</button>`;
@@ -641,7 +641,8 @@ async function turnSaved(id, k) {
 }
 // ---------- Wäsche ----------
 // Waschmaschine: bis zu 7 Teile taumeln in der Trommel, beim Waschen dreht sie schnell
-const machine = (l, drop) => `<div class="wm${l.length ? "" : " idle"}${drop ? " drop" : ""}" id="wm" role="img" aria-label="Waschmaschine, ${l.length ? `${l.length} ${l.length === 1 ? "Teil" : "Teile"} in der Trommel` : "leer"}"><i class="fach"></i><i class="knob"></i><i class="led"></i><div class="door"><div class="glass"><div class="spin">${l.slice(0, 7).map((i, n, a) => `<span class="wp" style="--a:${Math.round(360 / a.length * n)}deg;--r:${a.length < 2 ? 12 : a.length < 4 ? 24 : 32}%;--n:${n}"><span>${pic(i)}</span></span>`).join("")}</div><i class="water"></i>${[0,1,2,3,4].map(n => `<i class="bub" style="--n:${n}"></i>`).join("")}</div></div></div>`;
+// neu: nur diese Teile fallen hinein, und zwar erst, wenn sie angeflogen sind
+const machine = (l, drop, neu) => `<div class="wm${l.length ? "" : " idle"}${drop ? " drop" : ""}" id="wm" role="img" aria-label="Waschmaschine, ${l.length ? `${l.length} ${l.length === 1 ? "Teil" : "Teile"} in der Trommel` : "leer"}"><i class="fach"></i><i class="knob"></i><i class="led"></i><div class="door"><div class="glass"><div class="spin">${l.slice(0, 7).map((i, n, a) => `<span class="wp${drop && (!neu || neu.has(i.id)) ? " fall" : ""}" style="${neu ? `--w:${FLY.ms - 120}ms;--g:${FLY.gap}ms;` : ""}--a:${Math.round(360 / a.length * n)}deg;--r:${a.length < 2 ? 12 : a.length < 4 ? 24 : 32}%;--n:${n}"><span>${pic(i)}</span></span>`).join("")}</div><i class="water"></i>${[0,1,2,3,4].map(n => `<i class="bub" style="--n:${n}"></i>`).join("")}</div></div></div>`;
 // Teile aus dem Schrank zum Waschen auswählen
 let wp = null;
 function washPick() {
@@ -854,18 +855,22 @@ const A = {
   },
   wash:() => go("wash"),
   washed(b) {
-    const i = byId(b.dataset.id), sh = b.closest(".sheet"), was = !wearsLeft(i); if (sh) closeSheet();
+    const i = byId(b.dataset.id), sh = b.closest(".sheet"), was = !wearsLeft(i), up = was ? lift((sh || b.closest(".li")).querySelectorAll(sh ? ".hero img" : ".th img")) : []; if (sh) closeSheet();
     change(was ? `${itemName(i)} ist wieder im Schrank` : `${itemName(i)} ist wieder sauber`, () => clean(i));
     if (sh) render(); else { flip(render); ($("#view .out") || $("#view [data-a=washpick]")).focus({preventScroll:true}); }
+    flyTab(up, "schrank");
   },
-  washput(b) { const i = byId(b.dataset.id); closeSheet(); change(`${itemName(i)} liegt in der Wäsche`, () => { i.dirty = true; }); render(); },
+  washput(b) { const i = byId(b.dataset.id), up = lift($("#over").querySelectorAll(".hero img")); closeSheet(); change(`${itemName(i)} liegt in der Wäsche`, () => { i.dirty = true; }); render(); flyTab(up, "wash"); },
   washpick:() => washPick(),
   wptog(b) { const id = b.dataset.id, on = !wp.has(id), n = (on ? wp.add(id) : wp.delete(id), wp.size), g = $("#wpgo"); b.setAttribute("aria-pressed", on); g.disabled = !n; g.textContent = n ? `${n} ${n === 1 ? "Teil" : "Teile"} in die Wäsche` : "Teile auswählen"; },
-  wpgo() { const n = wp.size; if (!n) return; closeSheet(); change(n === 1 ? "1 Teil liegt in der Wäsche" : `${n} Teile liegen in der Wäsche`, () => { for (const i of S.items) if (wp.has(i.id)) i.dirty = true; }); if (U.tab === "wash") { U.unfold = true; render(); } else go("wash"); },
+  wpgo() {
+    const n = wp.size; if (!n) return; const ids = new Set(S.items.filter(i => wp.has(i.id)).map(i => i.id)), up = lift([...ids].map(id => $(`#over .pickw[data-id="${id}"] img`)).filter(Boolean)); closeSheet(); change(n === 1 ? "1 Teil liegt in der Wäsche" : `${n} Teile liegen in der Wäsche`, () => { for (const i of S.items) if (wp.has(i.id)) i.dirty = true; }); U.neu = calm() ? null : ids;
+    if (U.tab === "wash") { render(); $("#view").scrollTop = 0; } else go("wash"); fly(up, $("#wm .glass"), 60);
+  },
   washtypes(b) { typesSheet(b.dataset.v); },
   washsame(b) { const t = b.dataset.v; for (const i of S.items) if (i.type === t) delete i.max; save(); render(); drawTypes(t); },
   washall() {
-    if (washing) return; const ids = new Set(inWash().map(i => i.id)), m = $("#wm"), end = () => { washing = 0; change("Alles wieder sauber im Schrank", () => { for (const i of S.items) if (ids.has(i.id)) clean(i); }); render(); };
+    if (washing) return; const ids = new Set(inWash().map(i => i.id)), m = $("#wm"), end = () => { const top = () => $("#wm")?.getBoundingClientRect().top ?? 0, y = top(), up = lift($("#view").querySelectorAll("#wm .wp img")); washing = 0; change("Alles wieder sauber im Schrank", () => { for (const i of S.items) if (ids.has(i.id)) clean(i); }); render(); for (const f of up) f.y += top() - y; flyTab(up, "schrank"); };
     if (calm() || !m) return end();
     m.classList.add("run"); $("#view [data-a=washall]").textContent = "Wird gewaschen"; $("#view").querySelectorAll(".stack .btn,.out").forEach(x => { x.disabled = true; }); if (m.scrollIntoView) m.scrollIntoView({block:"nearest", behavior:"smooth"});
     washing = setTimeout(end, 2600);
