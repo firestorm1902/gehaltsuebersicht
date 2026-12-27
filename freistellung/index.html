@@ -621,6 +621,11 @@
       display: none;
     }
 
+    .rate-box { margin: 4px 0 12px; padding: 12px; border-radius: 10px; border: 1px dashed var(--border, #cbd5e1); }
+    .rc-row.form-group { display: grid; flex-direction: unset; }
+    .rc-row { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .rc-row input { min-width: 0; }
+    .rc-row .rc-del { min-width: 44px; min-height: 44px; padding: 0; }
         .hopping-box {
       margin-top: 10px;
       padding: 12px;
@@ -1031,7 +1036,7 @@
 ['#modalBackdrop', '#moveBackdrop'].forEach(id => APPFX.overlay(id, { panel: '.modal', open: el => el.classList.contains('open'), close: el => el.classList.remove('open') }));
 // Esc schließt den offenen Dialog (auch für „vom Rand wischen“)
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop.open').forEach(b => b.classList.remove('open')); });</script>
-<script>const APP_VERSION = "14.13.1"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "14.14.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
   <header>
@@ -1274,6 +1279,12 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
                 <label for="interestRate">Zinssatz p.a. (%)</label>
                 <input type="number" id="interestRate" min="0" max="100" step="0.01" inputmode="decimal" placeholder="z. B. 3,00" />
               </div>
+            </div>
+            <div class="rate-box">
+              <div class="hopping-title"><span>Zinsänderungen im Jahr</span></div>
+              <div id="rateChangeList"></div>
+              <button type="button" class="btn btn-soft btn-sm" id="addRateChangeBtn" style="margin-top:2px;">+ Zinsänderung</button>
+              <div class="calc-hint" style="margin-top:6px;">Z. B. wenn die Bank den Zins senkt oder ein Aktionszins endet. Bis zur ersten Änderung gilt der Zinssatz oben, danach der jeweils neue – ab dem Stichtag eingerechnet.</div>
             </div>
 
             <div class="form-row">
@@ -1603,7 +1614,8 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       savingsGoal = 0,
       goalMode = "none",
       hoppingMonths = 0,
-      postHopRate = 0
+      postHopRate = 0,
+      rateChanges = []
     }) {
       const bal = Math.max(0, Number(balance) || 0);
       const rate = Math.max(0, Number(interestRate) || 0);
@@ -1694,16 +1706,22 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       let postInterest = 0;
       let remainingInterest = 0;
 
+      // Zinsänderungen: bis zur ersten Änderung gilt „rate“, danach der jeweils neue Satz (Änderungen vor dem Stichtag bestimmen den Satz am Stichtag)
+      const changes = (Array.isArray(rateChanges) ? rateChanges : []).filter(c => c && /^\d{4}-\d{2}-\d{2}$/.test(c.date || ""))
+        .map(c => ({ off: Math.round((new Date(c.date + "T00:00:00") - refDate) / 86400000), rate: Math.max(0, Number(c.rate) || 0) }))
+        .filter(c => isFinite(c.off)).sort((a, b) => a.off - b.off);
+      const rateAt = off => { let r = rate; for (const c of changes) if (c.off <= off) r = c.rate; return r; };
+      const rateNow = rateAt(0);
       if (daysLeft > 0) {
-        if (hasHopping) {
-          hopInterest = calcWithRateAndGoal(rate, hopDays, 0, daysLeft);
-          postInterest = calcWithRateAndGoal(afterRate, postDays, hopDays, daysLeft);
-          remainingInterest = hopInterest + postInterest;
-        } else {
-          remainingInterest = calcWithRateAndGoal(rate, daysLeft, 0, daysLeft);
-          hopInterest = remainingInterest;
+        const cuts = [...new Set([0, daysLeft, ...(hasHopping ? [hopDays] : []), ...changes.map(c => c.off).filter(o => o > 0 && o < daysLeft)])].sort((a, b) => a - b);
+        for (let i = 0; i < cuts.length - 1; i++) {
+          const a = cuts[i], b = cuts[i + 1], post = hasHopping && a >= hopDays;
+          const part = calcWithRateAndGoal(post ? afterRate : rateAt(a), b - a, a, daysLeft);
+          if (post) postInterest += part; else hopInterest += part;
         }
+        remainingInterest = hopInterest + postInterest;
       }
+      const rateSteps = changes.filter(c => c.off > 0 && c.off < daysLeft).map(c => ({ date: new Date(refDate.getTime() + c.off * 86400000).toLocaleDateString("de-DE"), rate: c.rate }));
 
       let hopExitDateStr = "";
       if (hasHopping) {
@@ -1727,7 +1745,9 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         totalYearEndInterest,
         payoutFrequency,
         periodsPerYear,
-        useCompound
+        useCompound,
+        rateNow,
+        rateSteps
       };
     }
 
@@ -1762,7 +1782,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         if (order.useInterestCalc) {
           const calc = calculateYearEndInterest({
             balance: order.balance,
-            interestRate: order.interestRate,
+            interestRate: order.interestRate, rateChanges: order.rateChanges,
             accruedInterest: order.accruedInterest,
             accountStartDateStr: order.accountStartDate || "",
             asOfDateStr: order.calcAsOfDate,
@@ -1858,7 +1878,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         if (!order.useInterestCalc) return 0;
         return calculateYearEndInterest({
           balance: order.balance,
-          interestRate: order.interestRate,
+          interestRate: order.interestRate, rateChanges: order.rateChanges,
           accruedInterest: order.accruedInterest,
           asOfDateStr: order.calcAsOfDate,
           targetYear: state.selectedYear,
@@ -1970,7 +1990,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
           if (order.useInterestCalc) {
             const calc = calculateYearEndInterest({
               balance: order.balance,
-              interestRate: order.interestRate,
+              interestRate: order.interestRate, rateChanges: order.rateChanges,
               accruedInterest: order.accruedInterest,
               asOfDateStr: order.calcAsOfDate,
               targetYear: state.selectedYear,
@@ -2019,7 +2039,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
               ${order.useInterestCalc ? (() => {
                 const c = calculateYearEndInterest({
                   balance: order.balance,
-                  interestRate: order.interestRate,
+                  interestRate: order.interestRate, rateChanges: order.rateChanges,
                   accruedInterest: order.accruedInterest,
                   asOfDateStr: order.calcAsOfDate,
                   targetYear: state.selectedYear,
@@ -2069,7 +2089,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
                 ${order.useInterestCalc ? (() => {
                   const c = calculateYearEndInterest({
                     balance: order.balance,
-                    interestRate: order.interestRate,
+                    interestRate: order.interestRate, rateChanges: order.rateChanges,
                     accruedInterest: order.accruedInterest,
                     asOfDateStr: order.calcAsOfDate,
                     targetYear: state.selectedYear,
@@ -2750,6 +2770,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       const res = calculateYearEndInterest({
         balance: document.getElementById("balance").value,
         interestRate: document.getElementById("interestRate").value,
+        rateChanges: readRateChanges(),
         accruedInterest: document.getElementById("accruedInterest").value,
         accountStartDateStr: accountStartDateVal,
         asOfDateStr: document.getElementById("calcAsOfDate").value,
@@ -2774,8 +2795,9 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       const goalText = (goalMode !== "none" && Number(savingsGoal) > 0)
         ? ` · Sparziel ${formatEUR(Number(savingsGoal))} (${goalMode === "immediate" ? "ab Stichtag" : "ab halber Restzeit"})`
         : "";
+      const rcText = res.rateSteps && res.rateSteps.length ? ` · Zins ab Stichtag ${formatPct(res.rateNow)}, ${res.rateSteps.map(x => `ab ${x.date} ${formatPct(x.rate)}`).join(", ")}` : (res.rateNow !== (Number(document.getElementById("interestRate").value) || 0) ? ` · Zins am Stichtag ${formatPct(res.rateNow)}` : "");
       document.getElementById("resFreqHint").textContent =
-        `Rhythmus: ${freqLabel} (${res.periodsPerYear}×/Jahr, ${compText}) · Basis: ${res.daysInYear} Tage${goalText}`;
+        `Rhythmus: ${freqLabel} (${res.periodsPerYear}×/Jahr, ${compText}) · Basis: ${res.daysInYear} Tage${goalText}${rcText}`;
 
       const startHintEl = document.getElementById("accountStartHint");
       if (startHintEl) {
@@ -2834,6 +2856,22 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       el.addEventListener("input", updateModalCalcPreview);
       el.addEventListener("change", updateModalCalcPreview);
     });
+    // Zinsänderungen (Datum + neuer Zinssatz) im Formular
+    function rateChangeRow(c = {}) {
+      const row = document.createElement("div"); row.className = "rc-row form-group";
+      row.innerHTML = `<input type="date" class="rc-date" aria-label="Ab Datum" value="${escapeHTML(c.date || "")}"><input type="number" class="rc-rate" aria-label="Neuer Zinssatz in % p. a." min="0" max="100" step="0.01" inputmode="decimal" placeholder="neu %" value="${c.rate ?? ""}"><button type="button" class="btn btn-soft btn-sm rc-del" aria-label="Zinsänderung entfernen">✕</button>`;
+      row.querySelector(".rc-del").addEventListener("click", () => { row.remove(); updateModalCalcPreview(); });
+      row.querySelectorAll("input").forEach(i => { i.addEventListener("input", updateModalCalcPreview); i.addEventListener("change", updateModalCalcPreview); });
+      return row;
+    }
+    function renderRateChanges(list) { const box = document.getElementById("rateChangeList"); box.innerHTML = ""; list.forEach(c => box.appendChild(rateChangeRow(c))); }
+    function readRateChanges() {
+      return [...document.querySelectorAll("#rateChangeList .rc-row")].map(r => ({ date: r.querySelector(".rc-date").value, rate: parseFloat(r.querySelector(".rc-rate").value) }))
+        .filter(c => c.date && isFinite(c.rate)).sort((a, b) => a.date.localeCompare(b.date));
+    }
+    document.getElementById("addRateChangeBtn").addEventListener("click", () => {
+      const row = rateChangeRow({}); document.getElementById("rateChangeList").appendChild(row); row.querySelector(".rc-date").focus();
+    });
 
     document.getElementById("applyToAmountBtn").addEventListener("click", () => {
       const res = updateModalCalcPreview();
@@ -2865,6 +2903,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       updateLinkUi();
       document.getElementById("balance").value = order && order.balance ? order.balance : "";
       document.getElementById("interestRate").value = order && order.interestRate ? order.interestRate : "";
+      renderRateChanges(order && Array.isArray(order.rateChanges) ? order.rateChanges : []);
       document.getElementById("accruedInterest").value = order && order.accruedInterest ? order.accruedInterest : 0;
       document.getElementById("accountStartDate").value = (order && order.accountStartDate) ? order.accountStartDate : "";
       document.getElementById("calcAsOfDate").value = (order && order.calcAsOfDate) ? order.calcAsOfDate : getTodayISO();
@@ -2907,7 +2946,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
       if (!order.useInterestCalc || !fromStr || !toStr || toStr <= fromStr) return 0;
       const year = Number(toStr.slice(0, 4));
       const base = {
-        balance: order.balance, interestRate: order.interestRate, accruedInterest: 0,
+        balance: order.balance, interestRate: order.interestRate, rateChanges: order.rateChanges, accruedInterest: 0,
         accountStartDateStr: order.accountStartDate || "", targetYear: year,
         payoutFrequency: order.payoutFrequency, compoundInterest: order.compoundInterest,
         savingsGoal: order.savingsGoal, goalMode: order.goalMode,
@@ -3061,6 +3100,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         linkPockets: useInterestCalcCheckbox.checked && document.getElementById("linkPockets").checked,
         balance: parseFloat(document.getElementById("balance").value) || 0,
         interestRate: parseFloat(document.getElementById("interestRate").value) || 0,
+        rateChanges: readRateChanges(),
         accruedInterest: parseFloat(document.getElementById("accruedInterest").value) || 0,
         calcAsOfDate: document.getElementById("calcAsOfDate").value || getTodayISO(),
         payoutFrequency: document.getElementById("payoutFrequency").value || "yearly",
