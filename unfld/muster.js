@@ -26,7 +26,8 @@ function bild(i, back) {
   return `<img class="gar${hell}" src="${da || (gezeichnet() ? zeichnung(i) : photoUrl(i.type, i.color))}" data-t="${i.type}" data-c="${c}"${warte ? ` data-ab="${esc(i.id)}"` : ""} width="440" height="440" alt="" decoding="async" draggable="false">`;
 }
 // Im Schrank darf ein Teil von hinten hängen. Ohne eigene Wahl gilt das, wenn nur hinten ein Aufdruck sitzt.
-const vonHinten = i => !!(i.back || i.printb) && (i.rueck ?? !!(i.printb && !i.print && !i.back));
+const hatRueck = i => !!(i.back || i.printb) || ["top", "layer", "outer", "dress", "bottom"].includes(TYPES[i.type].c);
+const vonHinten = i => hatRueck(i) && (i.rueck ?? !!(i.printb && !i.print && !i.back));
 const picSchrank = i => !vonHinten(i) ? pic(i) : i.back && !(gezeichnet() && i.vorlage) ? pic(rueckTeil(i)) : bild(i, true);
 const rueckTeil = i => ({...i, id:`${i.id}~${abHash(i.back)}`, photo:i.back, print:undefined});
 const abHash = s => { let a = 2166136261, b = 5381; for (let n = 0; n < s.length; n++) { const c = s.charCodeAt(n); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; } return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}-${s.length}`; };

@@ -26,6 +26,7 @@ const I = {
   turn:'<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9M19.500 4v5h-5"/>',
   gut:'<path d="M8 10.500l3.600-7a2.200 2.200 0 0 1 2.900 2.600L13.700 9.500h4.800a2 2 0 0 1 2 2.400l-1.300 6.500a2 2 0 0 1-2 1.600H8zM8 10.500H4V20h4"/>',
   muster:'<rect x="4" y="4" width="16" height="16" rx="2.500"/><path d="M4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16"/>',
+  um:'<path d="M12 4v16M8.500 8l-4 4 4 4M15.500 8l4 4-4 4"/>',
   blitz:'<path d="M13 3L5.500 13.500H11L10 21l8-11h-5.500z"/>',
   farbe:'<path d="M12 3.500s-6 6.600-6 10.700a6 6 0 0 0 12 0C18 10.100 12 3.500 12 3.500zM9.300 14.500a2.800 2.800 0 0 0 2.700 2.700"/>',
   undo:'<path d="M9 5L4.500 9.500 9 14M5 9.500h9.500a5 5 0 0 1 0 10H9"/>',
@@ -645,8 +646,8 @@ function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) 
 // ---------- Einzelnes Teil ----------
 function itemSheet(id, from, side) {
   const i = byId(id); if (!i) return; side ??= vonHinten(i) ? "back" : "photo";
-  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${side === "back" && (i.back || i.printb) ? i.back ? foto({photo:i.back, color:i.color}) : bild(i, true) : foto(i)}${i.photo ? `<button type="button" class="icon turn" data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
-  ${i.back || i.printb ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="rueck" data-id="${i.id}"${vonHinten(i) ? " checked" : ""}><span>Im Schrank von hinten zeigen</span></label>` : ""}
+  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero"${hatRueck(i) ? ` data-a="wenden"` : ""}>${side === "back" && hatRueck(i) ? i.back ? foto({photo:i.back, color:i.color}) : bild(i, true) : foto(i)}${i.photo ? `<button type="button" class="icon turn"${side === "back" && !i.back ? " hidden" : ""} data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
+  ${hatRueck(i) ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="rueck" data-id="${i.id}"${vonHinten(i) ? " checked" : ""}><span>Im Schrank von hinten zeigen</span></label>` : ""}
   <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) || i.dirty ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
   ${wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
   ${i.material ? factsHtml(i) : ""}
@@ -998,9 +999,15 @@ const A = {
   // Gespeichertes Foto drehen. Schnelle Tipps laufen nacheinander.
   imgturn(b) { const id = b.dataset.id, k = $("#sides [data-v=back][aria-pressed=true]") ? "back" : "photo"; buzz(8); turning = turning.then(() => turnSaved(id, k)).catch(() => toast("Das Foto lässt sich gerade nicht drehen.")); },
   // Teil umdrehen
+  wenden() { $("#sides [aria-pressed=false]")?.click(); },
+  regalum(b) {
+    const f = b.closest(".rf"), i = byId(f.dataset.jetzt), e = f.querySelector(`.bahn [data-id="${i.id}"] span`); i.rueck = !vonHinten(i); save(); buzz(8);
+    const neu = () => { e.innerHTML = picSchrank(i); return e.firstChild; }; if (calm()) return neu();
+    e.firstChild.animate([{transform:"none"}, {transform:"scaleX(0)"}], {duration:130, easing:"ease-in"}).onfinish = () => neu().animate([{transform:"scaleX(0)"}, {transform:"none"}], {duration:240, easing:"cubic-bezier(.22,1,.36,1)"});
+  },
   side(b) {
     const i = byId(b.dataset.id), im = $("#over .hero .pic,#over .hero .gar"), v = b.dataset.v, src = i[v] || bildJetzt(i, v === "back"); if (!im || im.getAttribute("src") === src) return;
-    document.querySelectorAll("#sides .chip").forEach(x => x.setAttribute("aria-pressed", x === b)); buzz(8);
+    document.querySelectorAll("#sides .chip").forEach(x => x.setAttribute("aria-pressed", x === b)); buzz(8); const dreh = $("#over .hero .turn"); if (dreh) dreh.hidden = v === "back" && !i.back;
     if (calm()) { im.src = src; return; }
     im.getAnimations().forEach(a => a.cancel()); im.animate([{transform:"none"}, {transform:"scaleX(0)"}], {duration:130, easing:"ease-in"}).onfinish = () => { im.src = src; im.animate([{transform:"scaleX(0)"}, {transform:"none"}], {duration:240, easing:"cubic-bezier(.22,1,.36,1)"}); };
   },

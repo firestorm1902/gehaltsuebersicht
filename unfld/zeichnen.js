@@ -42,8 +42,18 @@ const ZEICH = {
 const mische = (a, b, t) => { const p = x => [1, 3, 5].map(n => parseInt(x.slice(n, n + 2), 16)), q = p(b); return "#" + p(a).map((v, n) => Math.round(v + (q[n] - v) * t).toString(16).padStart(2, "0")).join(""); };
 const gezMemo = new Map();
 const NACKH = "M36 14C42 9 58 9 64 14C58 19 42 19 36 14Z", KAPH = "M32 17C29 9 40 4 50 4C60 4 71 9 68 17C69 31 59 43 50 44C41 43 31 31 32 17Z";
+const TASCHE = (x, y) => `M${x} ${y}H${x + 12}L${x + 11.5} ${y + 11}L${x + 6} ${y + 14}L${x + .5} ${y + 11}Z`, SCHLITZ = "M34.500 24H45V25.500H34.500ZM55 24H65.500V25.500H55Z", KNIE = "M33 62C36 64 39 64 41 62M59 62C61 64 64 64 67 62";
+const HOSEN = {
+  jeans:{l:"M29.500 14Q50 16.500 70.500 14M50 15.500V38M29 20L50 25L71 20M34 7.500V15M50 8V16M66 7.500V15", n:TASCHE(33, 27) + TASCHE(55, 27) + "M23 90Q33 92 43.500 90M56.500 90Q67 92 77 90", f:KNIE},
+  chinos:{l:"M30.300 14Q50 16.500 69.700 14M50 15.500V38M38 7.700V15M62 7.700V15" + SCHLITZ, f:KNIE, z:[["M37 30L34 93M63 30L66 93", "kante"]], t:[[39.800, 27.800], [60.200, 27.800]]},
+  cords:{l:"M29.500 14Q50 16.500 70.500 14M50 15.500V38M38 7.700V15M62 7.700V15" + TASCHE(33, 24) + TASCHE(55, 24)},
+  joggers:{l:"M27.800 15Q50 17.500 72.200 15M50 17V40M26 80Q33 81.500 41.500 79.500M58.500 79.500Q67 81.500 74 80" + TASCHE(56, 24), f:"M33 60C36 64 34 70 36 76M66 60C63 64 66 70 63 76"},
+  shorts:{l:"M26.800 25Q50 27.500 73.200 25M50 27V48M35 18.500V25.500M65 18.500V25.500" + TASCHE(32, 31) + TASCHE(56, 31), n:"M19 67.500Q32 70 46.800 67.500M53.200 67.500Q68 70 81 67.500"},
+  skirt:{l:"M31.600 20.500Q50 23 68.400 20.500M50 22V44", f:"M38 23L27 86M62 23L73 86"}
+};
 // Von hinten: gleicher Umriss, nur Ärmelnähte, Bündchen und Kragen oder hängende Kapuze
 function hinten(type) {
+  if (HOSEN[type]) { const v = ZEICH[type]; return {b:v.b, h:v.h, s:v.s, x:v.x, naht:v.naht, ...HOSEN[type]}; }
   const v = ZEICH[type], kap = /hoodie|raincoat/.test(type), tief = type === "raincoat" ? -2.5 : type === "coat" ? -4.5 : 0, o = {b:v.b, s:v.s, f:v.f, bausch:v.bausch, l:v.l && "M" + v.l.split("M").slice(1, 3).join("M"), naht:v.naht};
   if (/tee|longsleeve|dress/.test(type)) o.n = v.n; if (/sweater|sweatshirt|hoodie/.test(type)) o.x = type === "sweater" ? v.x : BUND(81, 26, 74);
   if (type === "tank" || type === "dress") o.h = v.h; else if (!kap) o.z = [[type === "tee" ? v.h : NACKH, "stoff", type === "tee" ? 0 : tief]];
