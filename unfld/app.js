@@ -646,7 +646,7 @@ function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) 
 // ---------- Einzelnes Teil ----------
 function itemSheet(id, from, side) {
   const i = byId(id); if (!i) return; side ??= vonHinten(i) ? "back" : "photo";
-  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero"${hatRueck(i) ? ` data-a="wenden"` : ""}>${side === "back" && hatRueck(i) ? i.back ? foto({photo:i.back, color:i.color}) : bild(i, true) : foto(i)}${i.photo ? `<button type="button" class="icon turn"${side === "back" && !i.back ? " hidden" : ""} data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
+  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero"${hatRueck(i) ? ` data-a="wenden"` : ""}>${side === "back" && hatRueck(i) ? i.back ? foto({photo:i.back, color:i.color}) : bild(i, true) : foto(i)}${i.photo ? `<button type="button" class="icon turn"${side === "back" && !i.back ? " hidden" : ""} data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}<button type="button" class="icon lp" data-a="gross" data-id="${i.id}" aria-label="Groß ansehen">${ico("lupe")}</button></div>
   ${hatRueck(i) ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="rueck" data-id="${i.id}"${vonHinten(i) ? " checked" : ""}><span>Im Schrank von hinten zeigen</span></label>` : ""}
   <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) || i.dirty ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
   ${wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
@@ -999,6 +999,7 @@ const A = {
   // Gespeichertes Foto drehen. Schnelle Tipps laufen nacheinander.
   imgturn(b) { const id = b.dataset.id, k = $("#sides [data-v=back][aria-pressed=true]") ? "back" : "photo"; buzz(8); turning = turning.then(() => turnSaved(id, k)).catch(() => toast("Das Foto lässt sich gerade nicht drehen.")); },
   // Teil umdrehen
+  gross(b) { zoomOeffnen(b.dataset.id); },
   wenden() { $("#sides [aria-pressed=false]")?.click(); },
   regalum(b) {
     const f = b.closest(".rf"), i = byId(f.dataset.jetzt), e = f.querySelector(`.bahn [data-id="${i.id}"] span`); i.rueck = !vonHinten(i); save(); buzz(8);
@@ -1006,7 +1007,7 @@ const A = {
     e.firstChild.animate([{transform:"none"}, {transform:"scaleX(0)"}], {duration:130, easing:"ease-in"}).onfinish = () => neu().animate([{transform:"scaleX(0)"}, {transform:"none"}], {duration:240, easing:"cubic-bezier(.22,1,.36,1)"});
   },
   side(b) {
-    const i = byId(b.dataset.id), im = $("#over .hero .pic,#over .hero .gar"), v = b.dataset.v, src = i[v] || bildJetzt(i, v === "back"); if (!im || im.getAttribute("src") === src) return;
+    const i = byId(b.dataset.id), im = $("#over .hero .pic,#over .hero .gar"), v = b.dataset.v, src = seitenBild(i, v); if (!im || im.getAttribute("src") === src) return;
     document.querySelectorAll("#sides .chip").forEach(x => x.setAttribute("aria-pressed", x === b)); buzz(8); const dreh = $("#over .hero .turn"); if (dreh) dreh.hidden = v === "back" && !i.back;
     if (calm()) { im.src = src; return; }
     im.getAnimations().forEach(a => a.cancel()); im.animate([{transform:"none"}, {transform:"scaleX(0)"}], {duration:130, easing:"ease-in"}).onfinish = () => { im.src = src; im.animate([{transform:"scaleX(0)"}, {transform:"none"}], {duration:240, easing:"cubic-bezier(.22,1,.36,1)"}); };
