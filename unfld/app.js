@@ -154,8 +154,8 @@ const V = {
     ${calRow(date, pl.occ)}
     ${chips(OCCS, pl.occ, "occ")}
     ${p ? `${wash.length ? washNote(wash, U.day) : ""}<section class="look" aria-label="Outfit-Vorschlag"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, t]) => `<button data-a="lookas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${t}</button>`).join("")}</div>${(S.look ? figure : layout)(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p>${urteil(p)}</section>
-    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div>`}${teileListe(p, left, pl.worn)}`
-    : has("dress") || has("top") && has("bottom") ? `<div class="look stack" style="padding:24px 20px"><h2>Zu viel in der Wäsche</h2><p>Für ein Outfit fehlt ein sauberes Oberteil, Unterteil oder Kleid.</p><button class="btn main" data-a="wash">Wäsche ansehen</button></div>`
+    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div><button class="btn selbst" data-a="bauen">${ico("schrank")}Selbst zusammenstellen</button>`}${teileListe(p, left, pl.worn)}`
+    : has("dress") || has("top") && has("bottom") ? `<div class="look stack" style="padding:24px 20px"><h2>Zu viel in der Wäsche</h2><p>Für ein Outfit fehlt ein sauberes Oberteil, Unterteil oder Kleid.</p><button class="btn main" data-a="wash">Wäsche ansehen</button><button class="btn" data-a="bauen">Selbst zusammenstellen</button></div>`
     : `<div class="look stack" style="padding:24px 20px"><h2>Noch kein Outfit möglich</h2><p>Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</p><button class="btn main" data-a="add">Teile hinzufügen</button></div>`}
     ${old && !U.day ? `<div class="sec"><h2>Lange nicht gesehen</h2><button class="li" data-a="item" data-id="${old.id}"><span class="th">${pic(old)}</span><span class="tx"><h3>${esc(itemName(old))}</h3><span class="mut sm">${lastTxt(old)}</span></span></button></div>` : ""}`;
   },
@@ -886,7 +886,9 @@ const A = {
   holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
-  next() { const d = addDays(today(), U.day), p = planFor(d); S.plans[d] = {occ:p.occ, idx:p.idx + 1, ids:null, must:p.must}; save(); U.unfold = true; render(); },
+  next() { const d = addDays(today(), U.day), p = planFor(d), neu = () => { S.plans[d] = {occ:p.occ, idx:p.idx + 1, ids:null, must:p.must}; }; if (p.ids) change("Neuer Vorschlag", neu); else { neu(); save(); } U.unfold = true; render(); },
+  bauen() { bauSheet(); }, bauok() { bauNehmen(); }, bauleer() { bau.ids = new Set(); bauZeigen(); },
+  bauset(b) { const i = byId(b.dataset.id); if (!bau || !i) return; bau.ids = bauWahl(bau.ids, i); buzz(6); bauZeigen(); },
   fix() { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id)}; save(); render(); toast("Outfit eingeplant"); },
   vote(b) {
     const d = addDays(today(), U.day), {p, pl} = lookFor(d), v = +b.dataset.v, k = kern(p), neu = voteOf(S.votes, p) === v ? 0 : v; let txt = neu ? "Gemerkt, davon bekommst du mehr" : "Bewertung entfernt", weg = false;

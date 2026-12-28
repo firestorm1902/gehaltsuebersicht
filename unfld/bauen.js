@@ -1,0 +1,50 @@
+// Outfit selbst zusammenstellen: oben die Figur, darunter je Bereich eine Reihe mit deinen Teilen.
+"use strict";
+const BAU = ["top", "bottom", "dress", "layer", "outer", "shoes", "acc"], OBEN = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"];
+let bau = null; // {day, date, ids:Set, ctx, zug}
+const bauTeile = () => [...bau.ids].map(byId).filter(Boolean).sort((a, b) => OBEN.indexOf(TYPES[a.type].c) - OBEN.indexOf(TYPES[b.type].c));
+// Tippt man ein Teil an, ersetzt es das an derselben Stelle. Kleid und Ober-/Unterteil schließen sich aus, Extras zählen je Art.
+function bauWahl(ids, i) {
+  const n = new Set(ids); if (n.delete(i.id)) return n; const c = TYPES[i.type].c;
+  for (const id of ids) { const x = byId(id), k = x && TYPES[x.type].c; if (!x || (c === "acc" ? x.type === i.type : k === c || c === "dress" && (k === "top" || k === "bottom") || k === "dress" && (c === "top" || c === "bottom"))) n.delete(id); }
+  return n.add(i.id);
+}
+// Was noch fehlt, damit es ein Outfit ist. Leer = fertig.
+function bauFehlt(p) {
+  const has = c => p.some(i => TYPES[i.type].c === c); if (has("dress") || has("top") && has("bottom")) return "";
+  return has("top") ? "Es fehlt noch ein Unterteil" : has("bottom") ? "Es fehlt noch ein Oberteil" : "Wähle ein Oberteil und ein Unterteil" + (S.items.some(i => i.type === "dress") ? " oder ein Kleid" : "");
+}
+function bauTipps(p, {temp, wet}, left) {
+  const out = []; if (bauFehlt(p)) return [bauFehlt(p) + "."];
+  const w = p.reduce((s, i) => s + TYPES[i.type].w, 0) - warmthTarget(temp), n = farben(p), t = Math.round(temp);
+  out.push(w < -1.8 ? `Eher zu kühl für gefühlt ${t} °C.` : w > 2.5 ? `Eher zu warm für gefühlt ${t} °C.` : `Passt zu gefühlt ${t} °C.`);
+  const beisst = p.flatMap((a, k) => p.slice(k + 1).filter(b => harmony(a.color, b.color) < 0).map(b => [a.color, b.color]))[0], gross = c => c[0].toUpperCase() + c.slice(1);
+  out.push(beisst ? `${gross(beisst[0])} und ${gross(beisst[1])} sind ein starker Kontrast.` : n > MAX_FARBEN ? `${n} Farben, ruhiger wirkt es mit drei.` : "Die Farben passen zusammen.");
+  if (wet && p.some(i => i.type === "sandal")) out.push("Es wird nass, Sandalen sind dafür nichts.");
+  if (!p.some(i => TYPES[i.type].c === "shoes") && S.items.some(i => TYPES[i.type].c === "shoes")) out.push("Schuhe fehlen noch.");
+  const wash = p.filter(i => left(i) <= 0); if (wash.length) out.push(`Vorher waschen: ${wash.map(itemName).join(", ")}.`);
+  return out;
+}
+function bauSheet() {
+  const date = addDays(today(), U.day), {p, ctx, left} = lookFor(date), me = bau = {day:U.day, date, ctx, left, ids:new Set((p || []).map(i => i.id)), zug:0};
+  const tag = U.day ? new Date(date + "T12:00").toLocaleDateString("de-DE", {weekday:"long"}) : "heute", art = Object.keys(TYPES), col = Object.keys(COLORS);
+  // Gewähltes zuerst, dann Sauberes, dann nach Art und Farbe
+  const rang = i => (me.ids.has(i.id) ? 0 : left(i) > 0 ? 1 : 2) * 1e6 + art.indexOf(i.type) * 1000 + col.indexOf(i.color);
+  const rows = BAU.map(c => { const l = S.items.filter(i => TYPES[i.type].c === c).sort((a, b) => rang(a) - rang(b)); return l.length ? `<section><h3>${CATS[c]}</h3><div class="reihe">${l.map(i => `<button type="button" data-a="bauset" data-id="${i.id}" aria-label="${esc(itemName(i))}${left(i) > 0 ? "" : ", in der Wäsche"}"><span class="th">${pic(i)}</span><small>${esc(i.name || TYPES[i.type].n)}</small>${left(i) > 0 ? "" : `<em>Wäsche</em>`}</button>`).join("")}</div></section>` : ""; }).join("");
+  sheet(`Outfit für ${tag}`, `<div id="bau"><div class="kopfz"><div class="bild" inert></div><div class="tipps"><div role="status"></div><button class="link" data-a="bauleer">Alles ablegen</button></div></div><div class="wahl">${rows}</div><button class="btn main" data-a="bauok">${U.day ? "Einplanen" : "Für heute nehmen"}</button></div>`, {full:true, onClose() { if (bau === me) bau = null; }});
+  bauZeigen();
+}
+async function bauZeigen() {
+  const me = bau, r = $("#bau"); if (!me || !r) return; const p = bauTeile(), nr = ++me.zug, los = bauFehlt(p);
+  r.querySelectorAll("[data-a=bauset]").forEach(b => b.setAttribute("aria-pressed", me.ids.has(b.dataset.id)));
+  r.querySelector(".tipps>div").innerHTML = bauTipps(p, me.ctx, me.left).map(t => `<p>${esc(t)}</p>`).join("");
+  r.querySelector("[data-a=bauok]").disabled = !!los; r.querySelector("[data-a=bauleer]").hidden = !p.length;
+  // Eigene Fotos zuerst vermessen, dann zeichnen. Wer schneller weitertippt, sieht nur den letzten Stand.
+  await Promise.all(p.filter(i => i.photo && !FLAECHE.has(i.photo)).map(i => messen(i.photo, TYPES[i.type].c)));
+  if (bau === me && me.zug === nr && r.isConnected) r.querySelector(".bild").innerHTML = figure(p, "");
+}
+function bauNehmen() {
+  const me = bau, p = me && bauTeile(); if (!me || bauFehlt(p)) return;
+  change(me.day ? "Dein Outfit ist eingeplant" : "Dein Outfit für heute steht", () => { const pl = planFor(me.date); S.plans[me.date] = {occ:pl.occ, idx:pl.idx, ids:p.map(i => i.id)}; });
+  closeSheet(); U.unfold = true; render();
+}
