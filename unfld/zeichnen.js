@@ -41,20 +41,30 @@ const ZEICH = {
 };
 const mische = (a, b, t) => { const p = x => [1, 3, 5].map(n => parseInt(x.slice(n, n + 2), 16)), q = p(b); return "#" + p(a).map((v, n) => Math.round(v + (q[n] - v) * t).toString(16).padStart(2, "0")).join(""); };
 const gezMemo = new Map();
-function drawnSvg(type, color) {
-  const key = type + color; if (gezMemo.has(key)) return gezMemo.get(key);
-  const o = ZEICH[type], c = (COLORS[color] || COLORS.grau).x, n = parseInt(c.slice(1), 16), hell = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11, d = hell < 95;
+const NACKH = "M36 14C42 9 58 9 64 14C58 19 42 19 36 14Z", KAPH = "M32 17C29 9 40 4 50 4C60 4 71 9 68 17C69 31 59 43 50 44C41 43 31 31 32 17Z";
+// Von hinten: gleicher Umriss, nur Ärmelnähte, Bündchen und Kragen oder hängende Kapuze
+function hinten(type) {
+  const v = ZEICH[type], kap = /hoodie|raincoat/.test(type), tief = type === "raincoat" ? -2.5 : type === "coat" ? -4.5 : 0, o = {b:v.b, s:v.s, f:v.f, bausch:v.bausch, l:v.l && "M" + v.l.split("M").slice(1, 3).join("M"), naht:v.naht};
+  if (/tee|longsleeve|dress/.test(type)) o.n = v.n; if (/sweater|sweatshirt|hoodie/.test(type)) o.x = type === "sweater" ? v.x : BUND(81, 26, 74);
+  if (type === "tank" || type === "dress") o.h = v.h; else if (!kap) o.z = [[type === "tee" ? v.h : NACKH, "stoff", type === "tee" ? 0 : tief]];
+  if (kap) o.z = [[KAPH, "stoff", tief], ["M38 13C42 8 58 8 62 13C58 19 42 19 38 13Z", "dunkel", tief], ["M36 21C40 32 45 37 50 37C55 37 60 32 64 21", "", tief]];
+  return o;
+}
+// m = {muster:{src, k, g, a}, print:{src, x, y, w, a}, back:true}, siehe muster.js
+function drawnSvg(type, color, m) {
+  const key = type + color + (m ? JSON.stringify(m) : ""); if (gezMemo.has(key)) return gezMemo.get(key); if (gezMemo.size > 400) gezMemo.clear();
+  const o = m?.back ? hinten(type) : ZEICH[type], mu = m?.muster, pr = m?.print, c = (COLORS[color] || COLORS.grau).x, n = parseInt(c.slice(1), 16), hell = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11, d = hell < 95;
   const rand = d ? mische(c, "#000000", .55) : mische(c, "#1d2528", hell > 200 ? .58 : .62), detail = d ? mische(c, "#ffffff", .36) : mische(c, "#1d2528", .46), schatten = d ? mische(c, "#000000", .3) : mische(c, "#26343f", hell > 200 ? .13 : .2), kragen = d ? mische(c, "#ffffff", .1) : mische(c, "#ffffff", hell > 225 ? .5 : .16), tief = mische(c, "#12181a", d ? .5 : .48), naht = o.naht ? (hell > 200 ? "#c99a57" : "#dca765") : detail, id = "k" + type;
   const p = (x, attr) => x ? `<path d="${x}" ${attr}/>` : "", st = (col, w, more = "") => `fill="none" stroke="${col}" stroke-width="${w}"${more}`;
   const EXTRA = {
     dunkel:x => p(x, `fill="${tief}"`), stoff:x => p(x, `fill="${kragen}" stroke="${rand}" stroke-width="1.300"`), band:x => p(x, st(d ? "#dfe3e2" : hell > 200 ? "#8d9793" : "#f6f4ec", 1.5)), zip:x => p(x, st(rand, 3)) + p(x, st("#cfd5d5", 1.7, ' stroke-dasharray="1.100 1"')), kante:x => p(x, st(detail, .8, ' opacity=".6"')),
     senkel:x => p(x, st(rand, 3)) + p(x, st(hell > 200 ? "#dfe3e2" : "#fbfaf6", 1.8)), sohle:x => p(x, `fill="#fbfaf6" stroke="${rand}" stroke-width="1.500"`), leder:x => p(x, `fill="#4a3a30" stroke="#2a211c" stroke-width="1.400"`), linie:x => p(x, st("#8d8478", .8)), schnalle:x => p(x, x.endsWith("Z") ? `fill="#d9b978" stroke="#7d5f2c" stroke-width="1"` : st("#d9b978", 2.4)), franse:x => p(x, st(rand, 1.7) ) + p(x, st(c, .9)), "":x => p(x, st(detail, .9, ' opacity=".75"'))
   };
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="440" height="440" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><clipPath id="${id}"><path d="${o.b}"/></clipPath><linearGradient id="g${id}" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="#fff" stop-opacity="${d ? .1 : .26}"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#0d1a22" stop-opacity="${d ? .22 : .1}"/></linearGradient></defs><g stroke-linejoin="round" stroke-linecap="round">`
-    + p(o.h, `fill="${tief}" stroke="${rand}" stroke-width="1.500"`) + p(o.b, `fill="${c}"`) + `<g clip-path="url(#${id})">` + p(o.s, `fill="${schatten}" opacity=".85"`) + p(o.b, `fill="url(#g${id})"`)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="440" height="440" viewBox="0 0 100 100" preserveAspectRatio="none"><defs>${mu ? `<pattern id="m${id}" patternUnits="userSpaceOnUse" x="50" y="20" width="${mu.g}" height="${(mu.g * mu.a).toFixed(2)}"><image href="${mu.src}" width="${mu.g + .06}" height="${(mu.g * mu.a + .06).toFixed(2)}" preserveAspectRatio="none"/></pattern>` : ""}<clipPath id="${id}"><path d="${o.b}"/></clipPath><linearGradient id="g${id}" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="#fff" stop-opacity="${d ? .1 : .26}"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#0d1a22" stop-opacity="${d ? .22 : .1}"/></linearGradient></defs><g stroke-linejoin="round" stroke-linecap="round">`
+    + p(o.h, `fill="${tief}" stroke="${rand}" stroke-width="1.500"`) + p(o.b, `fill="${c}"`) + `<g clip-path="url(#${id})">` + (mu ? (mu.k === "s" && d ? `<path d="M0 0H100V100H0Z" fill="#fff" opacity=".06"/>` : "") + `<path d="M0 0H100V100H0Z" fill="url(#m${id})"/>` : "") + p(o.s, `fill="${schatten}" opacity=".85"`) + p(o.b, `fill="url(#g${id})"`)
     + (o.bausch || []).map(x => p(x, st(schatten, 5, ' transform="translate(0 1.700)" opacity=".8"')) + p(x, st(d ? mische(c, "#ffffff", .22) : mische(c, "#ffffff", .5), 1.6, ' transform="translate(0 4.500)" opacity=".55"')) + p(x, st(rand, 1))).join("")
-    + p(o.x, st(detail, .8, ' opacity=".6"')) + p(o.f, st(detail, 1, ' opacity=".55"')) + p(o.l, st(detail, 1.1)) + `</g>` + p(o.k, `fill="${kragen}" stroke="${rand}" stroke-width="1.100"`)
-    + p(o.b, st(rand, 1.7)) + (o.z || []).map(([x, art]) => EXTRA[art](x)).join("") + p(o.n, st(naht, .9, ' stroke-dasharray="1.700 1.500"'))
+    + p(o.x, st(detail, .8, ' opacity=".6"')) + p(o.f, st(detail, 1, ' opacity=".55"')) + p(o.l, st(detail, 1.1)) + (pr ? `<image href="${pr.src}" x="${(pr.x - pr.w / 2).toFixed(2)}" y="${(pr.y - pr.w * pr.a / 2).toFixed(2)}" width="${pr.w}" height="${(pr.w * pr.a).toFixed(2)}"/>` : "") + `</g>` + p(o.k, `fill="${kragen}" stroke="${rand}" stroke-width="1.100"`)
+    + p(o.b, st(rand, 1.7)) + (o.z || []).map(([x, art, dy]) => dy ? `<g transform="translate(0 ${dy})">${EXTRA[art](x)}</g>` : EXTRA[art](x)).join("") + p(o.n, st(naht, .9, ' stroke-dasharray="1.700 1.500"'))
     + (o.t || []).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.450" fill="${o.knopf || (d ? "#d5d9d7" : mische(c, "#1d2528", .5))}" stroke="${rand}" stroke-width=".5"/>`).join("") + `</g></svg>`;
   const url = "data:image/svg+xml," + encodeURIComponent(svg).replace(/%20/g, " ").replace(/%3D/g, "=").replace(/%3A/g, ":").replace(/%2F/g, "/").replace(/%2C/g, ",").replace(/'/g, "%27");
   gezMemo.set(key, url); return url;

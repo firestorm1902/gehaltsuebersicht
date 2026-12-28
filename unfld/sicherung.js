@@ -18,6 +18,8 @@ function readBackup(text, blank) {
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (str(i[k])) o[k] = str(i[k]);
     for (const k of ["photo", "back"]) if (typeof i[k] === "string" && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(i[k])) o[k] = i[k];
     if (!o.photo) delete o.back;
+    if (o.photo && i.vorlage === true) o.vorlage = true;
+    for (const k of ["muster", "print", "printb"]) { const m = musterPruefen(k, i[k]); if (m) o[k] = m; }
     ids.add(o.id); S.items.push(o);
   }
   const own = v => arr(v).filter(x => ids.has(x)), occ = v => has(OCCS, v) ? v : "freizeit";

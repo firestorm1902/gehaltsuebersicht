@@ -41,6 +41,7 @@ async function bauZeigen() {
   r.querySelector("[data-a=bauok]").disabled = !!los; r.querySelector("[data-a=bauleer]").hidden = !p.length;
   // Eigene Fotos zuerst vermessen, dann zeichnen. Wer schneller weitertippt, sieht nur den letzten Stand.
   await Promise.all(p.filter(i => i.photo && !FLAECHE.has(i.photo)).map(i => messen(i.photo, TYPES[i.type].c)));
+  if (gezeichnet()) await Promise.all(p.filter(i => i.photo && !i.vorlage).map(abHolen));
   if (bau === me && me.zug === nr && r.isConnected) r.querySelector(".bild").innerHTML = figure(p, "");
 }
 function bauNehmen() {

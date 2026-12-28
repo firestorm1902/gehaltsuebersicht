@@ -25,6 +25,8 @@ const I = {
   wash:'<rect x="4.500" y="3.500" width="15" height="17" rx="2.500"/><circle cx="12" cy="13.500" r="4"/><path d="M7.500 6.800h2M15.500 6.800h.1"/>',
   turn:'<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9M19.500 4v5h-5"/>',
   gut:'<path d="M8 10.500l3.600-7a2.200 2.200 0 0 1 2.900 2.600L13.700 9.500h4.800a2 2 0 0 1 2 2.400l-1.300 6.500a2 2 0 0 1-2 1.600H8zM8 10.500H4V20h4"/>',
+  muster:'<rect x="4" y="4" width="16" height="16" rx="2.500"/><path d="M4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16"/>',
+  blitz:'<path d="M13 3L5.500 13.500H11L10 21l8-11h-5.500z"/>',
   farbe:'<path d="M12 3.500s-6 6.600-6 10.700a6 6 0 0 0 12 0C18 10.100 12 3.500 12 3.500zM9.300 14.500a2.800 2.800 0 0 0 2.700 2.700"/>',
   undo:'<path d="M9 5L4.500 9.500 9 14M5 9.500h9.500a5 5 0 0 1 0 10H9"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>', user:'<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/>',
@@ -36,8 +38,8 @@ const I = {
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 document.addEventListener("error", e => { const i = e.target; if (i.matches?.("img.gar") && !i.src.startsWith("data:")) i.outerHTML = drawn(i.dataset.t, i.dataset.c); }, true);
 // foto() zeigt immer das eigene Foto, pic() richtet sich nach der Einstellung Fotos oder Gezeichnet
-const pic = i => gezeichnet() ? garment(i.type, i.color) : foto(i);
-const foto = i => i.photo ? `<img class="pic${isLight(i.color) ? " hell" : ""}" src="${esc(i.photo)}" alt="">` : garment(i.type, i.color);
+const pic = i => i.photo && !gezeichnet() ? foto(i) : bild(i);
+const foto = i => i.photo ? `<img class="pic${isLight(i.color) ? " hell" : ""}" src="${esc(i.photo)}" alt="">` : bild(i);
 const months = d => d < 45 ? (d < 1 ? "heute" : d === 1 ? "gestern" : `vor ${d} Tagen`) : `vor ${Math.round(d / 30)} Monaten`;
 const lastTxt = i => i.last ? "Getragen " + months(idle(i, today())) : "Noch nicht getragen";
 const kept = i => !!i.keep && daysBetween(i.keep, today()) < OLD_DAYS;
@@ -387,6 +389,15 @@ function commit(yes) {
 
 // Produktpass
 let stream = null, scanOn = false;
+// Licht an der Kamera, nur wenn das Gerät es im Browser anbietet. Manche melden das erst kurz nach dem Start.
+async function blitz(vid) {
+  const st = stream, t = st?.getVideoTracks()[0]; vid.parentNode.querySelector(".blitz")?.remove();
+  for (let n = 0; n < 6 && t && stream === st && vid.isConnected; n++) {
+    let geht = false; try { geht = !!t.getCapabilities?.().torch; } catch (e) {}
+    if (geht) { const b = document.createElement("button"); b.type = "button"; b.className = "icon blitz"; b.dataset.a = "blitz"; b.setAttribute("aria-label", "Blitz"); b.setAttribute("aria-pressed", "false"); b.innerHTML = ico("blitz"); vid.parentNode.append(b); return; }
+    await new Promise(r => setTimeout(r, 300));
+  }
+}
 const stopCam = () => { scanOn = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
 const loadJsQR = () => window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/jsQR.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
 async function scan() {
@@ -404,7 +415,7 @@ async function camOn() {
     await loadJsQR();
     const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
     if (!scanOn || !vid.isConnected) { st.getTracks().forEach(t => t.stop()); return; }
-    stream = st; vid.srcObject = st; await vid.play(); msg("");
+    stream = st; vid.srcObject = st; await vid.play(); msg(""); blitz(vid);
   } catch (e) { scanOn = false; msg(e && e.name === "NotAllowedError" ? "Die Kamera ist gesperrt. Erlaube sie in den Browser-Einstellungen oder nimm unten ein Demo-Etikett." : "Keine Kamera verfügbar. Nimm unten ein Demo-Etikett."); return; }
   const cv = document.createElement("canvas"), cx = cv.getContext("2d", {willReadFrequently:true});
   (function tick() {
@@ -454,7 +465,7 @@ function turnPhoto() {
 }
 // Schritt 1: Rahmen ziehen. Werte sind Anteile des ganzen Fotos.
 function cropStep() {
-  $("#ph").innerHTML = `<p>Zieh den Rahmen eng um dein Teil.</p><div class="hero cropper"><div class="crop"><div class="fr"><button type="button" aria-label="Ecke oben links, mit Pfeiltasten verschieben"></button><button type="button" aria-label="Ecke unten rechts, mit Pfeiltasten verschieben"></button><i></i><i></i></div></div></div><div class="row"><button class="btn" data-a="phturn">${ico("turn")}Drehen</button><button class="btn main" data-a="phcut">Weiter</button></div>`;
+  $("#ph").innerHTML = `<p>${ph.mu ? ph.mu.art === "muster" ? "Zieh den Rahmen auf eine glatte Stelle, wo das Muster gut zu sehen ist." : "Zieh den Rahmen eng um den Aufdruck, ohne Hintergrund." : "Zieh den Rahmen eng um dein Teil."}</p><div class="hero cropper"><div class="crop"><div class="fr"><button type="button" aria-label="Ecke oben links, mit Pfeiltasten verschieben"></button><button type="button" aria-label="Ecke unten rechts, mit Pfeiltasten verschieben"></button><i></i><i></i></div></div></div><div class="row"><button class="btn" data-a="phturn">${ico("turn")}Drehen</button><button class="btn main" data-a="phcut">Weiter</button></div>`;
   const box = $("#ph .crop"), fr = box.firstChild, c = ph.crop, clamp = (v, a, b) => Math.min(b, Math.max(a, v)); box.prepend(ph.full);
   const size = () => { const r = box.getBoundingClientRect(); return {r, mx:Math.min(1, 56 / r.width), my:Math.min(1, 56 / r.height)}; };
   const show = () => { fr.style.cssText = `left:${c.l * 100}%;top:${c.t * 100}%;right:${(1 - c.r) * 100}%;bottom:${(1 - c.b) * 100}%`; };
@@ -634,8 +645,8 @@ function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) 
 // ---------- Einzelnes Teil ----------
 function itemSheet(id, from, side) {
   const i = byId(id); if (!i) return;
-  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${foto(i.back && side === "back" ? {photo:i.back, color:i.color} : i)}${i.photo ? `<button type="button" class="icon turn" data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
-  ${i.back ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div>` : ""}
+  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${side === "back" && (i.back || i.printb) ? i.back ? foto({photo:i.back, color:i.color}) : bild(i, true) : foto(i)}${i.photo ? `<button type="button" class="icon turn" data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
+  ${i.back || i.printb ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div>` : ""}
   <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) || i.dirty ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
   ${wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
   ${i.material ? factsHtml(i) : ""}
@@ -649,7 +660,9 @@ function itemSheet(id, from, side) {
   <button class="btn" data-a="more" data-id="${i.id}">In weiterer Farbe hinzufügen</button>
   ${i.photo ? `<div class="row"><button class="btn" data-a="itemphoto" data-id="${i.id}">${i.back ? "Vorderseite" : "Foto"} ersetzen</button><button class="btn" data-a="backphoto" data-id="${i.id}">Rückseite ${i.back ? "ersetzen" : "ergänzen"}</button></div><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button>`
     : `<div class="row"><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button><button class="btn" data-a="itemphoto" data-id="${i.id}">Foto ergänzen</button></div>`}
+  <button class="btn" data-a="muster" data-id="${i.id}">${ico("muster")}Muster oder Aufdruck</button>
   ${i.photo ? `<button class="btn" data-a="tint" data-id="${i.id}">Foto einfärben</button>` : ""}
+  ${i.photo && gezeichnet() ? `<div><label class="chk abz"><input class="tgl" type="checkbox" role="switch" data-c="abfoto" data-id="${i.id}"${i.vorlage ? "" : " checked"}><span>Zeichnung aus meinem Foto</span><span class="pt">${pic(i)}</span></label><p class="sm mut">Aus: unfld nimmt die Standardzeichnung in deiner Farbe.</p></div>` : ""}
   ${i.back ? `<button class="link" style="justify-self:center" data-a="backdel" data-id="${i.id}">Rückseite entfernen</button>` : ""}
   <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`, {from});
 }
@@ -887,7 +900,7 @@ async function makePack(f, err, ok) {
 const A = {
   tab(b) { if (b.dataset.v === U.tab) $("#view").scrollTo({top:0, behavior:calm() ? "auto" : "smooth"}); else go(b.dataset.v); }, close:() => closeSheet(), camon:() => camOn(), undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
   start() { sheet("Kurz zu dir", profileForm(true)); }, demos() { sheet("Beispielschrank", demoBtns()); }, demo:b => loadDemo(b.dataset.v),
-  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Dein Geschmack</h2><p class="sm mut">${esc(geschmackTxt())}</p>${S.votes.length ? `<button class="btn" data-a="unvote">Bewertungen löschen</button>` : ""}</div><div class="sec stack"><h2>Wäsche</h2><p class="sm mut">Wie oft du T-Shirts, Pullis oder Jeans trägst, bevor sie gewaschen werden.</p><button class="btn" data-a="washtypes">Je Kleidungsart einstellen</button></div><div class="sec stack"><h2>Darstellung</h2><div class="seg breit" role="group" aria-label="Darstellung">${Object.entries(THEMES).map(([k, t]) => `<button data-a="theme" data-v="${k}" aria-pressed="${S.theme === k}">${t}</button>`).join("")}</div><h3>Kleidung</h3><div class="seg breit bilder" role="group" aria-label="Kleidung anzeigen als">${[["foto", "Fotos"], ["gez", "Gezeichnet"]].map(([k, t]) => `<button data-a="bild" data-v="${k}" aria-pressed="${S.bild === k}"><img src="${k === "gez" ? drawnSvg("sweatshirt", "dunkelgrün") : photoUrl("sweatshirt", "dunkelgrün")}" alt="">${t}</button>`).join("")}</div><p class="sm mut">Gezeichnet gilt überall, auch für Teile mit eigenem Foto. Dein Foto bleibt erhalten und steht weiter in den Details.</p></div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="sound"${S.sound ? " checked" : ""}><span>Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe, Tragehistorie und deinen Bewertungen, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
+  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Dein Geschmack</h2><p class="sm mut">${esc(geschmackTxt())}</p>${S.votes.length ? `<button class="btn" data-a="unvote">Bewertungen löschen</button>` : ""}</div><div class="sec stack"><h2>Wäsche</h2><p class="sm mut">Wie oft du T-Shirts, Pullis oder Jeans trägst, bevor sie gewaschen werden.</p><button class="btn" data-a="washtypes">Je Kleidungsart einstellen</button></div><div class="sec stack"><h2>Darstellung</h2><div class="seg breit" role="group" aria-label="Darstellung">${Object.entries(THEMES).map(([k, t]) => `<button data-a="theme" data-v="${k}" aria-pressed="${S.theme === k}">${t}</button>`).join("")}</div><h3>Kleidung</h3><div class="seg breit bilder" role="group" aria-label="Kleidung anzeigen als">${[["foto", "Fotos"], ["gez", "Gezeichnet"]].map(([k, t]) => `<button data-a="bild" data-v="${k}" aria-pressed="${S.bild === k}"><img src="${k === "gez" ? drawnSvg("sweatshirt", "dunkelgrün") : photoUrl("sweatshirt", "dunkelgrün")}" alt="">${t}</button>`).join("")}</div><p class="sm mut">Gezeichnet gilt überall. Eigene Fotos zeichnet unfld auf deinem Gerät ab, das Original bleibt in den Details.</p></div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="sound"${S.sound ? " checked" : ""}><span>Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe, Tragehistorie und deinen Bewertungen, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
   holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
@@ -916,12 +929,17 @@ const A = {
   more:b => moreSheet(b.dataset.id),
   tint:b => tintSheet(b.dataset.id), farbe:b => tintSheet(b.dataset.id, false),
   bild(b) { S.bild = b.dataset.v; save(); render(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
+  ...MUSTER,
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
   regal(b) { if (regalVor(b)) A.item(b); },
   lookas(b) { if ((S.look || "") === b.dataset.v) return; S.look = b.dataset.v; save(); U.unfold = true; render(); $(`#view [data-a=lookas][data-v="${S.look}"]`).focus({preventScroll:true}); if (S.look) $("#view .look").scrollIntoView({block:"start", behavior:calm() ? "auto" : "smooth"}); },
   tnway(b) { if (tn.mode === b.dataset.v) return; stopCam(); tn.mode = b.dataset.v; drawTint(); $(`#tn [data-a=tnway][data-v="${tn.mode}"]`).focus({preventScroll:true}); },
+  async blitz(b) {
+    const t = stream?.getVideoTracks()[0], an = b.getAttribute("aria-pressed") !== "true"; if (!t) return;
+    try { await t.applyConstraints({advanced:[{torch:an}]}); b.setAttribute("aria-pressed", an); buzz(8); } catch (e) { toast("Der Blitz lässt sich gerade nicht schalten."); }
+  },
   camhold() { stopCam(); buzz(20); tn.mode = "frei"; drawTint(); $("#mix").focus({preventScroll:true}); },
   tncol(b) { tn.hex = null; tn.col = b.dataset.v; drawTint(); $(`#tn [data-v="${tn.col}"]`).focus({preventScroll:true}); if (tn.foto) tintShow(byId(tn.id), tn.col); },
   async tnsave(b) {
@@ -962,6 +980,7 @@ const A = {
     const i = byId(mc.id), cols = mc.cols, base = {type:i.type};
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (i[k]) base[k] = i[k];
     if (i.max !== undefined) base.max = i.max;
+    for (const k of ["muster", "print", "printb"]) if (i[k]) base[k] = i[k];
     // Erst einfärben, dann in einem Schritt speichern. Reicht der Platz nicht, bleibt alles beim Alten.
     let ph = {}; const me = mc;
     if (mc.foto) { mc.busy = true; b.disabled = true; b.textContent = "Wird eingefärbt"; try { for (const c of cols) { await new Promise(r => setTimeout(r)); if (mc !== me) return; ph[c] = await tintBoth(i, c); } } catch (e) { if (mc !== me) return; mc.busy = false; drawMore(); return toast("Dein Foto lässt sich nicht einfärben. Schalte „Mein Foto einfärben“ aus, dann klappt es ohne."); } if (mc !== me) return; mc.busy = false; const all = S.items; S.items = [...all, ...cols.map(color => ({...base, id:uid(), type:i.type, color, ...ph[color]}))]; const fits = save(); S.items = all; if (!fits) { save(); drawMore(); return; } }
@@ -980,7 +999,7 @@ const A = {
   imgturn(b) { const id = b.dataset.id, k = $("#sides [data-v=back][aria-pressed=true]") ? "back" : "photo"; buzz(8); turning = turning.then(() => turnSaved(id, k)).catch(() => toast("Das Foto lässt sich gerade nicht drehen.")); },
   // Teil umdrehen
   side(b) {
-    const i = byId(b.dataset.id), im = $("#over .hero .pic"), src = i[b.dataset.v]; if (!im || im.getAttribute("src") === src) return;
+    const i = byId(b.dataset.id), im = $("#over .hero .pic,#over .hero .gar"), v = b.dataset.v, src = i[v] || bildJetzt(i, v === "back"); if (!im || im.getAttribute("src") === src) return;
     document.querySelectorAll("#sides .chip").forEach(x => x.setAttribute("aria-pressed", x === b)); buzz(8);
     if (calm()) { im.src = src; return; }
     im.getAnimations().forEach(a => a.cancel()); im.animate([{transform:"none"}, {transform:"scaleX(0)"}], {duration:130, easing:"ease-in"}).onfinish = () => { im.src = src; im.animate([{transform:"scaleX(0)"}, {transform:"none"}], {duration:240, easing:"cubic-bezier(.22,1,.36,1)"}); };
@@ -1015,8 +1034,8 @@ const A = {
   swdone() { if (sw && sw.m && sw.m.fly) sw.m.fly(); S.ready = true; save(); keep(); go("heute"); },
   dpp:b => showDpp(b.dataset.v),
   dppadd(b) { const {impact, ...d} = DPP[b.dataset.v]; addItem({...d, impact}); save(); closeSheet(); if (S.ready) go("schrank"); toast(`${d.name} hängt jetzt in deinem Schrank`); },
-  phcut() { cutStep(); $("#over .sheet").scrollTop = 0; },
-  phcrop() { const f = $("#ph form"); if (f) ph.form = Object.fromEntries(new FormData(f)); cropStep(); $("#over .sheet").scrollTop = 0; },
+  phcut() { ph.mu ? musterStep() : cutStep(); $("#over .sheet").scrollTop = 0; },
+  phcrop() { const f = $("#ph form"); if (f && !ph.mu) ph.form = Object.fromEntries(new FormData(f)); cropStep(); $("#over .sheet").scrollTop = 0; },
   phturn() { turnPhoto(); buzz(8); cropStep(); $("#ph [data-a=phturn]").focus({preventScroll:true}); },
   phzoom(b) { const f = +b.dataset.v; ph.zoom(f); if (b.disabled) $(f ? `.zoom [data-v="${f > 1 ? .667 : 1.5}"]` : '.zoom [data-v="1.5"]').focus({preventScroll:true}); },
   phtool(b) { ph.tool = b.dataset.v; drawCut(); },
@@ -1064,6 +1083,7 @@ document.addEventListener("input", e => {
   if (c === "find") { U.q = e.target.value; $("#hits").innerHTML = hits(); }
   if (c === "pick" && ph) { if (!pf) openPick(e.target); else drawPick(); }
   if (c === "simt") $("#simt").value = e.target.value;
+  if (musterInput(e.target)) return;
   if (c === "tol" && ph) { if (!ph.slide) { phMark(); ph.slide = true; } ph.tol = +e.target.value; drawCut(); }
   if (c === "ls" && ls) { const i = byId(ls.id); ls[e.target.name] = e.target.value.trim(); const l = listing(i, ls); $("#lst").value = l.title; $("#lsx").value = l.text; if (e.target.name === "cond") $("#lsp").value = priceFor(i, ls.cond); }
 });
@@ -1081,6 +1101,7 @@ document.addEventListener("change", e => {
   if (c === "pen" && ph) ph.pen = +el.value;
   if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
   if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === washType(i.type)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
+  if (c === "abfoto") { const i = byId(el.dataset.id); if (el.checked) delete i.vorlage; else i.vorlage = true; save(); render(); el.closest("label").querySelector(".pt").innerHTML = pic(i); }
   if (c === "tnfoto") { tn.foto = el.checked; tintNo++; stopCam(); drawTint(); if (tn.foto && !tn.hex) tintShow(byId(tn.id), tn.col); $("#tn [data-c=tnfoto]").focus({preventScroll:true}); }
   if (c === "mcfoto") { mc.foto = el.checked; drawMore(); if (mc.foto) tintShow(byId(mc.id), mc.cols.at(-1)); $("#mc [data-c=mcfoto]").focus({preventScroll:true}); }
   if (c === "washtype") { const t = el.dataset.v, n = +el.value; if (n === (WASH[t] || 0)) delete S.wash[t]; else S.wash[t] = n; save(); render(); drawTypes(t); }

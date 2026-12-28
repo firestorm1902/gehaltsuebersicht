@@ -67,7 +67,7 @@ async function meterStart() {
   const vid = $("#tn video"), msg = t => { const m = $("#cammsg"); if (vid.isConnected && m) { m.innerHTML = t ? `<p>${esc(t)}</p>` : ""; m.hidden = !t; } };
   try {
     const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}}); if (!vid.isConnected || !tn || tn.mode !== "kamera") return st.getTracks().forEach(t => t.stop());
-    stopCam(); stream = st; vid.srcObject = st; await vid.play(); msg("");
+    stopCam(); stream = st; vid.srcObject = st; await vid.play(); msg(""); blitz(vid);
   } catch (e) { return msg(e && e.name === "NotAllowedError" ? "Die Kamera ist gesperrt. Erlaube sie in den Browser-Einstellungen oder nimm die Pipette." : "Keine Kamera verfügbar. Nimm die Pipette mit einem Foto."); }
   const c = document.createElement("canvas"), x = c.getContext("2d", {willReadFrequently:true}); c.width = c.height = 16; let m = null;
   (function tick() {
