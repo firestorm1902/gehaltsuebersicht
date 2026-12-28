@@ -19,13 +19,14 @@ const wayHtml = () => ({
   pipette:() => `<div class="pip rub" id="pip" tabindex="0" role="application" aria-label="Foto, Farbe mit Pfeiltasten wählen"><div class="lupe" hidden><canvas width="88" height="88"></canvas></div></div><p class="sm mut">Fahr mit dem Finger über das Foto.</p><label class="btn">Anderes Foto wählen<input type="file" accept="image/*" data-c="pipfile" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" id="piperr" role="alert" hidden></p>`,
   kamera:() => `<div class="cam colcam"><video playsinline muted></video><div id="cammsg"><p>Kamera wird gestartet</p></div></div><p class="sm mut">Halte den Kreis auf den Stoff, am besten bei Tageslicht. Es wird nichts gespeichert oder verschickt.</p><button class="btn" data-a="camhold" disabled>Farbe festhalten</button>`
 })[tn.mode]();
-const nowHtml = () => tn.hex ? `<i style="background:${tn.hex}"></i><span>Eigene Farbe, ähnlich wie ${tn.col}</span>` : `<span>${tn.col ? `Gewählt: ${tn.col}` : "Wähle die neue Farbe."}</span>`;
+const nowHtml = () => tn.hex && !tn.foto ? `<i style="background:${tn.hex}"></i><span>Am ähnlichsten ist ${tn.col}</span>` : tn.hex ? `<i style="background:${tn.hex}"></i><span>Eigene Farbe, ähnlich wie ${tn.col}</span>` : `<span>${tn.col ? `Gewählt: ${tn.col}` : "Wähle die neue Farbe."}</span>`;
 function wayStart() {
   if (tn.mode === "frei") mixStart(); if (tn.mode === "pipette") pipStart(); if (tn.mode === "kamera") meterStart();
 }
 // Neue freie Farbe: Text sofort, Vorschau höchstens einmal je Bild
 function setHex(hex) {
   tn.hex = hex; tn.col = nameOf(hex); $("#tnnow").innerHTML = nowHtml(); $("#tn [data-a=tnsave]").disabled = false; tintNo++;
+  if (!tn.foto) { const i = byId(tn.id), im = $("#tn .hero .pic"), src = photoUrl(i.type, tn.col); if (!i.photo && im.getAttribute("src") !== src) { im.src = src; im.classList.toggle("hell", isLight(tn.col)); } return; }
   if (tn.wait) return; const me = tn; me.wait = true; requestAnimationFrame(async () => { try { await liveShow(me); } catch (e) {} me.wait = false; if (tn === me && me.hex && me.shown !== me.hex) setHex(me.hex); });
 }
 // Kleine Fassung des Fotos, damit das Einfärben beim Ziehen mitkommt
@@ -47,7 +48,7 @@ function mixStart() {
   box.onkeydown = e => { const d = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, 1], ArrowDown:[0, -1]}[e.key]; if (!d) return; e.preventDefault(); c[1] = lim(c[1] + d[0] * .03); c[2] = lim(c[2] + d[1] * .03); set(); };
 }
 async function pipStart(file) {
-  const me = tn, img = new Image(), url = file ? URL.createObjectURL(file) : byId(tn.id).photo, er = $("#piperr"); er.hidden = true;
+  const me = tn, img = new Image(), url = file ? URL.createObjectURL(file) : byId(tn.id).photo || photoUrl(byId(tn.id).type, byId(tn.id).color), er = $("#piperr"); er.hidden = true;
   try { img.src = url; await img.decode(); } catch (e) { if (er.isConnected) { er.textContent = "Dieses Bild lässt sich nicht öffnen. Versuche ein anderes Foto."; er.hidden = false; } return; } finally { if (file) URL.revokeObjectURL(url); }
   const box = $("#pip"); if (tn !== me || !box) return; const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas"), x = c.getContext("2d", {willReadFrequently:true}), w = c.width = Math.max(1, Math.round(img.naturalWidth * k)), h = c.height = Math.max(1, Math.round(img.naturalHeight * k)); x.drawImage(img, 0, 0, w, h);
   const old = box.querySelector(":scope>canvas"); if (old) old.remove(); box.prepend(c); const l = box.querySelector(".lupe"), lc = l.firstChild.getContext("2d"), pos = [w / 2, h / 2]; let id = null;

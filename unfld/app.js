@@ -25,6 +25,7 @@ const I = {
   wash:'<rect x="4.500" y="3.500" width="15" height="17" rx="2.500"/><circle cx="12" cy="13.500" r="4"/><path d="M7.500 6.800h2M15.500 6.800h.1"/>',
   turn:'<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9M19.500 4v5h-5"/>',
   gut:'<path d="M8 10.500l3.600-7a2.200 2.200 0 0 1 2.900 2.600L13.700 9.500h4.800a2 2 0 0 1 2 2.400l-1.300 6.500a2 2 0 0 1-2 1.600H8zM8 10.500H4V20h4"/>',
+  farbe:'<path d="M12 3.500s-6 6.600-6 10.700a6 6 0 0 0 12 0C18 10.100 12 3.500 12 3.500zM9.300 14.500a2.800 2.800 0 0 0 2.700 2.700"/>',
   undo:'<path d="M9 5L4.500 9.500 9 14M5 9.500h9.500a5 5 0 0 1 0 10H9"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>', user:'<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>',
@@ -638,6 +639,7 @@ function itemSheet(id, from, side) {
   ${i.material ? factsHtml(i) : ""}
   ${oldItems().includes(i) ? `<div class="note">Seit über 6 Monaten nicht getragen.</div><button class="btn" data-a="keep" data-id="${i.id}">Trotzdem behalten</button>` : ""}
   <div class="field"><span id="artl">Art ändern</span><button type="button" class="artb" data-a="typen" data-id="${i.id}" aria-labelledby="artl artv"><span id="artv">${TYPES[i.type].n}</span>${ico("lupe")}</button></div>
+  <div class="field"><span id="farl">Farbe ändern</span><button type="button" class="artb" data-a="farbe" data-id="${i.id}" aria-labelledby="farl farv"><span id="farv" class="fa"><i style="background:${COLORS[i.color].x}"></i>${i.color[0].toUpperCase() + i.color.slice(1)}</span>${ico("farbe")}</button></div>
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
   <label class="field">Tragen bis zur Wäsche<select data-c="washmax" data-id="${i.id}">${washOpts(washMax(i), washType(i.type), "wie die Art")}</select></label>
   <button class="link" style="justify-self:start;margin-top:-12px" data-a="washtypes" data-v="${i.type}">Für alle ändern: ${TYPES[i.type].n}</button>
@@ -726,14 +728,15 @@ async function tintShow(i, color) {
 const TINT_FULL = `<p class="note tfull" role="status" hidden>Bei diesem Foto ist der Hintergrund noch da, er färbt sich mit. Nimm es besser neu auf und entferne den Hintergrund.</p>`;
 const tintEnd = () => { stopCam(); tn = null; tintNo++; preps.clear(); };
 const TINT_TIP = "Muster und Aufdrucke in anderen Farben bleiben, wie sie sind.";
-function tintSheet(id) {
-  const i = byId(id); if (!i || !i.photo) return;
-  sheet("Foto einfärben", `<div class="stack" id="tn" style="gap:16px"></div>`, {onClose:tintEnd}); tn = {id, col:null, hex:null, mode:"farben"}; drawTint();
+// foto = eigenes Foto mit einfärben. Sonst ändert sich nur die gespeicherte Farbe, bei Beispielbildern damit auch das Bild.
+function tintSheet(id, foto = true) {
+  const i = byId(id); if (!i || foto && !i.photo) return;
+  sheet(foto ? "Foto einfärben" : "Farbe ändern", `<div class="stack" id="tn" style="gap:16px"></div>`, {onClose:tintEnd}); tn = {id, foto, col:foto ? null : i.color, hex:null, mode:"farben"}; drawTint();
 }
 function drawTint() {
-  const i = byId(tn.id), old = $("#tn .hero .pic"), hell = old ? old.classList.contains("hell") : isLight(i.color), src = old ? old.src : i.photo;
+  const i = byId(tn.id), old = $("#tn .hero .pic"), keep = old && tn.foto, hell = keep ? old.classList.contains("hell") : isLight(i.photo ? i.color : tn.col), src = keep ? old.src : i.photo || photoUrl(i.type, tn.col);
   $("#tn").innerHTML = `<div class="hero"><img class="pic${hell ? " hell" : ""}" src="${esc(src)}" alt="Vorschau"><canvas class="pic" id="tnlive" role="img" aria-label="Vorschau" hidden></canvas></div>${TINT_FULL}${chips(WAYS, tn.mode, "tnway")}${wayHtml()}
-  <p class="sm now" id="tnnow">${nowHtml()}</p><p class="sm mut">${TINT_TIP}</p>
+  <p class="sm now" id="tnnow">${nowHtml()}</p>${i.photo ? `<div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="tnfoto"${tn.foto ? " checked" : ""}><span>Mein Foto mit einfärben</span></label><p class="sm mut">${tn.foto ? TINT_TIP : "Dein Foto bleibt, wie es ist. Nur die gespeicherte Farbe ändert sich."}</p></div>` : `<p class="sm mut">Beispielbilder gibt es in ${Object.keys(COLORS).length} Farben. unfld nimmt die ähnlichste.</p>`}
   <button class="btn main" data-a="tnsave"${tn.col ? "" : " disabled"}>Übernehmen</button><button class="btn" data-a="more" data-id="${i.id}">Lieber als weiteres Teil hinzufügen</button>`;
   if (tn.hex) { tn.shown = null; setHex(tn.hex); } wayStart();
 }
@@ -909,7 +912,7 @@ const A = {
   piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id, b.querySelector(".gar,.pic")),
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
   more:b => moreSheet(b.dataset.id),
-  tint:b => tintSheet(b.dataset.id),
+  tint:b => tintSheet(b.dataset.id), farbe:b => tintSheet(b.dataset.id, false),
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
@@ -917,9 +920,13 @@ const A = {
   lookas(b) { if ((S.look || "") === b.dataset.v) return; S.look = b.dataset.v; save(); U.unfold = true; render(); $(`#view [data-a=lookas][data-v="${S.look}"]`).focus({preventScroll:true}); if (S.look) $("#view .look").scrollIntoView({block:"start", behavior:calm() ? "auto" : "smooth"}); },
   tnway(b) { if (tn.mode === b.dataset.v) return; stopCam(); tn.mode = b.dataset.v; drawTint(); $(`#tn [data-a=tnway][data-v="${tn.mode}"]`).focus({preventScroll:true}); },
   camhold() { stopCam(); buzz(20); tn.mode = "frei"; drawTint(); $("#mix").focus({preventScroll:true}); },
-  tncol(b) { tn.hex = null; tn.col = b.dataset.v; drawTint(); $(`#tn [data-v="${tn.col}"]`).focus({preventScroll:true}); tintShow(byId(tn.id), tn.col); },
+  tncol(b) { tn.hex = null; tn.col = b.dataset.v; drawTint(); $(`#tn [data-v="${tn.col}"]`).focus({preventScroll:true}); if (tn.foto) tintShow(byId(tn.id), tn.col); },
   async tnsave(b) {
     const me = tn, i = byId(tn.id), color = tn.col, want = tn.hex || color; if (!color || b.disabled) return; b.disabled = true; stopCam(); let o;
+    if (!tn.foto) {
+      const id = i.id, old = JSON.stringify(S); if (color === i.color) return itemSheet(id); i.color = color; if (!save()) { S = JSON.parse(old); return drawTint(); }
+      render(); itemSheet(id); $("[data-a=farbe]").focus({preventScroll:true}); return toast(`Dein Teil ist jetzt ${color}`, () => { S = JSON.parse(old); save(); flip(render); });
+    }
     try { o = await tintBoth(i, want); } catch (e) { if (tn === me) drawTint(); return toast("Das Foto lässt sich gerade nicht einfärben."); }
     if (tn !== me) return; const old = JSON.stringify(S); Object.assign(i, o, {color}); if (!save()) { S = JSON.parse(old); return drawTint(); }
     closeSheet(); render(); toast(want === color ? `Dein Teil ist jetzt ${color}` : "Dein Teil hat jetzt deine eigene Farbe", () => { S = JSON.parse(old); save(); flip(render); });
@@ -1071,6 +1078,7 @@ document.addEventListener("change", e => {
   if (c === "pen" && ph) ph.pen = +el.value;
   if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
   if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === washType(i.type)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
+  if (c === "tnfoto") { tn.foto = el.checked; tintNo++; stopCam(); drawTint(); if (tn.foto && !tn.hex) tintShow(byId(tn.id), tn.col); $("#tn [data-c=tnfoto]").focus({preventScroll:true}); }
   if (c === "mcfoto") { mc.foto = el.checked; drawMore(); if (mc.foto) tintShow(byId(mc.id), mc.cols.at(-1)); $("#mc [data-c=mcfoto]").focus({preventScroll:true}); }
   if (c === "washtype") { const t = el.dataset.v, n = +el.value; if (n === (WASH[t] || 0)) delete S.wash[t]; else S.wash[t] = n; save(); render(); drawTypes(t); }
   if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value; render(); [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
