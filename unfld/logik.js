@@ -196,6 +196,19 @@ function packTrip(items, trip, ctx) {
   return {looks, ids: [...used.keys()].map(i => i.id), extra, wash};
 }
 
+// Tauscht ein Teil in den Looks einer Reise, für einen Tag oder alle (day = null). to leer = weglassen.
+// Packliste, Waschtage und Reisewaschmittel werden aus den neuen Looks nachgerechnet, Häkchen für Gestrichenes fallen weg.
+function packTausch(pack, get, from, to, day = null) {
+  const looks = pack.looks.map((l, d) => {
+    if (day !== null && d !== day || !l.includes(from)) return l; const p = [...new Set(l.map(x => x === from ? to : x))].filter(Boolean).map(get).filter(Boolean), sh = shirtIn(l.map(get).filter(Boolean));
+    return p.filter(i => i !== sh || pulliIn(p) || i.id === to).map(i => i.id);
+  });
+  const worn = new Map(), fresh = new Set(), can = i => !washMax(i) || (worn.get(i) || 0) < washMax(i), neu = i => { worn.set(i, 0); fresh.add(i); };
+  const wash = looks.map((l, d) => { if (pack.mode === "minimal" && d && d % 4 === 0) for (const i of worn.keys()) if (!can(i)) neu(i); const p = l.map(get).filter(Boolean); for (const i of p) if (!can(i)) neu(i); const w = p.filter(i => fresh.delete(i)).map(i => i.id); for (const i of p) worn.set(i, (worn.get(i) || 0) + 1); return w; });
+  const ids = [...new Set(looks.flat())], mittel = "Reisewaschmittel", extra = pack.extra.filter(x => x !== mittel); if (pack.mode === "minimal" && pack.days > 4 || wash.some(w => w.length)) extra.splice(5, 0, mittel);
+  return {...pack, looks, wash, ids, extra, done:pack.done.filter(x => ids.includes(x) || extra.includes(x))};
+}
+
 const CONDS = {neu:["Neu mit Etikett",1.5], sehrgut:["Sehr gut",1], gut:["Gut",.75], ok:["Zufriedenstellend",.5]};
 const priceFor = (it, cond) => Math.max(3, Math.round(TYPES[it.type].p * CONDS[cond][1]));
 function listing(it, o) {
