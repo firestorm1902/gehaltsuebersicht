@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, cal:null, sound:true, wash:{}, votes:[], look:"", regal:"", theme:"auto"});
+const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, cal:null, sound:true, wash:{}, votes:[], look:"", regal:"", bild:"foto", theme:"auto"});
 let S = fresh();
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.items)) S = {...S, ...r}; } catch (e) {}
 function save() {
@@ -34,8 +34,10 @@ const I = {
   snow:'<path d="M7 14.500a4 4 0 0 1-.3-8A5.500 5.500 0 0 1 17 6a4.200 4.200 0 0 1 0 8.500zM8 18v.1M12 20v.1M16 18v.1"/>'
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-document.addEventListener("error", e => { const i = e.target; if (i.matches?.("img.gar")) i.outerHTML = drawn(i.dataset.t, i.dataset.c); }, true);
-const pic = i => i.photo ? `<img class="pic${isLight(i.color) ? " hell" : ""}" src="${esc(i.photo)}" alt="">` : garment(i.type, i.color);
+document.addEventListener("error", e => { const i = e.target; if (i.matches?.("img.gar") && !i.src.startsWith("data:")) i.outerHTML = drawn(i.dataset.t, i.dataset.c); }, true);
+// foto() zeigt immer das eigene Foto, pic() richtet sich nach der Einstellung Fotos oder Gezeichnet
+const pic = i => gezeichnet() ? garment(i.type, i.color) : foto(i);
+const foto = i => i.photo ? `<img class="pic${isLight(i.color) ? " hell" : ""}" src="${esc(i.photo)}" alt="">` : garment(i.type, i.color);
 const months = d => d < 45 ? (d < 1 ? "heute" : d === 1 ? "gestern" : `vor ${d} Tagen`) : `vor ${Math.round(d / 30)} Monaten`;
 const lastTxt = i => i.last ? "Getragen " + months(idle(i, today())) : "Noch nicht getragen";
 const kept = i => !!i.keep && daysBetween(i.keep, today()) < OLD_DAYS;
@@ -321,7 +323,7 @@ const profileForm = first => `<form data-f="profile" class="stack" style="gap:18
   <p class="err" role="alert" hidden></p><button class="btn main">${first ? "Weiter zum Wischen" : "Speichern"}</button></form>`;
 function loadDemo(k) {
   const d = DEMOS[k], t = today();
-  S = {...fresh(), sound:S.sound, wash:S.wash, look:S.look, regal:S.regal, theme:S.theme, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
+  S = {...fresh(), sound:S.sound, wash:S.wash, look:S.look, regal:S.regal, bild:S.bild, theme:S.theme, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
   U.sim = null; U.day = 0; U.cat = "alle"; save(); loadWeather(); go("heute");
 }
 
@@ -632,7 +634,7 @@ function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) 
 // ---------- Einzelnes Teil ----------
 function itemSheet(id, from, side) {
   const i = byId(id); if (!i) return;
-  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${pic(i.back && side === "back" ? {photo:i.back, color:i.color} : i)}${i.photo ? `<button type="button" class="icon turn" data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
+  sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${foto(i.back && side === "back" ? {photo:i.back, color:i.color} : i)}${i.photo ? `<button type="button" class="icon turn" data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
   ${i.back ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div>` : ""}
   <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) || i.dirty ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
   ${wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
@@ -734,7 +736,7 @@ function tintSheet(id, foto = true) {
   sheet(foto ? "Foto einfärben" : "Farbe ändern", `<div class="stack" id="tn" style="gap:16px"></div>`, {onClose:tintEnd}); tn = {id, foto, col:foto ? null : i.color, hex:null, mode:"farben"}; drawTint();
 }
 function drawTint() {
-  const i = byId(tn.id), old = $("#tn .hero .pic"), keep = old && tn.foto, hell = keep ? old.classList.contains("hell") : isLight(i.photo ? i.color : tn.col), src = keep ? old.src : i.photo || photoUrl(i.type, tn.col);
+  const i = byId(tn.id), old = $("#tn .hero .pic"), keep = old && tn.foto, hell = keep ? old.classList.contains("hell") : isLight(i.photo ? i.color : tn.col), src = keep ? old.src : i.photo || bildUrl(i.type, tn.col);
   $("#tn").innerHTML = `<div class="hero"><img class="pic${hell ? " hell" : ""}" src="${esc(src)}" alt="Vorschau"><canvas class="pic" id="tnlive" role="img" aria-label="Vorschau" hidden></canvas></div>${TINT_FULL}${chips(WAYS, tn.mode, "tnway")}${wayHtml()}
   <p class="sm now" id="tnnow">${nowHtml()}</p>${i.photo ? `<div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="tnfoto"${tn.foto ? " checked" : ""}><span>Mein Foto mit einfärben</span></label><p class="sm mut">${tn.foto ? TINT_TIP : "Dein Foto bleibt, wie es ist. Nur die gespeicherte Farbe ändert sich."}</p></div>` : `<p class="sm mut">Beispielbilder gibt es in ${Object.keys(COLORS).length} Farben. unfld nimmt die ähnlichste.</p>`}
   <button class="btn main" data-a="tnsave"${tn.col ? "" : " disabled"}>Übernehmen</button><button class="btn" data-a="more" data-id="${i.id}">Lieber als weiteres Teil hinzufügen</button>`;
@@ -885,7 +887,7 @@ async function makePack(f, err, ok) {
 const A = {
   tab(b) { if (b.dataset.v === U.tab) $("#view").scrollTo({top:0, behavior:calm() ? "auto" : "smooth"}); else go(b.dataset.v); }, close:() => closeSheet(), camon:() => camOn(), undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
   start() { sheet("Kurz zu dir", profileForm(true)); }, demos() { sheet("Beispielschrank", demoBtns()); }, demo:b => loadDemo(b.dataset.v),
-  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Dein Geschmack</h2><p class="sm mut">${esc(geschmackTxt())}</p>${S.votes.length ? `<button class="btn" data-a="unvote">Bewertungen löschen</button>` : ""}</div><div class="sec stack"><h2>Wäsche</h2><p class="sm mut">Wie oft du T-Shirts, Pullis oder Jeans trägst, bevor sie gewaschen werden.</p><button class="btn" data-a="washtypes">Je Kleidungsart einstellen</button></div><div class="sec stack"><h2>Darstellung</h2><div class="seg breit" role="group" aria-label="Darstellung">${Object.entries(THEMES).map(([k, t]) => `<button data-a="theme" data-v="${k}" aria-pressed="${S.theme === k}">${t}</button>`).join("")}</div></div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="sound"${S.sound ? " checked" : ""}><span>Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe, Tragehistorie und deinen Bewertungen, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
+  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Dein Geschmack</h2><p class="sm mut">${esc(geschmackTxt())}</p>${S.votes.length ? `<button class="btn" data-a="unvote">Bewertungen löschen</button>` : ""}</div><div class="sec stack"><h2>Wäsche</h2><p class="sm mut">Wie oft du T-Shirts, Pullis oder Jeans trägst, bevor sie gewaschen werden.</p><button class="btn" data-a="washtypes">Je Kleidungsart einstellen</button></div><div class="sec stack"><h2>Darstellung</h2><div class="seg breit" role="group" aria-label="Darstellung">${Object.entries(THEMES).map(([k, t]) => `<button data-a="theme" data-v="${k}" aria-pressed="${S.theme === k}">${t}</button>`).join("")}</div><h3>Kleidung</h3><div class="seg breit bilder" role="group" aria-label="Kleidung anzeigen als">${[["foto", "Fotos"], ["gez", "Gezeichnet"]].map(([k, t]) => `<button data-a="bild" data-v="${k}" aria-pressed="${S.bild === k}"><img src="${k === "gez" ? drawnSvg("sweatshirt", "dunkelgrün") : photoUrl("sweatshirt", "dunkelgrün")}" alt="">${t}</button>`).join("")}</div><p class="sm mut">Gezeichnet gilt überall, auch für Teile mit eigenem Foto. Dein Foto bleibt erhalten und steht weiter in den Details.</p></div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="sound"${S.sound ? " checked" : ""}><span>Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe, Tragehistorie und deinen Bewertungen, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
   holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
@@ -913,6 +915,7 @@ const A = {
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
   more:b => moreSheet(b.dataset.id),
   tint:b => tintSheet(b.dataset.id), farbe:b => tintSheet(b.dataset.id, false),
+  bild(b) { S.bild = b.dataset.v; save(); render(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
