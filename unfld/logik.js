@@ -28,11 +28,11 @@ const warmthTarget = t => Math.min(12, Math.max(1.5, 11 - t * .36));
 
 // Bewertet alle Kombinationen und liefert die besten n, die sich voneinander unterscheiden
 function buildLooks(items, ctx) {
-  const {temp, wet = false, occ = "freizeit", style = "minimal", today, seed = "", must = null, bias = () => 0, n = 8} = ctx;
+  const {temp, wet = false, occ = "freizeit", style = "minimal", today, seed = "", must = null, bias = () => 0, votes, n = 8} = ctx, lern = lernen(votes);
   const want = OCCS[occ][1] + STYLES[style][1], target = warmthTarget(temp);
   const val = new Map(items.map(i => {
     const t = TYPES[i.type], id = idle(i, today), neutral = COLORS[i.color].h === null;
-    let s = -Math.abs(t.f - want) * (occ === "sport" ? 2.4 : 1.1) + Math.min(id / 90, 1) * .7 - (id < 2 ? .5 : 0) + hash(i.id + seed) * .5 + bias(i);
+    let s = -Math.abs(t.f - want) * (occ === "sport" ? 2.4 : 1.1) + Math.min(id / 90, 1) * .7 - (id < 2 ? .5 : 0) + hash(i.id + seed) * .5 + lern.teil(i) + bias(i);
     if (style === "farbe" && !neutral) s += .5;
     if (style === "minimal" && neutral) s += .25;
     if (wet && i.type === "sandal") s -= 5;
@@ -50,18 +50,23 @@ function buildLooks(items, ctx) {
   if (mustCat !== "dress") for (const t of tops) for (const b of bottoms) bases.push([t, b]);
   if (mustCat !== "top" && mustCat !== "bottom") for (const d of dresses) bases.push([d]);
   // Bis zu 30.000 Kombinationen: Zwischensummen je Ebene statt Listen, sortiert werden nur die Nummern
-  const T = i => TYPES[i.type], har = new Map(), H = (a, b) => { const k = a.color + b.color; let v = har.get(k); if (v === undefined) har.set(k, v = harmony(a.color, b.color)); return v; };
-  const sum = (p, i) => { if (!i) return p; const t = T(i); let h = p.h; for (const x of p.p) h += H(x, i); return {p:[...p.p, i], w:p.w + t.w, v:p.v + val.get(i), lo:Math.min(p.lo, t.f), hi:Math.max(p.hi, t.f), h}; };
-  const shs = shoes.length ? shoes : [null], outs = outers.map(o => o && {i:o, w:T(o).w, v:val.get(o), f:T(o).f}), parts = [], score = [];
+  const T = i => TYPES[i.type], har = new Map(), H = (a, b) => { let m = har.get(a); if (!m) har.set(a, m = new Map()); let v = m.get(b); if (v === undefined) m.set(b, v = harmony(a.color, b.color) + lern.paar(a, b)); return v; };
+  // Extras: je Art das beste Teil pro Farbe. Schon beim Bewerten zählt mit, ob es dazu ein Extra ohne vierte Farbe gibt.
+  const acc = [temp < 8 && "scarf", temp < 3 && "beanie", occ !== "sport" && "bag"].filter(Boolean); if (mustCat === "acc" && !acc.includes(must.type)) acc.push(must.type);
+  const extras = acc.map(t => must && must.type === t ? [must] : items.filter(i => i.type === t).sort((a, b) => val.get(b) - val.get(a)).filter((i, k, l) => l.findIndex(x => x.color === i.color) === k).slice(0, 6)).filter(l => l.length);
+  const sets = extras.reduce((l, e) => l.flatMap(s => e.map(i => [...s, i])), [[]]), setBits = [...new Set(sets.map(s => s.reduce((m, i) => m | GRUPPE[i.color], 0)))], bags = (extras.find(l => l[0].type === "bag") || []).reduce((m, i) => m | GRUPPE[i.color], 0);
+  const over = new Map(), bunt = m => { let v = over.get(m); if (v === undefined) over.set(m, v = Math.min(...setBits.map(s => zuviel(m | s)))); return v; };
+  const sum = (p, i) => { if (!i) return p; const t = T(i); let h = p.h; for (const x of p.p) h += H(x, i); return {m:p.m | GRUPPE[i.color], p:[...p.p, i], w:p.w + t.w, v:p.v + val.get(i), lo:Math.min(p.lo, t.f), hi:Math.max(p.hi, t.f), h}; };
+  const shs = shoes.length ? shoes : [null], outs = outers.map(o => o && {i:o, w:T(o).w, v:val.get(o), f:T(o).f, m:GRUPPE[o.color]}), parts = [], score = [];
   for (const base of bases) {
-    const b0 = base.reduce(sum, {p:[], w:0, v:0, lo:9, hi:0, h:0}), knit = base[0].type === "sweater" || base[0].type === "hoodie";
-    for (const sh of shs) { const b1 = sum(b0, sh); for (const la of layers) {
+    const b0 = base.reduce(sum, {m:0, p:[], w:0, v:0, lo:9, hi:0, h:0}), knit = base[0].type === "sweater" || base[0].type === "hoodie";
+    for (const sh of shs) { const b1 = sum(b0, sh), zurTasche = sh && bags & GRUPPE[sh.color] ? .35 : 0; for (const la of layers) {
       const b2 = sum(b1, la); parts.push(b2.p);
       for (const o of outs) {
         let n = b2.p.length, {w, v, lo, hi, h} = b2;
         if (o) { w += o.w; v += o.v; lo = Math.min(lo, o.f); hi = Math.max(hi, o.f); for (const x of b2.p) h += H(x, o.i); n++; }
         const gap = w - target, c = n * (n - 1) / 2;
-        let s = v / n * 2 + (c ? h / c * 1.3 : 0) - Math.abs(gap) * (gap < 0 ? .75 : .55) - Math.max(0, hi - lo - 1.2) * .8;
+        let s = v / n * 2 + (c ? h / c * 1.3 : 0) - Math.abs(gap) * (gap < 0 ? .75 : .55) - Math.max(0, hi - lo - 1.2) * .8 - bunt(o ? b2.m | o.m : b2.m) * 2.5 + zurTasche;
         if (!o && temp < 11) s -= 2;
         if (!o && wet) s -= .6;
         if (la && knit) s -= .8;
@@ -72,16 +77,19 @@ function buildLooks(items, ctx) {
   const m = outs.length, sc = Float64Array.from(score), idx = Uint32Array.from(score, (_, i) => i).sort((a, b) => sc[b] - sc[a] || a - b), out = [];
   const look = i => { const o = outs[i % m], p = parts[i / m | 0]; return o ? [...p, o.i] : [...p]; };
   const fresh = (i, min) => { const o = outs[i % m], p = parts[i / m | 0]; return out.every(l => { let k = o && !l.includes(o.i) ? 1 : 0; for (const x of p) if (!l.includes(x)) k++; return k >= min; }); };
-  for (const min of [2, 1]) for (const i of idx) { if (out.length >= n) break; if (fresh(i, min)) out.push(look(i)); }
-  // Extras zum Schluss
-  const acc = items.filter(i => TYPES[i.type].c === "acc").sort((a, b) => val.get(b) - val.get(a));
+  // Abgelehnte Outfits kommen nur wieder, wenn sonst gar nichts geht
+  const nein = i => lern.nein.size > 0 && lern.nein.has(kern(look(i)).join());
+  for (const min of [2, 1]) for (const i of idx) { if (out.length >= n) break; if (fresh(i, min) && !nein(i)) out.push(look(i)); }
+  if (!out.length && idx.length) out.push(look(idx[0]));
+  // Extras zum Schluss: keine vierte Farbe, Tasche möglichst passend zu den Schuhen
   return out.map(p => {
-    const add = t => { const i = must && must.type === t ? must : acc.find(x => x.type === t); if (i && !p.includes(i)) p.push(i); };
-    if (temp < 8) add("scarf");
-    if (temp < 3) add("beanie");
-    if (occ !== "sport") add("bag");
-    if (mustCat === "acc") add(must.type);
-    return p;
+    const m = p.reduce((m, i) => m | GRUPPE[i.color], 0), sh = p.find(i => TYPES[i.type].c === "shoes"); let best = [], top = -Infinity;
+    for (const s of sets) {
+      let v = -zuviel(s.reduce((m, i) => m | GRUPPE[i.color], m)) * 2.5;
+      for (const i of s) { v += val.get(i) * .5; for (const x of p) v += H(x, i) * .3; if (i.type === "bag" && sh) v += i.color === sh.color ? .9 : GRUPPE[i.color] === GRUPPE[sh.color] ? .7 : 0; }
+      if (v > top) { top = v; best = s; }
+    }
+    return [...p, ...best];
   });
 }
 
@@ -106,6 +114,8 @@ function whyText(p, ctx) {
   if (old && idle(old, today) > 60) out.push(`Wieder dabei nach ${Math.round(idle(old, today) / 30)} Monaten: ${itemName(old)}.`);
   const col = p.filter(i => COLORS[i.color].h !== null);
   if (col.length === 1) out.push(`${COLORS[col[0].color] && col[0].color[0].toUpperCase() + col[0].color.slice(1)} setzt den Akzent, der Rest bleibt ruhig.`);
+  const bag = has("bag"), sh = p.find(i => TYPES[i.type].c === "shoes");
+  if (bag && sh && out.length < 3 && GRUPPE[bag.color] === GRUPPE[sh.color]) out.push("Schuhe und Tasche passen farblich zusammen.");
   return out.join(" ");
 }
 
