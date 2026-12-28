@@ -300,8 +300,7 @@ input[type=range]{width:100%;accent-color:var(--fir);height:32px}
 /* Einräumen nach dem Waschen */
 .einr{position:absolute;inset:0 0 auto;z-index:2;display:grid;place-items:center;overflow:hidden;background:var(--beige);padding:20px 34px 92px;animation:einr .25s both}.einr.weg{background:none;transition:background .3s}
 @keyframes einr{from{opacity:0}}
-.kas{position:relative;width:100%;max-width:340px;height:100%;max-height:560px;border-radius:14px 14px 8px 8px;background:oklch(80% .045 78);box-shadow:0 14px 34px rgb(31 40 38 / .22);padding:10px;perspective:1100px;animation:kas .45s var(--ease) both}
-@keyframes kas{from{transform:translateY(24px) scale(.94)}}
+.kas{position:relative;width:100%;max-width:340px;height:100%;max-height:560px;border-radius:14px 14px 8px 8px;background:oklch(80% .045 78);box-shadow:0 14px 34px rgb(31 40 38 / .22);padding:10px;perspective:1100px;opacity:0}.offen .kas{opacity:1;animation:kas .45s var(--ease)}
 .kas::after{content:"";position:absolute;bottom:-8px;left:8%;right:8%;height:8px;border:solid oklch(52% .05 70);border-width:0 26px}
 .inn{height:100%;display:grid;grid-template-rows:15fr 40fr 26fr 15fr;gap:7px;background:oklch(74% .045 76);border-radius:6px}
 .fch{position:relative;min-height:0;background:linear-gradient(oklch(58% .04 72),oklch(69% .04 75) 45%);box-shadow:inset 0 7px 10px -5px rgb(31 40 38 / .45)}
@@ -337,3 +336,14 @@ input[type=range]{width:100%;accent-color:var(--fir);height:32px}
 [data-dark] .kas{filter:brightness(.72)}[data-dark] .tl{filter:brightness(1.18)}
 [data-dark] .seg{background:oklch(33% .016 168)}[data-dark] .seg [aria-pressed=true]{background:var(--fir);color:var(--on)}
 .seg.breit{width:100%;margin:0}.seg.breit button{flex:1;padding:0 6px;text-align:center}
+
+/* Wäschekorb und Bügelbrett */
+@keyframes kas{from{transform:translateY(24px) scale(.94);opacity:0}}
+.stg{position:absolute;inset:0;z-index:12;transform-origin:100% calc(100% - 92px);transition:transform .5s var(--ease),opacity .3s}.stg.klein{transform:scale(.44)}.stg.leer{opacity:0}
+.stg>*{position:absolute}.korb{left:7%;bottom:112px;width:min(230px,58%);height:auto;aspect-ratio:230/150;z-index:1;animation:korb .4s var(--ease) both}.korb.vorn{z-index:3}.wt{left:0;top:0;z-index:2}.wt>*{display:block;width:100%;height:100%}
+@keyframes korb{from{transform:translateY(60px);opacity:0}}
+.brett{left:50%;top:max(34px,10%);width:min(330px,84%);height:auto;aspect-ratio:318/200;translate:-50%;z-index:1;opacity:0;transform:translateY(-40px);transition:transform .4s var(--ease),opacity .3s}.bueg .brett{opacity:1;transform:none}.klein .brett{opacity:0;transition:opacity .12s}
+.mess *{animation:none!important;transition:none!important}.mess .brett{transform:none}
+.tipp{position:absolute;top:calc(10px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:var(--mut);transition:opacity .2s}.offen .tipp{opacity:0}
+.eisen{left:0;top:0;width:84px;height:57px;z-index:7;opacity:0;filter:drop-shadow(0 4px 5px rgb(31 40 38 / .3))}.wt.knit>*{filter:url(#falten)}
+.dampf{width:22px;height:22px;border-radius:50%;background:rgb(255 255 255 / .85);filter:blur(5px);z-index:6;animation:dampf .8s ease-out both}@keyframes dampf{from{transform:scale(.5);opacity:.9}to{transform:translateY(-62px) scale(2.2);opacity:0}}
