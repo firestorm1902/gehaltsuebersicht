@@ -6,6 +6,7 @@
 <title>unfld: Dein Schrank. Neu entfaltet.</title>
 <meta name="description" content="Prototyp: digitaler Kleiderschrank mit Outfits nach Wetter, Packlisten und Verkaufshilfe.">
 <meta name="theme-color" content="#efeee7">
+<script>try { const t = localStorage.getItem("unfld-theme"); if (t === "dunkel" || t !== "hell" && matchMedia("(prefers-color-scheme:dark)").matches) { document.documentElement.dataset.dark = ""; document.querySelector("[name=theme-color]").content = "#141a18"; } } catch (e) {}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">

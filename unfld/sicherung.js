@@ -24,7 +24,7 @@ function readBackup(text, blank) {
   const p = obj(r.profile), at = typeof p.lat === "number" && typeof p.lon === "number";
   S.profile = {name:str(p.name, 30), city:at ? str(p.city, 60) : "", lat:at ? num(p.lat, -90, 90, null) : null, lon:at ? num(p.lon, -180, 180, null) : null, style:has(STYLES, p.style) ? p.style : "minimal", gender:p.gender === "w" || p.gender === "m" ? p.gender : ""};
   S.wash = {}; for (const [t, n] of Object.entries(obj(r.wash))) if (has(TYPES, t) && typeof n === "number") S.wash[t] = int(n, 0, 99, 0);
-  S.occ = occ(r.occ); S.sound = r.sound !== false; S.look = r.look === "an" ? "an" : ""; S.ready = true;
+  S.occ = occ(r.occ); S.sound = r.sound !== false; S.theme = r.theme === "hell" || r.theme === "dunkel" ? r.theme : "auto"; S.look = r.look === "an" ? "an" : ""; S.ready = true;
   for (const [d, x] of Object.entries(obj(r.plans)).slice(0, 4000)) {
     if (!day(d)) continue; const l = obj(x);
     S.plans[d] = {occ:occ(l.occ), idx:int(l.idx, 0, 9999, 0), ids:Array.isArray(l.ids) ? own(l.ids) : null};
