@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, cal:null, sound:true, drunter:false, wash:{}, votes:[], look:"", regal:"", bild:"foto", theme:"auto"});
+const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, packAlt:null, cal:null, sound:true, drunter:false, wash:{}, votes:[], look:"", regal:"", bild:"foto", theme:"auto"});
 let S = fresh();
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.items)) S = {...S, ...r}; } catch (e) {}
 function save() {
@@ -195,13 +195,14 @@ const V = {
   },
   packen() {
     const t = S.pack;
-    if (!t) return head() + `<h1>Pack-Assistent</h1><p class="mut" style="margin:4px 0 20px">Aus deinem Schrank wird eine Packliste mit fertigen Looks.</p>${packForm()}`;
+    if (!t || U.packEdit) return head() + `<h1>${t ? "Reise ändern" : "Pack-Assistent"}</h1><p class="mut" style="margin:4px 0 20px">Aus deinem Schrank wird eine Packliste mit fertigen Looks.</p>${!t && S.packAlt ? `<button class="wx cal alt" data-a="packback">${ico("undo")}<span><b>${esc(S.packAlt.dest)} wiederherstellen</b><small>Zuletzt beendete Reise, mit allen Häkchen</small></span></button>` : ""}${packForm()}${t ? `<button class="btn" data-a="packstay" style="width:100%;margin-top:12px">Zurück zur Packliste</button>` : ""}`;
     const its = t.ids.map(byId).filter(Boolean), all = its.length + t.extra.length, done = its.filter(i => t.done.includes(i.id)).length + t.extra.filter(x => t.done.includes(x)).length;
     const chk = (k, l, im) => `<label class="chk"><input type="checkbox" data-c="pack" value="${esc(k)}"${t.done.includes(k) ? " checked" : ""}>${im || ""}<span>${esc(l)}</span></label>`;
     // Reicht der heutige Stand nicht bis zum ersten Waschen unterwegs, muss das Teil vor der Reise in die Wäsche
     const pre = i => { let n = 0; for (const [d, l] of t.looks.entries()) { if (t.wash?.[d]?.includes(i.id)) break; if (l.includes(i.id)) n++; } return n > wearsLeft(i) && !t.done.includes(i.id); };
     return head() + `<h1>${esc(t.dest)}</h1><p class="mut" style="margin:4px 0 14px">${t.days} ${t.days === 1 ? "Tag" : "Tage"}, ${OCCS[t.occ][0]}, ${PACK_MODES[t.mode][0]}<br>${esc(t.wxTxt)}</p>
     ${meter("pack", all ? done / all * 100 : 0, `${done} von ${all} gepackt`)}<p class="sm mut">${done} von ${all} gepackt</p>
+    <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-a="packedit">Reise ändern</button><button class="btn" data-a="packweg">Reise abbrechen</button></div>
     ${t.looks.length ? `<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => chk(i.id, itemName(i) + (pre(i) ? ", vorher waschen" : ""), `<span class="pt">${pic(i)}</span>`)).join("")}</div>` : `<div class="note" style="margin-top:20px">Für Looks fehlen noch Teile im Schrank. Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}
     <div class="sec"><h2>Außerdem</h2>${t.extra.map(x => chk(x, x)).join("")}</div>
     ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<div class="li"><div class="tx"><h3>Tag ${n + 1}</h3>${t.wash?.[n]?.length ? `<span class="mut sm">Davor waschen: ${t.wash[n].map(byId).filter(Boolean).map(i => esc(itemName(i))).join("; ")}</span>` : ""}</div><div class="mini">${l.map(byId).filter(Boolean).map(i => `<span title="${esc(itemName(i))}">${pic(i)}</span>`).join("")}</div></div>`).join("")}</div>` : ""}
@@ -246,7 +247,7 @@ function render() {
 function go(tab, fromBack) {
   if (!S.ready) return; closeSheet();
   if (tab !== U.tab && !fromBack) nav({tab});
-  U.tab = tab; U.q = null; U.unfold = true; render(); $("#view").scrollTop = 0; $("#view").focus({preventScroll:true});
+  U.tab = tab; U.q = null; U.packEdit = false; U.unfold = true; render(); $("#view").scrollTop = 0; $("#view").focus({preventScroll:true});
 }
 // Zurück-Geste: Ein Fenster und jeder Tab-Wechsel bekommen einen Verlaufs-Eintrag.
 // Per X geschlossene Fenster hinterlassen einen verbrauchten Eintrag (dead), der wiederverwendet oder übersprungen wird.
@@ -887,13 +888,13 @@ function setCal(msg, fn) { closeSheet(); change(msg, () => { fn(); calFree(); })
 let pk = {occ:"freizeit", mode:"tag", gear:"wandern", days:3, dest:"", clim:"auto", start:"", drunter:null};
 const packForm = () => `<form data-f="pack" class="stack" style="gap:20px">
   <label class="field">Reiseziel<input name="dest" required maxlength="60" value="${esc(pk.dest)}"></label>
-  <div class="two"><label class="field">Abreise<input type="date" name="start" min="${today()}" value="${pk.start || today()}" required></label><label class="field">Tage<input type="number" inputmode="numeric" name="days" min="1" max="21" value="${pk.days}" required></label></div>
+  <div class="two"><label class="field">Abreise<input type="date" name="start" min="${today()}" value="${pk.start > today() ? pk.start : today()}" required></label><label class="field">Tage<input type="number" inputmode="numeric" name="days" min="1" max="21" value="${pk.days}" required></label></div>
   <div class="field">Wofür?${chips(OCCS, pk.occ, "pkocc", 1)}</div>
   <div class="field">Packstil${chips(PACK_MODES, pk.mode, "pkmode", 1)}<small>${PACK_MODES[pk.mode][1]}</small></div>
   ${pk.mode === "spezial" ? `<div class="field">Aktivität${chips(GEAR, pk.gear, "pkgear", 1)}</div>` : ""}
   <label class="field">Wetter<select name="clim">${opts({auto:"Vorhersage nutzen", warm:"Warm, um 26 °C", mild:"Mild, um 16 °C", kalt:"Kalt, um 3 °C"}, pk.clim)}</select><small>Die Vorhersage reicht 16 Tage weit. Das Reiseziel geht dafür an Open-Meteo.</small></label>
   ${S.items.some(i => PULLI.includes(i.type)) && S.items.some(i => UNTER.includes(i.type)) ? `<label class="chk"><input type="checkbox" name="drunter"${pk.drunter ?? S.drunter ? " checked" : ""}><span>T-Shirt unter jedem Pulli<small>Kommt an Pulli-Tagen mit auf die Packliste</small></span></label>` : ""}
-  <p class="err" role="alert" hidden></p><button class="btn main">Packliste erstellen</button></form>`;
+  <p class="err" role="alert" hidden></p><button class="btn main">Packliste ${S.pack ? "neu " : ""}erstellen</button></form>`;
 const readPack = f => { for (const k of ["dest", "start", "clim"]) pk[k] = f.elements[k].value.trim(); pk.days = Math.min(21, Math.max(1, parseInt(f.elements.days.value) || 1)); if (f.elements.drunter) pk.drunter = f.elements.drunter.checked; };
 async function makePack(f, err, ok) {
   readPack(f); let days = null, txt;
@@ -906,8 +907,14 @@ async function makePack(f, err, ok) {
     txt = `${g.city}: ${Math.round(Math.min(...days.map(d => d.min)))} bis ${Math.round(Math.max(...days.map(d => d.max)))} °C, ${wet ? wet + (wet === 1 ? " Regentag" : " Regentage") : "trocken"}${days.length < pk.days ? `. Vorhersage nur für ${days.length} ${days.length === 1 ? "Tag" : "Tage"}` : ""}`;
   } else { const t = {warm:26, mild:16, kalt:3}[pk.clim]; days = [{temp:t, wet:false}]; txt = `Angenommen: um ${t} °C`; }
   const r = packTrip(S.items, pk, {today:today(), style:S.profile.style, weather:n => days[Math.min(n, days.length - 1)]});
-  await ok(); shown.pack = 0; S.pack = {...pk, drunter:!!pk.drunter, ...r, wxTxt:txt, done:[]}; save(); if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
+  await ok(); shown.pack = 0; 
+  // Beim Ändern bleiben Häkchen für alles, was weiter auf der Liste steht
+  const alt = S.pack, neu = {...pk, drunter:!!pk.drunter, ...r, wxTxt:txt, done:alt ? alt.done.filter(x => r.ids.includes(x) || r.extra.includes(x)) : []}, los = () => { S.pack = neu; S.packAlt = null; U.packEdit = false; };
+  if (alt) change("Reise geändert", los); else { los(); save(); } if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
 }
+
+// Beendete Reise aufheben, bis die nächste geplant ist
+function packEnde(txt) { change(txt, () => { S.packAlt = S.pack; S.pack = null; }); U.packEdit = false; render(); $("#view").scrollTop = 0; }
 
 // ---------- Aktionen ----------
 const A = {
@@ -1069,7 +1076,10 @@ const A = {
     const row = $(`[data-row="${id}"]`), end = () => { change(`Verkauft für ${price} €. Platz für Neues!`, () => { const i = byId(id); S.sold.push({name:itemName(i), price, date:today()}); S.items = S.items.filter(x => x.id !== id); }); if (U.tab === "kreislauf") flip(render); };
     if (row && !calm()) { row.classList.add("gone"); setTimeout(end, 520); } else end();
   },
-  packnew() { const old = S.pack; S.pack = null; save(); render(); $("#view").scrollTop = 0; toast("Bereit für die nächste Reise", () => { S.pack = old; save(); render(); }); },
+  packnew() { packEnde("Bereit für die nächste Reise"); }, packweg() { packEnde("Reise abgebrochen"); },
+  packback() { change("Reise ist wieder da", () => { S.pack = S.packAlt; S.packAlt = null; }); render(); $("#view").scrollTop = 0; },
+  packedit() { for (const k in pk) if (k in S.pack) pk[k] = S.pack[k]; U.packEdit = true; render(); $("#view").scrollTop = 0; $("#view").focus({preventScroll:true}); },
+  packstay() { U.packEdit = false; render(); $("#view").scrollTop = 0; },
   pkocc:b => rePack("occ", b), pkmode:b => rePack("mode", b), pkgear:b => rePack("gear", b),
   async tour(b) {
     const v = b.dataset.v; if (!S.ready) loadDemo("johanna");

@@ -1,6 +1,7 @@
 // Versionsverlauf, neueste zuerst. Der oberste Eintrag ist die App-Version. Dieselbe Nummer gehört in sw.js (CACHE).
 "use strict";
 const VERLAUF = [
+  {v:"0.42.0", d:"2026-12-29", t:["Pack-Assistent: Reise ändern oder abbrechen, und eine beendete Reise wiederherstellen"]},
   {v:"0.41.0", d:"2026-12-28", t:["Hemden ohne Brusttaschen. In den Details selbst setzen: links, rechts oder beide, mit Größe und Position"]},
   {v:"0.40.1", d:"2026-12-28", t:["Kurzarmhemd Stoff: glatter Stoff statt Karomuster"]},
   {v:"0.40.0", d:"2026-12-28", t:["T-Shirt drunter: Haken beim Outfit, beim Zusammenstellen und im Pack-Assistenten","Sieben neue Arten: Half-Zip-Strickpulli, Kurzarmhemd, Kurzarmhemd Stoff, Wintermantel, Teddy-Fleecejacke, Teddy-Fleecepulli und Nadelstreifenhose"]},
