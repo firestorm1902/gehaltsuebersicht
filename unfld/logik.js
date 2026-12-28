@@ -163,6 +163,11 @@ function findGaps(items, n = 3, gender) {
 
 const PACK_MODES = {tag:["1 Outfit pro Tag","Jeden Tag ein eigener Look"], minimal:["Minimalgepäck","So wenige Teile wie möglich"], eco:["Eco-Modus","Teile mehrfach tragen, Vergessenes zuerst"], spezial:["Spezialgepäck","Mit Ausrüstung für deine Aktivität"]};
 const GEAR = {baden:["Baden",["Badesachen","Strandtuch","Sonnencreme"]], wandern:["Wandern",["Wanderschuhe","Tagesrucksack","Trinkflasche","Blasenpflaster"]], ski:["Wintersport",["Skiunterwäsche","Handschuhe","Skibrille","Skisocken"]], business:["Business",["Laptop und Ladegerät","Kleidersack","Visitenkarten"]]};
+// An Tagen mit eigenem, schickem Anlass ist das wichtiger als die Farbregel: keine Sneaker zur Feier, solange Loafer da sind
+const HAUPT = ["top", "bottom", "dress", "shoes"], zuLeger = (i, occ) => HAUPT.includes(TYPES[i.type].c) && OCCS[occ][1] >= 3 && TYPES[i.type].f < OCCS[occ][1] - .9 ? 8 : 0;
+// Wofür im Look etwas zu leger ist und auch im Schrank nichts Schickeres hängt
+const SCHICKER = {top:"ein schickeres Oberteil", bottom:"ein schickeres Unterteil", dress:"ein schickeres Kleid", shoes:"schickere Schuhe"};
+const schickFehlt = (p, items, occ) => ohneShirt(p).filter(i => zuLeger(i, occ) > 0 && !items.some(x => TYPES[x.type].c === TYPES[i.type].c && !zuLeger(x, occ))).map(i => SCHICKER[TYPES[i.type].c]);
 // Die Reise beginnt mit frisch gewaschenen Teilen. Kein Teil wird öfter getragen, als es bis zur Wäsche darf.
 // Minimalgepäck hat alle 4 Tage einen Waschtag, sonst wird unterwegs nur gewaschen, wenn der Schrank nicht reicht.
 // wash = je Tag die Teile, die davor gewaschen werden müssen
@@ -172,13 +177,14 @@ function packTrip(items, trip, ctx) {
   for (let d = 0; d < trip.days; d++) {
     const day = ctx.weather(d);
     if (trip.mode === "minimal" && d && d % 4 === 0) for (const i of worn.keys()) if (!can(i)) { worn.set(i, 0); fresh.add(i); }
-    const bias = i => {
+    // Ein eigener Anlass (occs) geht vor Mehrfachtragen: Am schicken Tag darf ein frisches Teil mit
+    const extra = trip.occs?.[d], bias = i => {
       const u = used.get(i) || 0, c = TYPES[i.type].c, big = c === "shoes" || c === "outer";
       let s = u ? (big ? Math.max(1.5, reuse) : c === "bottom" ? reuse + .8 : reuse) : 0;
       if (trip.mode === "eco" && idle(i, ctx.today) > 90) s += .8;
-      return s;
+      return extra ? s * .3 - zuLeger(i, extra) : s;
     };
-    const o = {...day, occ: trip.occ, style: ctx.style, today: ctx.today, seed: "t" + (trip.mode === "minimal" ? "" : d), drunter: trip.drunter, bias, n: 1}, clean = items.filter(can);
+    const o = {...day, occ: extra || trip.occ, style: ctx.style, today: ctx.today, seed: "t" + (trip.mode === "minimal" ? "" : d), drunter: trip.drunter, bias, n: 1}, clean = items.filter(can);
     let [p] = buildLooks(clean, o);
     if (!p && clean.length < items.length) [p] = buildLooks(items, {...o, bias: i => can(i) ? bias(i) : -4});
     if (!p) break;
@@ -203,6 +209,17 @@ function packTausch(pack, get, from, to, day = null) {
     if (day !== null && d !== day || !l.includes(from)) return l; const p = [...new Set(l.map(x => x === from ? to : x))].filter(Boolean).map(get).filter(Boolean), sh = shirtIn(l.map(get).filter(Boolean));
     return p.filter(i => i !== sh || pulliIn(p) || i.id === to).map(i => i.id);
   });
+  return packRechnen(pack, get, looks);
+}
+// Neues Outfit für einen Tag mit anderem Anlass. Schuhe und Jacken, die schon dabei sind, haben Vorrang. day = {temp, wet}
+function packAnlass(pack, get, items, d, occ, day, ctx) {
+  const n = i => pack.looks.reduce((s, l, x) => s + (x !== d && l.includes(i.id) ? 1 : 0), 0), bias = i => { const u = n(i), c = TYPES[i.type].c; return !u ? 0 : washMax(i) && u >= washMax(i) ? -3 : c === "shoes" || c === "outer" ? .6 : -.3; }, wert = occ === pack.occ ? bias : i => bias(i) - zuLeger(i, occ);
+  let [p] = buildLooks(items, {...day, occ, style:ctx.style, today:ctx.today, seed:"t" + d, drunter:pack.drunter, bias:wert, n:1}); if (!p) return null;
+  if (pack.drunter) { const s = shirtDazu(p, items, ctx.today, bias); if (s) p = [...p, s]; }
+  const occs = {...pack.occs}; if (occ === pack.occ) delete occs[d]; else occs[d] = occ;
+  return packRechnen({...pack, occs}, get, pack.looks.map((l, x) => x === d ? p.map(i => i.id) : l));
+}
+function packRechnen(pack, get, looks) {
   const worn = new Map(), fresh = new Set(), can = i => !washMax(i) || (worn.get(i) || 0) < washMax(i), neu = i => { worn.set(i, 0); fresh.add(i); };
   const wash = looks.map((l, d) => { if (pack.mode === "minimal" && d && d % 4 === 0) for (const i of worn.keys()) if (!can(i)) neu(i); const p = l.map(get).filter(Boolean); for (const i of p) if (!can(i)) neu(i); const w = p.filter(i => fresh.delete(i)).map(i => i.id); for (const i of p) worn.set(i, (worn.get(i) || 0) + 1); return w; });
   const ids = [...new Set(looks.flat())], mittel = "Reisewaschmittel", extra = pack.extra.filter(x => x !== mittel); if (pack.mode === "minimal" && pack.days > 4 || wash.some(w => w.length)) extra.splice(5, 0, mittel);

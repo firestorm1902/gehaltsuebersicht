@@ -202,12 +202,12 @@ const V = {
     const chk = (k, l, im) => `<label class="chk"><input type="checkbox" data-c="pack" value="${esc(k)}"${t.done.includes(k) ? " checked" : ""}>${im || ""}<span>${esc(l)}</span></label>`;
     // Reicht der heutige Stand nicht bis zum ersten Waschen unterwegs, muss das Teil vor der Reise in die Wäsche
     const pre = i => { let n = 0; for (const [d, l] of t.looks.entries()) { if (t.wash?.[d]?.includes(i.id)) break; if (l.includes(i.id)) n++; } return n > wearsLeft(i) && !t.done.includes(i.id); };
-    return head() + `<h1>${esc(t.dest)}</h1><p class="mut" style="margin:4px 0 14px">${t.days} ${t.days === 1 ? "Tag" : "Tage"}, ${OCCS[t.occ][0]}, ${PACK_MODES[t.mode][0]}<br>${esc(t.wxTxt)}</p>
+    return head() + `<h1>${esc(t.dest)}</h1><p class="mut" style="margin:4px 0 14px">${t.days} ${t.days === 1 ? "Tag" : "Tage"}, ${OCCS[t.occ][0]}${[...new Set(Object.values(t.occs || {}))].map(o => ` und ${OCCS[o][0]}`).join("")}, ${PACK_MODES[t.mode][0]}<br>${esc(t.wxTxt)}</p>
     ${meter("pack", all ? done / all * 100 : 0, `${done} von ${all} gepackt`)}<p class="sm mut">${done} von ${all} gepackt</p>
     <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-a="packedit">Reise ändern</button><button class="btn" data-a="packweg">Reise abbrechen</button></div>
     ${t.looks.length ? `<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => `<div class="pz" data-k="${i.id}">${chk(i.id, itemName(i) + (pre(i) ? ", vorher waschen" : ""), `<button type="button" class="pt" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button>`)}<button type="button" class="icon" data-a="ptausch" data-id="${i.id}" aria-label="${esc(itemName(i))} austauschen">${ico("tausch")}</button></div>`).join("")}</div>` : `<div class="note" style="margin-top:20px">Für Looks fehlen noch Teile im Schrank. Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}
     <div class="sec"><h2>Außerdem</h2>${t.extra.map(x => chk(x, x)).join("")}</div>
-    ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<button type="button" class="li" data-a="ptag" data-v="${n}" aria-label="Tag ${n + 1} ansehen"><div class="tx"><h3>Tag ${n + 1}</h3>${t.wash?.[n]?.length ? `<span class="mut sm">Davor waschen: ${t.wash[n].map(byId).filter(Boolean).map(i => esc(itemName(i))).join("; ")}</span>` : ""}</div><div class="mini">${l.map(byId).filter(Boolean).map(i => `<span title="${esc(itemName(i))}">${pic(i)}</span>`).join("")}</div>${ico("chev")}</button>`).join("")}</div>` : ""}
+    ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<button type="button" class="li" data-a="ptag" data-v="${n}" aria-label="Tag ${n + 1} ansehen"><div class="tx"><h3>Tag ${n + 1}</h3>${t.occs?.[n] ? `<span class="mut sm">${OCCS[t.occs[n]][0]}</span>` : ""}${t.wash?.[n]?.length ? `<span class="mut sm">Davor waschen: ${t.wash[n].map(byId).filter(Boolean).map(i => esc(itemName(i))).join("; ")}</span>` : ""}</div><div class="mini">${l.map(byId).filter(Boolean).map(i => `<span title="${esc(itemName(i))}">${pic(i)}</span>`).join("")}</div>${ico("chev")}</button>`).join("")}</div>` : ""}
     <button class="btn" data-a="packnew" style="margin-top:28px">Neue Reise planen</button>`;
   },
   kreislauf() {
@@ -887,11 +887,18 @@ async function gotCal(f) {
 function setCal(msg, fn) { closeSheet(); change(msg, () => { fn(); calFree(); }); U.unfold = true; render(); }
 
 // ---------- Packen ----------
-let pk = {occ:"freizeit", mode:"tag", gear:"wandern", days:3, dest:"", clim:"auto", start:"", drunter:null};
+let pk = {occ:"freizeit", mode:"tag", gear:"wandern", days:3, dest:"", clim:"auto", start:"", drunter:null, occs:{}, wie:"feier"};
+// Schicke Tage: Tage antippen, dazu ein Anlass für alle
+const FEIN = ["date", "buero", "feier"];
+function packFein() {
+  if (pk.days < 2) return ""; const tag = n => new Date(addDays(pk.start > today() ? pk.start : today(), n) + "T12:00").toLocaleDateString("de-DE", {weekday:"short", day:"numeric"}).replace(".,", ""), an = Object.keys(pk.occs).some(d => d < pk.days);
+  return `<div class="field">Schicke Tage<div class="chips wrap">${Array.from({length:pk.days}, (_, n) => `<button type="button" class="chip" data-a="pkfein" data-v="${n}" aria-pressed="${!!pk.occs[n]}">${tag(n)}</button>`).join("")}</div><small>Tippe Tage an, an denen du etwas Schickeres brauchst.</small></div>${an ? `<div class="field" style="margin-top:14px">Anlass an diesen Tagen${chips(Object.fromEntries(FEIN.map(k => [k, OCCS[k]])), pk.wie, "pkwie", 1)}</div>` : ""}`;
+}
 const packForm = () => `<form data-f="pack" class="stack" style="gap:20px">
   <label class="field">Reiseziel<input name="dest" required maxlength="60" value="${esc(pk.dest)}"></label>
   <div class="two"><label class="field">Abreise<input type="date" name="start" min="${today()}" value="${pk.start > today() ? pk.start : today()}" required></label><label class="field">Tage<input type="number" inputmode="numeric" name="days" min="1" max="21" value="${pk.days}" required></label></div>
   <div class="field">Wofür?${chips(OCCS, pk.occ, "pkocc", 1)}</div>
+  <div id="pkfein">${packFein()}</div>
   <div class="field">Packstil${chips(PACK_MODES, pk.mode, "pkmode", 1)}<small>${PACK_MODES[pk.mode][1]}</small></div>
   ${pk.mode === "spezial" ? `<div class="field">Aktivität${chips(GEAR, pk.gear, "pkgear", 1)}</div>` : ""}
   <label class="field">Wetter<select name="clim">${opts({auto:"Vorhersage nutzen", warm:"Warm, um 26 °C", mild:"Mild, um 16 °C", kalt:"Kalt, um 3 °C"}, pk.clim)}</select><small>Die Vorhersage reicht 16 Tage weit. Das Reiseziel geht dafür an Open-Meteo.</small></label>
@@ -908,10 +915,11 @@ async function makePack(f, err, ok) {
     const wet = days.filter(d => d.wet).length;
     txt = `${g.city}: ${Math.round(Math.min(...days.map(d => d.min)))} bis ${Math.round(Math.max(...days.map(d => d.max)))} °C, ${wet ? wet + (wet === 1 ? " Regentag" : " Regentage") : "trocken"}${days.length < pk.days ? `. Vorhersage nur für ${days.length} ${days.length === 1 ? "Tag" : "Tage"}` : ""}`;
   } else { const t = {warm:26, mild:16, kalt:3}[pk.clim]; days = [{temp:t, wet:false}]; txt = `Angenommen: um ${t} °C`; }
-  const r = packTrip(S.items, pk, {today:today(), style:S.profile.style, weather:n => days[Math.min(n, days.length - 1)]});
+  const occs = Object.fromEntries(Object.entries(pk.occs).filter(([d, o]) => d < pk.days && o !== pk.occ)), wx = Array.from({length:pk.days}, (_, n) => { const d = days[Math.min(n, days.length - 1)]; return {temp:Math.round(d.temp * 10) / 10, wet:!!d.wet}; });
+  const r = packTrip(S.items, {...pk, occs}, {today:today(), style:S.profile.style, weather:n => wx[n]});
   await ok(); shown.pack = 0; 
   // Beim Ändern bleiben Häkchen für alles, was weiter auf der Liste steht
-  const alt = S.pack, neu = {...pk, drunter:!!pk.drunter, ...r, wxTxt:txt, done:alt ? alt.done.filter(x => r.ids.includes(x) || r.extra.includes(x)) : []}, los = () => { S.pack = neu; S.packAlt = null; U.packEdit = false; };
+  const alt = S.pack, neu = {...pk, occs, wx, drunter:!!pk.drunter, ...r, wxTxt:txt, done:alt ? alt.done.filter(x => r.ids.includes(x) || r.extra.includes(x)) : []}, los = () => { S.pack = neu; S.packAlt = null; U.packEdit = false; pk.occs = {}; };
   if (alt) change("Reise geändert", los); else { los(); save(); } if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
 }
 
@@ -920,10 +928,13 @@ function packEnde(txt) { change(txt, () => { S.packAlt = S.pack; S.pack = null; 
 
 // Ein Reisetag groß: Outfit und Teile im Detail. Tippen aufs Bild tauscht nur für diesen Tag.
 function packTag(n) {
-  const t = S.pack, p = t?.looks[n]?.map(byId).filter(Boolean); if (!p?.length) return;
+  const t = S.pack, p = t?.looks[n]?.map(byId).filter(Boolean); if (!p?.length) return; const occ = t.occs?.[n] || t.occ, fehlt = schickFehlt(p, S.items, occ);
   const dat = t.start ? new Date(addDays(t.start, n) + "T12:00").toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"}) : "", w = (t.wash?.[n] || []).map(byId).filter(Boolean);
-  sheet(`Tag ${n + 1}`, `<div id="ptag" data-day="${n}">${dat ? `<p class="mut" style="margin:-6px 0 14px">${dat}</p>` : ""}${w.length ? `<div class="note" style="margin:0 0 12px">Davor waschen: ${w.map(i => esc(itemName(i))).join(", ")}</div>` : ""}<section class="look" aria-label="Outfit"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, x]) => `<button type="button" data-a="ptagas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${x}</button>`).join("")}</div><div class="pbild">${(S.look ? figure : layout)(p, "")}</div><p class="sm mut" style="text-align:center;margin-top:10px">Tippe auf ein Teil, um es für diesen Tag zu tauschen.</p></section>${teileListe(p, () => Infinity)}</div>`);
+  sheet(`Tag ${n + 1}`, `<div id="ptag" data-day="${n}">${dat ? `<p class="mut" style="margin:-6px 0 14px">${dat}</p>` : ""}${w.length ? `<div class="note" style="margin:0 0 12px">Davor waschen: ${w.map(i => esc(itemName(i))).join(", ")}</div>` : ""}<div role="group" aria-label="Anlass an diesem Tag">${chips(OCCS, occ, "ptagocc")}</div>${fehlt.length ? `<p class="sm mut" style="margin:10px 0 0">Für „${OCCS[occ][0]}“ fehlt im Schrank noch: ${fehlt.join(", ")}.</p>` : ""}<section class="look" aria-label="Outfit"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, x]) => `<button type="button" data-a="ptagas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${x}</button>`).join("")}</div><div class="pbild">${(S.look ? figure : layout)(p, "")}</div><p class="sm mut" style="text-align:center;margin-top:10px">Tippe auf ein Teil, um es für diesen Tag zu tauschen.</p></section>${teileListe(p, () => Infinity)}</div>`);
+  const an = $("#ptag .chips [aria-pressed=true]"), c = an.parentNode; c.scrollLeft = an.offsetLeft - c.offsetLeft - (c.clientWidth - an.offsetWidth) / 2;
 }
+// Ältere Packlisten kennen das Wetter je Tag noch nicht, dann gilt der Mittelwert aus dem Text
+const packWx = (t, n) => { if (t.wx?.[n]) return t.wx[n]; const z = (t.wxTxt.match(/-?\d+(?= bis| °C)/g) || [12]).map(Number); return {temp:z.reduce((a, b) => a + b, 0) / z.length, wet:/Regentag/.test(t.wxTxt)}; };
 // Ersatz aus dem Schrank. day = null tauscht auf der ganzen Reise.
 function packTauschSheet(id, day = null) {
   const t = S.pack, i = byId(id); if (!t || !i) return; const c = TYPES[i.type].c, ls = t.looks.filter((l, d) => (day === null || d === day) && l.includes(id)).map(l => l.map(byId).filter(Boolean)); if (!ls.length) return;
@@ -965,6 +976,10 @@ const A = {
   unvote() { change("Bewertungen gelöscht", () => { S.votes = []; }); closeSheet(); render(); },
   wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(wornNow); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
   ptag:b => packTag(+b.dataset.v), ptausch:b => packTauschSheet(b.dataset.id, tagVon(b)),
+  ptagocc(b) {
+    const n = +$("#ptag").dataset.day, t = S.pack, o = b.dataset.v; if (o === (t.occs?.[n] || t.occ)) return; const alt = JSON.stringify(S), neu = packAnlass(t, byId, S.items, n, o, packWx(t, n), {style:S.profile.style, today:today()}); if (!neu) return;
+    S.pack = neu; save(); render(); packTag(n); $(`#ptag [data-a=ptagocc][data-v=${o}]`).focus({preventScroll:true}); toast(`Neues Outfit für ${OCCS[o][0]}`, () => { S = JSON.parse(alt); save(); render(); packTag(n); });
+  },
   ptagas(b) { S.look = b.dataset.v; save(); render(); packTag(+$("#ptag").dataset.day); $(`#ptag [data-a=ptagas][data-v="${S.look}"]`).focus({preventScroll:true}); },
   ptauschok(b) { const {id, to} = b.dataset, day = tagVon(b), top = $("#view").scrollTop; change(to ? `${itemName(byId(to))} kommt mit` : `${itemName(byId(id))} bleibt zu Hause${day === null ? "" : `, Tag ${day + 1}`}`, () => { S.pack = packTausch(S.pack, byId, id, to, day); }); closeSheet(); render(); $("#view").scrollTop = top; },
   piece(b) { const t = b.closest("#ptag"); if (t) packTauschSheet(b.dataset.id, +t.dataset.day); else pieceSheet(b.dataset.id); }, item:b => itemSheet(b.dataset.id, b.querySelector(".gar,.pic")),
@@ -1101,8 +1116,10 @@ const A = {
   },
   packnew() { packEnde("Bereit für die nächste Reise"); }, packweg() { packEnde("Reise abgebrochen"); },
   packback() { change("Reise ist wieder da", () => { S.pack = S.packAlt; S.packAlt = null; }); render(); $("#view").scrollTop = 0; },
-  packedit() { for (const k in pk) if (k in S.pack) pk[k] = S.pack[k]; U.packEdit = true; render(); $("#view").scrollTop = 0; $("#view").focus({preventScroll:true}); },
+  packedit() { for (const k in pk) if (k in S.pack) pk[k] = S.pack[k]; pk.occs = {...S.pack.occs}; pk.wie = Object.values(pk.occs).find(o => FEIN.includes(o)) || pk.wie; U.packEdit = true; render(); $("#view").scrollTop = 0; $("#view").focus({preventScroll:true}); },
   packstay() { U.packEdit = false; render(); $("#view").scrollTop = 0; },
+  pkfein(b) { const d = b.dataset.v; readPack(b.closest("form")); if (pk.occs[d]) delete pk.occs[d]; else pk.occs[d] = pk.wie; buzz(6); $("#pkfein").innerHTML = packFein(); $(`#pkfein [data-v="${d}"]`).focus({preventScroll:true}); },
+  pkwie(b) { pk.wie = b.dataset.v; for (const d in pk.occs) pk.occs[d] = pk.wie; $("#pkfein").innerHTML = packFein(); $(`#pkfein [data-v=${pk.wie}]`).focus({preventScroll:true}); },
   pkocc:b => rePack("occ", b), pkmode:b => rePack("mode", b), pkgear:b => rePack("gear", b),
   async tour(b) {
     const v = b.dataset.v; if (!S.ready) loadDemo("johanna");
@@ -1132,6 +1149,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("input", e => {
   const c = e.target.dataset.c;
+  if (e.target.form?.dataset.f === "pack" && /^(days|start)$/.test(e.target.name)) { readPack(e.target.form); $("#pkfein").innerHTML = packFein(); }
   if (c === "typ") $("#typl").innerHTML = typRows(byId(e.target.dataset.id), e.target.value.trim());
   if (c === "find") { U.q = e.target.value; $("#hits").innerHTML = hits(); }
   if (c === "pick" && ph) { if (!pf) openPick(e.target); else drawPick(); }
