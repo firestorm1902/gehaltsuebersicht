@@ -11,12 +11,12 @@ function musterPruefen(k, m) {
 const FERTIG = new Map(), LAUFEND = new Map(), ABLAGE = "abgezeichnet-unfld-1";
 const isDark = x => { const n = parseInt(x.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 95; };
 let abKette = Promise.resolve();
-const bildKey = i => gezeichnet() && i.photo ? "ab|" + i.photo + (i.muster?.k === "s" ? JSON.stringify(i.muster) + i.color : "") : "st|" + photoUrl(i.type, i.color) + JSON.stringify([i.muster, i.print]);
-const mitMuster = i => i.muster || i.print;
+const bildKey = i => gezeichnet() && i.photo ? "ab|" + i.photo + (i.muster?.k === "s" ? JSON.stringify(i.muster) + i.color : "") : "st|" + photoUrl(i.type, i.color) + JSON.stringify([i.muster, i.print, tascheVon(i)]);
+const mitMuster = i => i.muster || i.print || tascheVon(i);
 // Braucht dieses Teil ein gerechnetes Bild? Zeichnungen ohne Foto entstehen sofort als SVG.
 const rechnen = i => gezeichnet() ? !!i.photo && !i.vorlage : !i.photo && !!mitMuster(i);
 const abFertig = i => FERTIG.has(bildKey(i));
-const zeichnung = (i, back) => { const pr = back ? i.printb : i.print; return drawnSvg(i.type, i.color, i.muster || pr || back ? {muster:i.muster, print:pr, back:!!back} : undefined); };
+const zeichnung = (i, back) => { const pr = back ? i.printb : i.print, tasche = back ? undefined : tascheVon(i); return drawnSvg(i.type, i.color, i.muster || pr || back || tasche ? {muster:i.muster, print:pr, tasche, back:!!back} : undefined); };
 // Was gerade gezeigt werden kann. Leer heißt: ließ sich nicht abzeichnen.
 const bildJetzt = (i, back) => back || gezeichnet() && !rechnen(i) ? zeichnung(i, back) : rechnen(i) ? FERTIG.get(bildKey(i)) || "" : i.photo || photoUrl(i.type, i.color);
 function bild(i, back) {
@@ -38,8 +38,8 @@ function abHolen(i) {
       let url = "", lager = null; const adr = "ab/" + abHash(key);
       try { lager = await caches.open(ABLAGE); const r = await lager.match(adr); if (r) url = await r.text(); } catch (e) {}
       if (!url) try {
-        const cv = key.startsWith("ab|") ? await abzeichnen(i.photo) : await alsCanvas(photoUrl(i.type, i.color));
-        if (i.muster && (i.muster.k === "s" || key.startsWith("st|"))) await stoffAuf(cv, i.muster, isDark(COLORS[i.color].x)); if (i.print && key.startsWith("st|")) await druckAuf(cv, i.print);
+        const cv = key.startsWith("ab|") ? await abzeichnen(i.photo) : await belegt(i);
+        if (i.muster?.k === "s" && key.startsWith("ab|")) await stoffAuf(cv, i.muster, isDark(COLORS[i.color].x));
         url = cv.toDataURL("image/webp", .9); try { await lager?.put(adr, new Response(url)); } catch (e) {}
       } catch (e) {}
       if (FERTIG.size > 300) FERTIG.clear(); FERTIG.set(key, url); LAUFEND.delete(key);
@@ -53,6 +53,8 @@ async function abAufraeumen() {
   try { if (!await caches.has(ABLAGE)) return; const l = await caches.open(ABLAGE), soll = new Set(), alt = S.bild; for (const i of S.items) for (const b of ["foto", "gez"]) { S.bild = b; soll.add(abHash(bildKey(i))); if (i.back) soll.add(abHash(bildKey(rueckTeil(i)))); } S.bild = alt; for (const r of await l.keys()) if (!soll.has(r.url.split("/ab/")[1])) await l.delete(r); } catch (e) {}
 }
 async function alsCanvas(src, max) { const img = new Image(); img.src = src; await img.decode(); const k = max ? Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)) : 1, c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); c.getContext("2d", {willReadFrequently:true}).drawImage(img, 0, 0, c.width, c.height); return c; }
+// Beispielfoto mit Muster, Taschen und Aufdruck
+async function belegt(i) { const c = await alsCanvas(photoUrl(i.type, i.color)), d = isDark(COLORS[i.color].x), t = tascheVon(i); if (i.muster) await stoffAuf(c, i.muster, d); if (t) taschenAuf(c, t, d); if (i.print) await druckAuf(c, i.print); return c; }
 async function stoffAuf(cv, m, dunkel) {
   const x = cv.getContext("2d"), t = await alsCanvas(m.src), w = cv.width, h = cv.height, b = Math.max(2, Math.round(m.g / 100 * w)), H = Math.max(2, Math.round(b * m.a)), k = document.createElement("canvas"), l = document.createElement("canvas"), lx = l.getContext("2d", {willReadFrequently:true});
   k.width = b; k.height = H; const kx = k.getContext("2d"); kx.imageSmoothingQuality = "high"; kx.drawImage(t, 0, 0, b, H); l.width = w; l.height = h; lx.fillStyle = lx.createPattern(k, "repeat"); lx.fillRect(0, 0, w, h);
@@ -152,7 +154,7 @@ let muNr = 0;
 async function musterBild() {
   const im = $("#muimg"), i = byId(ph.target), t = {...i, photo:null, [musterFeld()]:musterWert() || undefined}, nr = ++muNr, hinten = musterFeld() === "printb"; im.className = "gar" + (isLight(i.color) ? " hell" : "");
   if (gezeichnet() || i.photo || hinten) { im.src = zeichnung(t, hinten); return; }
-  const c = await alsCanvas(photoUrl(t.type, t.color)); if (t.muster) await stoffAuf(c, t.muster, isDark(COLORS[t.color].x)); if (t.print) await druckAuf(c, t.print); if (nr === muNr && im.isConnected) im.src = webp(c);
+  const c = await belegt(t); if (nr === muNr && im.isConnected) im.src = webp(c);
 }
 function musterInput(el) {
   const c = el.dataset.c, u = ph?.mu; if (!u || !/^mu(g|w|st)$/.test(c || "")) return false;

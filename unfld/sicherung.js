@@ -21,6 +21,7 @@ function readBackup(text, blank) {
     if (typeof i.rueck === "boolean") o.rueck = i.rueck;
     if (o.photo && i.vorlage === true) o.vorlage = true;
     for (const k of ["muster", "print", "printb"]) { const m = musterPruefen(k, i[k]); if (m) o[k] = m; }
+    const ta = taschePruefen(i.tasche); if (ta) o.tasche = ta;
     ids.add(o.id); S.items.push(o);
   }
   const own = v => arr(v).filter(x => ids.has(x)), occ = v => has(OCCS, v) ? v : "freizeit";

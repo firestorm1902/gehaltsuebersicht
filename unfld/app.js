@@ -25,6 +25,7 @@ const I = {
   wash:'<rect x="4.500" y="3.500" width="15" height="17" rx="2.500"/><circle cx="12" cy="13.500" r="4"/><path d="M7.500 6.800h2M15.500 6.800h.1"/>',
   turn:'<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9M19.500 4v5h-5"/>',
   gut:'<path d="M8 10.500l3.600-7a2.200 2.200 0 0 1 2.900 2.600L13.700 9.500h4.800a2 2 0 0 1 2 2.400l-1.300 6.500a2 2 0 0 1-2 1.600H8zM8 10.500H4V20h4"/>',
+  tasche:'<path d="M5 4.500h14v12L12 20l-7-3.500zM5 8.500h14"/>',
   muster:'<rect x="4" y="4" width="16" height="16" rx="2.500"/><path d="M4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16"/>',
   um:'<path d="M12 4v16M8.500 8l-4 4 4 4M15.500 8l4 4-4 4"/>',
   blitz:'<path d="M13 3L5.500 13.500H11L10 21l8-11h-5.500z"/>',
@@ -663,6 +664,7 @@ function itemSheet(id, from, side) {
   ${oldItems().includes(i) ? `<div class="note">Seit über 6 Monaten nicht getragen.</div><button class="btn" data-a="keep" data-id="${i.id}">Trotzdem behalten</button>` : ""}
   <div class="field"><span id="artl">Art ändern</span><button type="button" class="artb" data-a="typen" data-id="${i.id}" aria-labelledby="artl artv"><span id="artv">${TYPES[i.type].n}</span>${ico("lupe")}</button></div>
   <div class="field"><span id="farl">Farbe ändern</span><button type="button" class="artb" data-a="farbe" data-id="${i.id}" aria-labelledby="farl farv"><span id="farv" class="fa"><i style="background:${COLORS[i.color].x}"></i>${i.color[0].toUpperCase() + i.color.slice(1)}</span>${ico("farbe")}</button></div>
+  ${HEMD.includes(i.type) ? `<div class="field"><span id="tasl">Brusttaschen</span><button type="button" class="artb" data-a="taschen" data-id="${i.id}" aria-labelledby="tasl tasv"><span id="tasv">${taschenTxt(i)}</span>${ico("tasche")}</button></div>` : ""}
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
   <label class="field">Tragen bis zur Wäsche<select data-c="washmax" data-id="${i.id}">${washOpts(washMax(i), washType(i.type), "wie die Art")}</select></label>
   <button class="link" style="justify-self:start;margin-top:-12px" data-a="washtypes" data-v="${i.type}">Für alle ändern: ${TYPES[i.type].n}</button>
@@ -940,7 +942,7 @@ const A = {
   more:b => moreSheet(b.dataset.id),
   tint:b => tintSheet(b.dataset.id), farbe:b => tintSheet(b.dataset.id, false),
   bild(b) { S.bild = b.dataset.v; save(); render(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
-  ...MUSTER,
+  ...MUSTER, ...TASCHEN_A,
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
@@ -991,7 +993,7 @@ const A = {
     const i = byId(mc.id), cols = mc.cols, base = {type:i.type};
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (i[k]) base[k] = i[k];
     if (i.max !== undefined) base.max = i.max;
-    for (const k of ["muster", "print", "printb"]) if (i[k]) base[k] = i[k];
+    for (const k of ["muster", "print", "printb", "tasche"]) if (i[k]) base[k] = i[k];
     // Erst einfärben, dann in einem Schritt speichern. Reicht der Platz nicht, bleibt alles beim Alten.
     let ph = {}; const me = mc;
     if (mc.foto) { mc.busy = true; b.disabled = true; b.textContent = "Wird eingefärbt"; try { for (const c of cols) { await new Promise(r => setTimeout(r)); if (mc !== me) return; ph[c] = await tintBoth(i, c); } } catch (e) { if (mc !== me) return; mc.busy = false; drawMore(); return toast("Dein Foto lässt sich nicht einfärben. Schalte „Mein Foto einfärben“ aus, dann klappt es ohne."); } if (mc !== me) return; mc.busy = false; const all = S.items; S.items = [...all, ...cols.map(color => ({...base, id:uid(), type:i.type, color, ...ph[color]}))]; const fits = save(); S.items = all; if (!fits) { save(); drawMore(); return; } }
@@ -1101,7 +1103,7 @@ document.addEventListener("input", e => {
   if (c === "find") { U.q = e.target.value; $("#hits").innerHTML = hits(); }
   if (c === "pick" && ph) { if (!pf) openPick(e.target); else drawPick(); }
   if (c === "simt") $("#simt").value = e.target.value;
-  if (musterInput(e.target)) return;
+  if (musterInput(e.target)) return; if (e.target.dataset.c === "tbg" && tb) { tb.g = +e.target.value; return taschenZeigen(); }
   if (c === "tol" && ph) { if (!ph.slide) { phMark(); ph.slide = true; } ph.tol = +e.target.value; drawCut(); }
   if (c === "ls" && ls) { const i = byId(ls.id); ls[e.target.name] = e.target.value.trim(); const l = listing(i, ls); $("#lst").value = l.title; $("#lsx").value = l.text; if (e.target.name === "cond") $("#lsp").value = priceFor(i, ls.cond); }
 });
