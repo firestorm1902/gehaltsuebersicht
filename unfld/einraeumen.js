@@ -20,7 +20,7 @@ function packAway(items, all, from, done) {
   const el = document.createElement("div"); el.className = "einr"; el.setAttribute("aria-hidden", "true"); el.style.bottom = tabs.offsetHeight + "px";
   el.innerHTML = `<div class="stg"><svg class="korb" viewBox="0 0 230 150">${KORB}</svg><svg class="korb vorn" viewBox="0 0 230 150">${KORBV}</svg><svg class="brett" viewBox="0 0 318 200">${BRETT}</svg><svg class="eisen" viewBox="0 0 104 70">${EISEN}</svg><svg width="0" height="0"><filter id="falten"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></svg></div><p class="tipp sm">Tippen zum Überspringen</p><div class="kas"><div class="inn">${rows.map(() => `<div class="fch"></div>`).join("")}</div><i class="tuer"></i><i class="tuer re"></i></div>`; base.append(el);
   const kas = el.querySelector(".kas"), stg = el.firstChild, f = [...el.querySelectorAll(".fch")], map = new Map(), timers = [], after = (ms, fn) => timers.push(setTimeout(fn, ms)); let over = false;
-  const put = i => { const s = document.createElement("span"); s.className = "tl"; s.innerHTML = pic(i); map.set(i, s); f[row(i)].append(s); return s; };
+  const put = i => { const s = document.createElement("span"); s.className = "tl"; s.innerHTML = picSchrank(i); map.set(i, s); f[row(i)].append(s); return s; };
   // Verteilt ein Fach gleichmäßig, sortiert nach Art und Farbe
   const lay = n => { const l = rows[n].sort((a, b) => order(a) - order(b)), W = f[n].clientWidth, w = f[n].clientHeight * (n === 1 ? .92 : .86), gap = Math.min(w * (n === 1 ? .62 : .9), l.length > 1 ? (W - w) / (l.length - 1) : 0), x0 = (W - w - gap * (l.length - 1)) / 2; l.forEach((i, k) => { const s = map.get(i); s.style.width = s.style.height = w + "px"; s.style.transform = `translateX(${x0 + gap * k}px)`; s.style.zIndex = k; }); };
   rows.forEach((l, n) => { l.forEach(put); lay(n); });
@@ -40,7 +40,7 @@ function packAway(items, all, from, done) {
     e.style.zIndex = z === 2 ? 2 : 6; e.style.transform = T(to); e.animate(fr, {duration:ms, easing:"cubic-bezier(.4,.05,.45,1)"}).onfinish = () => { e.style.zIndex = z; };
   };
   come.forEach((i, n) => {
-    const e = document.createElement("span"); e.className = "wt"; e.style.width = e.style.height = G + "px"; e.innerHTML = pic(i); e._s = {x:from.x - O.left, y:from.y - O.top, r:0, k:.45}; e.style.transform = T(e._s); e.style.visibility = "hidden"; stg.append(e); teil.set(i, e);
+    const e = document.createElement("span"); e.className = "wt"; e.style.width = e.style.height = G + "px"; e.innerHTML = picSchrank(i); e._s = {x:from.x - O.left, y:from.y - O.top, r:0, k:.45}; e.style.transform = T(e._s); e.style.visibility = "hidden"; stg.append(e); teil.set(i, e);
     const m = come.length, u = m < 2 ? 0 : n * 2 / (m - 1) - 1, to = {x:kb.x + u * kb.w * .27, y:kb.y - kb.h * (.2 + .12 * (n % 3)), r:u * 26 + (n % 2 ? 12 : -12), k:.92};
     after(150 + n * 70, () => { e.style.visibility = ""; move(e, to, 520, 90, 2); });
   });

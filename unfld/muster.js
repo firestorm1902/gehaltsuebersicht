@@ -25,6 +25,10 @@ function bild(i, back) {
   const warte = !da && !FERTIG.has(bildKey(i)); if (warte) abHolen(i);
   return `<img class="gar${hell}" src="${da || (gezeichnet() ? zeichnung(i) : photoUrl(i.type, i.color))}" data-t="${i.type}" data-c="${c}"${warte ? ` data-ab="${esc(i.id)}"` : ""} width="440" height="440" alt="" decoding="async" draggable="false">`;
 }
+// Im Schrank darf ein Teil von hinten hängen. Ohne eigene Wahl gilt das, wenn nur hinten ein Aufdruck sitzt.
+const vonHinten = i => !!(i.back || i.printb) && (i.rueck ?? !!(i.printb && !i.print && !i.back));
+const picSchrank = i => !vonHinten(i) ? pic(i) : i.back && !(gezeichnet() && i.vorlage) ? pic(rueckTeil(i)) : bild(i, true);
+const rueckTeil = i => ({...i, id:`${i.id}~${abHash(i.back)}`, photo:i.back, print:undefined});
 const abHash = s => { let a = 2166136261, b = 5381; for (let n = 0; n < s.length; n++) { const c = s.charCodeAt(n); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; } return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}-${s.length}`; };
 function abHolen(i) {
   const key = bildKey(i); if (FERTIG.has(key)) return Promise.resolve(); let p = LAUFEND.get(key);
@@ -45,7 +49,7 @@ function abHolen(i) {
 }
 // Zeichnungen gelöschter Teile aus der Ablage nehmen
 async function abAufraeumen() {
-  try { if (!await caches.has(ABLAGE)) return; const l = await caches.open(ABLAGE), soll = new Set(), alt = S.bild; for (const i of S.items) for (const b of ["foto", "gez"]) { S.bild = b; soll.add(abHash(bildKey(i))); } S.bild = alt; for (const r of await l.keys()) if (!soll.has(r.url.split("/ab/")[1])) await l.delete(r); } catch (e) {}
+  try { if (!await caches.has(ABLAGE)) return; const l = await caches.open(ABLAGE), soll = new Set(), alt = S.bild; for (const i of S.items) for (const b of ["foto", "gez"]) { S.bild = b; soll.add(abHash(bildKey(i))); if (i.back) soll.add(abHash(bildKey(rueckTeil(i)))); } S.bild = alt; for (const r of await l.keys()) if (!soll.has(r.url.split("/ab/")[1])) await l.delete(r); } catch (e) {}
 }
 async function alsCanvas(src, max) { const img = new Image(); img.src = src; await img.decode(); const k = max ? Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)) : 1, c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); c.getContext("2d", {willReadFrequently:true}).drawImage(img, 0, 0, c.width, c.height); return c; }
 async function stoffAuf(cv, m, dunkel) {

@@ -131,7 +131,7 @@ function hits() {
   l.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
   const say = q ? `<p class="mut sm" role="status" style="margin-top:14px">${l.length} ${l.length === 1 ? "Teil" : "Teile"} gefunden</p>` : "";
   if (!l.length && q) return `<div class="note" role="status" style="margin-top:16px">Nichts gefunden für „${esc(q)}“${U.cat === "alle" ? ". Such nach Art, Farbe, Name oder Marke." : ` bei ${CATS[U.cat]}.`}</div>${all.length ? `<button class="btn" data-a="findall" style="margin-top:12px">Im ganzen Schrank suchen (${all.length})</button>` : ""}`;
-  return say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${wearsLeft(i) ? lastTxt(i) : "In der Wäsche"}</small></span></button>`).join("")}</div>`;
+  return say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${picSchrank(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${wearsLeft(i) ? lastTxt(i) : "In der Wäsche"}</small></span></button>`).join("")}</div>`;
 }
 // Teile des Outfits einzeln mit Details, von oben nach unten
 function teileListe(p, left, worn) {
@@ -644,9 +644,9 @@ function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) 
 
 // ---------- Einzelnes Teil ----------
 function itemSheet(id, from, side) {
-  const i = byId(id); if (!i) return;
+  const i = byId(id); if (!i) return; side ??= vonHinten(i) ? "back" : "photo";
   sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero">${side === "back" && (i.back || i.printb) ? i.back ? foto({photo:i.back, color:i.color}) : bild(i, true) : foto(i)}${i.photo ? `<button type="button" class="icon turn" data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}</div>
-  ${i.back || i.printb ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div>` : ""}
+  ${i.back || i.printb ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="rueck" data-id="${i.id}"${vonHinten(i) ? " checked" : ""}><span>Im Schrank von hinten zeigen</span></label>` : ""}
   <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) || i.dirty ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
   ${wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
   ${i.material ? factsHtml(i) : ""}
@@ -1101,6 +1101,7 @@ document.addEventListener("change", e => {
   if (c === "pen" && ph) ph.pen = +el.value;
   if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
   if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === washType(i.type)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
+  if (c === "rueck") { byId(el.dataset.id).rueck = el.checked; save(); render(); }
   if (c === "abfoto") { const i = byId(el.dataset.id); if (el.checked) delete i.vorlage; else i.vorlage = true; save(); render(); el.closest("label").querySelector(".pt").innerHTML = pic(i); }
   if (c === "tnfoto") { tn.foto = el.checked; tintNo++; stopCam(); drawTint(); if (tn.foto && !tn.hex) tintShow(byId(tn.id), tn.col); $("#tn [data-c=tnfoto]").focus({preventScroll:true}); }
   if (c === "mcfoto") { mc.foto = el.checked; drawMore(); if (mc.foto) tintShow(byId(mc.id), mc.cols.at(-1)); $("#mc [data-c=mcfoto]").focus({preventScroll:true}); }

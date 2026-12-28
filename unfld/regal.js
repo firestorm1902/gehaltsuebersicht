@@ -8,7 +8,7 @@ function regalHtml(items) {
   const da = items.filter(i => wearsLeft(i) > 0), weg = items.length - da.length, art = Object.keys(TYPES), col = Object.keys(COLORS);
   const f = REGAL.map(([k, name, cats]) => {
     const l = da.filter(i => cats.split(" ").includes(TYPES[i.type].c)).sort((a, b) => art.indexOf(a.type) - art.indexOf(b.type) || col.indexOf(a.color) - col.indexOf(b.color)); if (!l.length) return "";
-    return `<section class="rf${HAENGT[k] ? " stange" : ""}" data-f="${k}" aria-label="${name}"><h3>${name}</h3><div class="bahn">${l.map(i => `<button data-a="regal" data-id="${i.id}" aria-label="${esc(itemName(i))}"><span>${pic(i)}</span></button>`).join("")}</div><p class="schild"><b></b><span></span></p></section>`;
+    return `<section class="rf${HAENGT[k] ? " stange" : ""}" data-f="${k}" aria-label="${name}"><h3>${name}</h3><div class="bahn">${l.map(i => `<button data-a="regal" data-id="${i.id}" aria-label="${esc(itemName(i))}"><span>${picSchrank(i)}</span></button>`).join("")}</div><p class="schild"><b></b><span></span></p></section>`;
   }).join("");
   return `${f ? `<p class="mut sm" style="margin:14px 0 10px">Wische durch die Fächer. Ein Tipp auf das vordere Teil zeigt die Details.</p><div class="regal"><div class="rin">${f}</div></div>` : ""}${weg ? `<button class="link" style="margin-top:22px" data-a="wash">${weg} ${weg === 1 ? "Teil ist" : "Teile sind"} gerade in der Wäsche</button>` : ""}`;
 }
