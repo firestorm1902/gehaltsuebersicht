@@ -1,8 +1,8 @@
 // Netz zuerst (Updates sofort), offline aus dem Cache. Fotos: Cache zuerst. Version auch in verlauf.js erhöhen.
 importScripts("kleidung.js");
-const CACHE = "unfld-0.31.0";
+const CACHE = "unfld-0.32.0";
 // Fotos überleben Updates, sonst lädt jede neue Version alle neu. Nummer nur erhöhen, wenn sich Fotos ändern.
-const FOTOS = "unfld-fotos-1";
+const FOTOS = "unfld-fotos-2";
 const ASSETS = ["./", "index.html", "app.css", "kleidung.js", "geschmack.js", "logik.js", "kalender.js", "verlauf.js", "sicherung.js", "bewegung.js", "einraeumen.js", "figur.js", "regal.js", "farbe.js", "app.js", "vendor/jsQR.js", "etiketten.html", "bilder/quellen.html", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png",
   "fonts/playfair-display-latin-400-normal.woff2", "fonts/playfair-display-latin-400-italic.woff2", "fonts/public-sans-latin-400-normal.woff2", "fonts/public-sans-latin-500-normal.woff2", "fonts/public-sans-latin-600-normal.woff2"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, {cache:"reload"})))).then(() => caches.open(FOTOS)).then(c => Promise.allSettled(photoList().map(async u => await c.match(u) || c.add(new Request(u, {cache:"reload"}))))).then(() => self.skipWaiting())));

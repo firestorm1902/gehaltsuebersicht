@@ -18,7 +18,7 @@ function harmony(a, b) {
   return d <= 35 ? .7 : -.6;
 }
 // Wie oft ein Teil bis zur Wäsche getragen wird. Fehlt die Art oder ist die Zahl 0, gibt es keine Grenze.
-const WASH = {tee:1, tank:1, longsleeve:1, joggers:1, shirt:2, dress:2, chinos:3, cords:4, skirt:3, shorts:3, sweater:4, hoodie:4, ziphoodie:4, cardigan:4, jeans:6};
+const WASH = {tee:1, tank:1, longsleeve:1, joggers:1, shirt:2, dress:2, chinos:3, cords:4, skirt:3, shorts:3, sweater:4, sweatshirt:4, hoodie:4, ziphoodie:4, cardigan:4, jeans:6};
 // Reihenfolge: eigene Zahl des Teils (max), eigene Zahl der Art (S.wash), Vorschlag
 const washType = t => (typeof S === "object" && S.wash && S.wash[t]) ?? WASH[t] ?? 0;
 const washMax = i => i.max ?? washType(i.type);
@@ -59,7 +59,7 @@ function buildLooks(items, ctx) {
   const sum = (p, i) => { if (!i) return p; const t = T(i); let h = p.h; for (const x of p.p) h += H(x, i); return {m:p.m | GRUPPE[i.color], p:[...p.p, i], w:p.w + t.w, v:p.v + val.get(i), lo:Math.min(p.lo, t.f), hi:Math.max(p.hi, t.f), h}; };
   const shs = shoes.length ? shoes : [null], outs = outers.map(o => o && {i:o, w:T(o).w, v:val.get(o), f:T(o).f, m:GRUPPE[o.color]}), parts = [], score = [];
   for (const base of bases) {
-    const b0 = base.reduce(sum, {m:0, p:[], w:0, v:0, lo:9, hi:0, h:0}), knit = base[0].type === "sweater" || base[0].type === "hoodie";
+    const b0 = base.reduce(sum, {m:0, p:[], w:0, v:0, lo:9, hi:0, h:0}), knit = ["sweater", "sweatshirt", "hoodie"].includes(base[0].type);
     for (const sh of shs) { const b1 = sum(b0, sh), zurTasche = sh && bags & GRUPPE[sh.color] ? .35 : 0; for (const la of layers) {
       const b2 = sum(b1, la); parts.push(b2.p);
       for (const o of outs) {
@@ -103,7 +103,7 @@ function whyText(p, ctx) {
     const dry = [has("raincoat"), has("boots")].filter(Boolean);
     out.push(dry.length ? `Es wird nass: ${names(dry)} ${dry.length > 1 || dry[0].type === "boots" ? "halten" : "hält"} dich trocken.` : "Es wird nass: Nimm einen Schirm mit.");
   } else {
-    const warm = p.filter(i => ["sweater", "hoodie", "ziphoodie", "coat", "puffer", "scarf", "cardigan"].includes(i.type)).slice(0, 2);
+    const warm = p.filter(i => ["sweater", "sweatshirt", "hoodie", "ziphoodie", "coat", "puffer", "scarf", "cardigan"].includes(i.type)).slice(0, 2);
     if (temp < 12 && warm.length) out.push(`${names(warm)} ${warm.length > 1 ? "wärmen" : "wärmt"} dich bei gefühlt ${Math.round(temp)} °C.`);
     else if (temp >= 20) out.push(`Leicht genug für gefühlt ${Math.round(temp)} °C.`);
     else out.push(`Passend für gefühlt ${Math.round(temp)} °C.`);
@@ -198,12 +198,10 @@ function listing(it, o) {
 }
 
 // Suche im Schrank: jedes Wort muss passen. Umlaute, Beugung („schwarze Hosen“) und Alltagswörter zählen mit.
-const WORDS = {tee:"Shirt Oberteil", tank:"Tanktop Oberteil", longsleeve:"Shirt Langarm Oberteil", shirt:"Oberteil", sweater:"Pulli Pullover Oberteil", hoodie:"Pulli Pullover Kapuze Sweatshirt Oberteil", ziphoodie:"Zipper Hoodie Kapuzenjacke Sweatjacke Reißverschluss Kapuze Hoodiejacke Jacke", cardigan:"Cardigan Jacke", blazer:"Sakko Jacke", denimjacket:"Jacke", raincoat:"Mantel Jacke", coat:"Mantel Jacke", puffer:"Daunenjacke Winterjacke Jacke", jeans:"Hose", chinos:"Chino Hose", cords:"Cord Kord Feincord Breitcord Hose", joggers:"Sporthose Hose", shorts:"kurze Hose", skirt:"", dress:"", sneaker:"Turnschuhe Schuhe", boots:"Stiefel Schuhe", loafer:"Slipper Halbschuhe Schuhe", sandal:"Schuhe", scarf:"Tuch", beanie:"Beanie", bag:"Handtasche Beutel"};
+const WORDS = {tee:"Shirt Oberteil", tank:"Tanktop Oberteil", longsleeve:"Shirt Langarm Oberteil", shirt:"Oberteil", sweater:"Pulli Pullover Oberteil", sweatshirt:"Pulli Pullover Sweater Oberteil", hoodie:"Pulli Pullover Kapuze Kapuzenpulli Oberteil", ziphoodie:"Zipper Hoodie Kapuzenjacke Sweatjacke Reißverschluss Kapuze Hoodiejacke Jacke", cardigan:"Cardigan Jacke", blazer:"Sakko Jacke", denimjacket:"Jacke", raincoat:"Mantel Jacke", coat:"Mantel Jacke", puffer:"Daunenjacke Winterjacke Jacke", jeans:"Hose", chinos:"Chino Hose", cords:"Cord Kord Feincord Breitcord Hose", joggers:"Sporthose Hose", shorts:"kurze Hose", skirt:"", dress:"", sneaker:"Turnschuhe Schuhe", boots:"Stiefel Schuhe", loafer:"Slipper Halbschuhe Schuhe", sandal:"Schuhe", scarf:"Tuch", beanie:"Beanie", bag:"Handtasche Beutel"};
 const plain = t => t.toLowerCase().replace(/ß/g, "ss").replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-function finds(i, q) {
-  const hay = plain([i.name, i.brand, i.material, i.color, TYPES[i.type].n, CATS[TYPES[i.type].c], WORDS[i.type], COLORS[i.color].s].filter(Boolean).join(" "));
-  return plain(q).split(/[\s,]+/).filter(Boolean).every(w => hay.includes(w) || ["n", "s", "e", "en", "er", "es", "em"].some(x => w.endsWith(x) && w.length - x.length > 2 && hay.includes(w.slice(0, -x.length))));
-}
+const passt = (text, q) => { const hay = plain(text); return plain(q).split(/[\s,]+/).filter(Boolean).every(w => hay.includes(w) || ["n", "s", "e", "en", "er", "es", "em"].some(x => w.endsWith(x) && w.length - x.length > 2 && hay.includes(w.slice(0, -x.length)))); };
+const finds = (i, q) => passt([i.name, i.brand, i.material, i.color, TYPES[i.type].n, CATS[TYPES[i.type].c], WORDS[i.type], COLORS[i.color].s].filter(Boolean).join(" "), q);
 
 // ---------- Eigene Fotos einfärben ----------
 // Rechnet in CIELAB: Die Hauptfarbe des Teils wandert zur Zielfarbe, Falten und Schatten bleiben.
