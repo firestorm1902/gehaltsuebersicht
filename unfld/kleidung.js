@@ -6,18 +6,25 @@ const TYPES = {
   tank:      {n:"Top",            c:"top",    w:.5,  f:1.9, p:7},
   longsleeve:{n:"Longsleeve",     c:"top",    w:1.6, f:2.1, p:10},
   shirt:     {n:"Hemd / Bluse",   c:"top",    w:1.5, f:3.3, p:15},
+  shortshirt:{n:"Kurzarmhemd",    c:"top",    w:1.1, f:2.8, p:14},
+  wovenshirt:{n:"Kurzarmhemd Stoff", c:"top", w:1.1, f:2.5, p:16},
   sweater:   {n:"Strickpullover", c:"top",    w:3,   f:2.7, p:20},
+  halfzip:   {n:"Half-Zip-Strickpulli", c:"top", w:3.1, f:2.6, p:22},
   sweatshirt:{n:"Sweatshirt",     c:"top",    w:2.6, f:1.8, p:15},
   hoodie:    {n:"Hoodie",         c:"top",    w:3,   f:1.5, p:18},
+  teddy:     {n:"Teddy-Fleecepulli", c:"top", w:3.4, f:1.7, p:20},
   ziphoodie: {n:"Zip-Hoodie",     c:"layer",  w:2.8, f:1.6, p:20},
   cardigan:  {n:"Strickjacke",    c:"layer",  w:2,   f:2.6, p:18},
   blazer:    {n:"Blazer",         c:"layer",  w:2,   f:3.8, p:30},
   denimjacket:{n:"Jeansjacke",    c:"outer",  w:2,   f:2,   p:25},
   raincoat:  {n:"Regenjacke",     c:"outer",  w:2.4, f:2,   p:28},
+  teddyjacket:{n:"Teddy-Fleecejacke", c:"outer", w:3.2, f:1.8, p:28},
   coat:      {n:"Wollmantel",     c:"outer",  w:4,   f:3.4, p:45},
+  wintercoat:{n:"Wintermantel",   c:"outer",  w:5.4, f:2.6, p:55},
   puffer:    {n:"Steppjacke",     c:"outer",  w:5,   f:1.9, p:40},
   jeans:     {n:"Jeans",          c:"bottom", w:1.5, f:2.3, p:22},
   chinos:    {n:"Stoffhose",      c:"bottom", w:1.4, f:3.3, p:18},
+  pinstripe: {n:"Nadelstreifenhose", c:"bottom", w:1.4, f:3.5, p:20},
   cords:     {n:"Cordhose",       c:"bottom", w:1.9, f:2.7, p:22},
   joggers:   {n:"Jogginghose",    c:"bottom", w:1.6, f:1,   p:14},
   shorts:    {n:"Shorts",         c:"bottom", w:.4,  f:1.7, p:12},
@@ -31,6 +38,8 @@ const TYPES = {
   beanie:    {n:"Mütze",          c:"acc",    w:1,   f:2,   p:8},
   bag:       {n:"Tasche",         c:"acc",    w:0,   f:2.7, p:25}
 };
+// Passt unter einen Pulli, das Naheliegendste zuerst. PULLI = Oberteile, unter denen noch ein T-Shirt Platz hat.
+const UNTER = ["tee", "longsleeve", "tank"], PULLI = ["sweater", "halfzip", "sweatshirt", "hoodie", "teddy"];
 const CATS = {top:"Oberteile", bottom:"Unterteile", dress:"Kleider", layer:"Darüber", outer:"Jacken", shoes:"Schuhe", acc:"Extras"};
 // h Farbton, null = neutral. s = Farbfamilie für die Suche. Neue Farbe: auch Fotos bilder/<typ>-<farbe>.webp für alle Typen anlegen.
 const COLORS = {
@@ -49,6 +58,8 @@ const DECK = [
   ["skirt",["schwarz","beige","denim"]], ["cardigan",["beige","grau","rosa"]], ["raincoat",["gelb","navy","grün"]],
   ["denimjacket",["denim","schwarz"]], ["puffer",["schwarz","grün","beige"]], ["loafer",["schwarz","braun"]],
   ["joggers",["grau","schwarz"]], ["tank",["weiß","schwarz"]], ["shorts",["beige","denim","schwarz"]],
+  ["shortshirt",["weiß","hellblau","navy"]], ["halfzip",["navy","grau","creme"]], ["pinstripe",["navy","anthrazit","schwarz"]],
+  ["teddyjacket",["creme","braun","schwarz"]], ["wintercoat",["schwarz","oliv","navy"]], ["teddy",["creme","grau","salbei"]], ["wovenshirt",["creme","salbei","beige"]],
   ["sandal",["braun","schwarz"]], ["scarf",["grau","beige","rot"]], ["beanie",["schwarz","grau","grün"]], ["bag",["schwarz","braun","beige"]]
 ];
 // Für wen: Herren ohne Kleid und Rock, Damen mit beidem weiter vorn. Leer = alles.

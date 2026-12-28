@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, cal:null, sound:true, wash:{}, votes:[], look:"", regal:"", bild:"foto", theme:"auto"});
+const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, cal:null, sound:true, drunter:false, wash:{}, votes:[], look:"", regal:"", bild:"foto", theme:"auto"});
 let S = fresh();
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.items)) S = {...S, ...r}; } catch (e) {}
 function save() {
@@ -92,6 +92,8 @@ function looks(items, ctx, minus = new Set()) {
   if (!memo.has(k)) { if (memo.size > 60) memo.clear(); memo.set(k, buildLooks(items, {...ctx, votes:S.votes, bias:i => minus.has(i.id) ? -4 : 0}).map(p => p.map(i => i.id))); }
   return memo.get(k).map(p => p.map(byId));
 }
+// T-Shirt drunter: am besten eins, das später nicht eingeplant ist. Heute muss es sauber sein, bis zu einem späteren Tag kann gewaschen werden.
+const shirtFuer = (p, d, ...l) => { for (const x of d > today() ? [...l, S.items] : l) { const s = shirtDazu(p, x, today()); if (s) return s; } return null; };
 // Rechnet ab heute Tag für Tag mit, wie oft jedes Teil bis zur Wäsche noch geht. Fest eingeplante Outfits gehen vor.
 // left = so oft geht ein Teil an diesem Tag noch, wash = Teile im Look, die vorher gewaschen werden müssen.
 function lookFor(date) {
@@ -99,7 +101,7 @@ function lookFor(date) {
   const fixed = d => { const pl = S.plans[d], p = pl && !pl.worn && pl.ids && pl.ids.map(byId); return p && p.every(Boolean) ? p : null; };
   for (let d = now; d <= date; d = addDays(d, 1)) {
     const pl = planFor(d); if (pl.worn && d < date) continue;
-    const w = dayWeather(d), must = pl.must && byId(pl.must), ctx = {temp:w.temp, wet:w.wet, occ:pl.occ, style:S.profile.style, today:now, seed:d, must};
+    const w = dayWeather(d), must = pl.must && byId(pl.must), ctx = {temp:w.temp, wet:w.wet, occ:pl.occ, style:S.profile.style, today:now, seed:d, must, drunter:S.drunter};
     let p = pl.worn ? pl.ids.map(byId).filter(Boolean) : fixed(d);
     if (p && !p.length) p = null;
     if (!p) {
@@ -109,6 +111,7 @@ function lookFor(date) {
       // Bis zu einem späteren Tag kann gewaschen werden, heute nicht
       if (!l.length && d > now && clean.length < S.items.length) l = looks(S.items, ctx, new Set(S.items.filter(i => !clean.includes(i)).map(i => i.id)));
       p = l.length ? l[pl.idx % l.length] : null;
+      if (p && S.drunter) { const s = shirtFuer(p, d, free, clean); if (s) p = [...p, s]; }
     }
     r = {p, ctx, w, pl, wash:p && !pl.worn ? p.filter(i => left(i) <= 0) : []};
     if (d < date) for (const i of p || []) { if (left(i) <= 0) used.set(i.id, (washMax(i) ? wearsLeft(i) - washMax(i) : -Infinity)); used.set(i.id, (used.get(i.id) || 0) + 1); }
@@ -120,10 +123,10 @@ const clean = i => { i.used = 0; delete i.dirty; };
 const wornNow = i => { if (i.last !== today()) { i.wears++; i.used = Math.min(999, (i.used || 0) + 1); } i.last = today(); };
 const washNote = (l, day) => `<div class="note" style="margin:10px 0 12px">${day ? "Bis dahin waschen" : "Vorher waschen"}: ${l.map(i => esc(itemName(i))).join(", ")}</div>`;
 function layout(p, cls) {
-  const col = {l:[], m:[], r:[]};
-  for (const i of p) { const c = TYPES[i.type].c; (c === "outer" || c === "layer" ? col.l : c === "shoes" || c === "acc" ? col.r : col.m).push(i); }
+  const col = {l:[], m:[], r:[]}, sh = shirtIn(p);
+  for (const i of p) { const c = TYPES[i.type].c; (i === sh || c === "outer" || c === "layer" ? col.l : c === "shoes" || c === "acc" ? col.r : col.m).push(i); }
   let n = 0;
-  const h = (a, k) => a.length ? `<div class="${k}">${a.map(i => `<button data-a="piece" data-id="${i.id}" style="--i:${n++}" aria-label="${esc(itemName(i))}, tauschen oder ansehen">${pic(i)}</button>`).join("")}</div>` : "";
+  const h = (a, k) => a.length ? `<div class="${k}">${a.map(i => `<button data-a="piece" data-id="${i.id}" style="--i:${n++}" aria-label="${esc(itemName(i))}${i === sh ? " drunter" : ""}, tauschen oder ansehen">${pic(i)}</button>`).join("")}</div>` : "";
   return `<div class="lay ${cls}">${h(col.l, "")}${h(col.m, "mid")}${h(col.r, "")}</div>`;
 }
 // Teile im Schrank, gefiltert nach Kategorie und Suche. Beim Tippen wird nur dieser Teil neu gezeichnet.
@@ -136,11 +139,17 @@ function hits() {
 }
 // Teile des Outfits einzeln mit Details, von oben nach unten
 function teileListe(p, left, worn) {
-  const order = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"], gross = c => c[0].toUpperCase() + c.slice(1);
+  const order = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"], gross = c => c[0].toUpperCase() + c.slice(1), sh = shirtIn(p);
   return `<div class="sec teile"><h2>Die Teile im Detail</h2>${[...p].sort((a, b) => order.indexOf(TYPES[a.type].c) - order.indexOf(TYPES[b.type].c)).map(i => {
-    const n = worn ? wearsLeft(i) : left(i), wo = [i.name && TYPES[i.type].n, i.brand, i.material].filter(Boolean).join(", ");
+    const n = worn ? wearsLeft(i) : left(i), wo = [i === sh && "Unter dem Pulli", i.name && TYPES[i.type].n, i.brand, i.material].filter(Boolean).join(", ");
     return `<button class="li" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="tx"><h3>${esc(i.name || TYPES[i.type].n)}</h3><span class="sm fa"><i style="background:${COLORS[i.color].x}"></i>${gross(i.color)}</span>${wo ? `<span class="mut sm">${esc(wo)}</span>` : ""}<span class="mut sm">${lastTxt(i)}${i.wears ? `, insgesamt ${i.wears}&#8209;mal` : ""}</span>${n === Infinity ? "" : `<span class="mut sm">${n > 0 ? `Noch ${n}&#8209;mal bis zur Wäsche` : worn ? "In der Wäsche" : "Vorher waschen"}</span>`}</span></button>`;
   }).join("")}</div>`;
+}
+// Haken „T-Shirt drunter“: nur bei einem Pulli und wenn etwas für drunter im Schrank ist
+function drunterHaken(p, worn, date, left) {
+  if (worn || !pulliIn(p) || !S.items.some(i => UNTER.includes(i.type))) return "";
+  const an = !!shirtIn(p), geht = an || date > today() || S.items.some(i => UNTER.includes(i.type) && left(i) > 0);
+  return `<label class="chk drunter"><input type="checkbox" data-c="drunter"${an ? " checked" : ""}${geht ? "" : " disabled"}><span>T-Shirt drunter${geht ? "" : `<small>Gerade ist keins sauber</small>`}</span></label>`;
 }
 // Daumen unter dem Vorschlag
 const urteil = p => { const v = voteOf(S.votes, p); return `<div class="urt"><span class="mut sm">${v > 0 ? "Gefällt dir" : v < 0 ? "Gefällt dir nicht" : "Gefällt dir das Outfit?"}</span>${[[1, "Gefällt mir"], [-1, "Gefällt mir nicht"]].map(([k, t]) => `<button class="icon${k < 0 ? " ab" : ""}" data-a="vote" data-v="${k}" aria-pressed="${v === k}" aria-label="${t}">${ico("gut")}</button>`).join("")}</div>`; };
@@ -159,7 +168,7 @@ const V = {
     <button class="wx" data-a="weather">${ico(w.icon)}<span><b>${w.main}</b><small>${esc(w.sub)}</small></span></button>
     ${calRow(date, pl.occ)}
     ${chips(OCCS, pl.occ, "occ")}
-    ${p ? `${wash.length ? washNote(wash, U.day) : ""}<section class="look" aria-label="Outfit-Vorschlag"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, t]) => `<button data-a="lookas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${t}</button>`).join("")}</div>${(S.look ? figure : layout)(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p>${urteil(p)}</section>
+    ${p ? `${wash.length ? washNote(wash, U.day) : ""}<section class="look" aria-label="Outfit-Vorschlag"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, t]) => `<button data-a="lookas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${t}</button>`).join("")}</div>${(S.look ? figure : layout)(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p>${drunterHaken(p, pl.worn, date, left)}${urteil(p)}</section>
     ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div><button class="btn selbst" data-a="bauen">${ico("schrank")}Selbst zusammenstellen</button>`}${teileListe(p, left, pl.worn)}`
     : has("dress") || has("top") && has("bottom") ? `<div class="look stack" style="padding:24px 20px"><h2>Zu viel in der Wäsche</h2><p>Für ein Outfit fehlt ein sauberes Oberteil, Unterteil oder Kleid.</p><button class="btn main" data-a="wash">Wäsche ansehen</button><button class="btn" data-a="bauen">Selbst zusammenstellen</button></div>`
     : `<div class="look stack" style="padding:24px 20px"><h2>Noch kein Outfit möglich</h2><p>Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</p><button class="btn main" data-a="add">Teile hinzufügen</button></div>`}
@@ -326,7 +335,7 @@ const profileForm = first => `<form data-f="profile" class="stack" style="gap:18
   <p class="err" role="alert" hidden></p><button class="btn main">${first ? "Weiter zum Wischen" : "Speichern"}</button></form>`;
 function loadDemo(k) {
   const d = DEMOS[k], t = today();
-  S = {...fresh(), sound:S.sound, wash:S.wash, look:S.look, regal:S.regal, bild:S.bild, theme:S.theme, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
+  S = {...fresh(), sound:S.sound, drunter:S.drunter, wash:S.wash, look:S.look, regal:S.regal, bild:S.bild, theme:S.theme, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
   U.sim = null; U.day = 0; U.cat = "alle"; save(); loadWeather(); go("heute");
 }
 
@@ -697,7 +706,7 @@ function typSheet(id) {
 }
 // Aus Jeans wird Cordhose. Offene Pläne mit dem Teil werden nur neu gemischt, wenn es an eine andere Stelle im Outfit rückt.
 function setType(id, t) {
-  const i = byId(id); if (!i || !TYPES[t] || t === i.type) return; const old = JSON.stringify(S), moved = TYPES[t].c !== TYPES[i.type].c;
+  const i = byId(id); if (!i || !TYPES[t] || t === i.type) return; const old = JSON.stringify(S), lage = x => PULLI.includes(x) ? "p" : UNTER.includes(x) ? "u" : TYPES[x].c, moved = lage(t) !== lage(i.type);
   i.type = t; if (i.max === washType(t)) delete i.max;
   if (moved) for (const d in S.plans) { const p = S.plans[d]; if (!p.worn && p.ids && p.ids.includes(id)) p.ids = null; }
   if (!save()) { S = JSON.parse(old); return itemSheet(id); }
@@ -772,9 +781,9 @@ function drawMore() {
 function pieceSheet(id) {
   const i = byId(id), date = addDays(today(), U.day), {p:cur, left} = lookFor(date), c = TYPES[i.type].c;
   if (planFor(date).worn) return itemSheet(id);
-  const alt = S.items.filter(x => TYPES[x.type].c === c && !cur.includes(x)).sort((a, b) => (left(a) <= 0) - (left(b) <= 0));
+  const unter = shirtIn(cur) === i, alt = S.items.filter(x => (unter ? UNTER.includes(x.type) : TYPES[x.type].c === c) && !cur.includes(x)).sort((a, b) => (left(a) <= 0) - (left(b) <= 0));
   sheet(`${itemName(i)} tauschen`, `${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => `<button class="it" data-a="swap" data-id="${i.id}" data-to="${x.id}"><span class="th">${pic(x)}</span><span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${left(x) > 0 ? lastTxt(x) : wearsLeft(x) ? "Dann in der Wäsche" : "In der Wäsche"}</small></span></button>`).join("")}</div>` : `<p>Du hast noch keine Alternative im Schrank.</p>`}
-  <div class="stack" style="margin-top:20px">${["layer","outer","acc"].includes(c) ? `<button class="btn" data-a="swap" data-id="${i.id}" data-to="">Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${i.id}">Details ansehen</button></div>`);
+  <div class="stack" style="margin-top:20px">${unter || ["layer","outer","acc"].includes(c) ? `<button class="btn" data-a="swap" data-id="${i.id}" data-to="">Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${i.id}">Details ansehen</button></div>`);
 }
 function restyle(id) {
   U.day = 0; const d = today(), pl = planFor(d);
@@ -873,7 +882,7 @@ async function gotCal(f) {
 function setCal(msg, fn) { closeSheet(); change(msg, () => { fn(); calFree(); }); U.unfold = true; render(); }
 
 // ---------- Packen ----------
-let pk = {occ:"freizeit", mode:"tag", gear:"wandern", days:3, dest:"", clim:"auto", start:""};
+let pk = {occ:"freizeit", mode:"tag", gear:"wandern", days:3, dest:"", clim:"auto", start:"", drunter:null};
 const packForm = () => `<form data-f="pack" class="stack" style="gap:20px">
   <label class="field">Reiseziel<input name="dest" required maxlength="60" value="${esc(pk.dest)}"></label>
   <div class="two"><label class="field">Abreise<input type="date" name="start" min="${today()}" value="${pk.start || today()}" required></label><label class="field">Tage<input type="number" inputmode="numeric" name="days" min="1" max="21" value="${pk.days}" required></label></div>
@@ -881,8 +890,9 @@ const packForm = () => `<form data-f="pack" class="stack" style="gap:20px">
   <div class="field">Packstil${chips(PACK_MODES, pk.mode, "pkmode", 1)}<small>${PACK_MODES[pk.mode][1]}</small></div>
   ${pk.mode === "spezial" ? `<div class="field">Aktivität${chips(GEAR, pk.gear, "pkgear", 1)}</div>` : ""}
   <label class="field">Wetter<select name="clim">${opts({auto:"Vorhersage nutzen", warm:"Warm, um 26 °C", mild:"Mild, um 16 °C", kalt:"Kalt, um 3 °C"}, pk.clim)}</select><small>Die Vorhersage reicht 16 Tage weit. Das Reiseziel geht dafür an Open-Meteo.</small></label>
+  ${S.items.some(i => PULLI.includes(i.type)) && S.items.some(i => UNTER.includes(i.type)) ? `<label class="chk"><input type="checkbox" name="drunter"${pk.drunter ?? S.drunter ? " checked" : ""}><span>T-Shirt unter jedem Pulli<small>Kommt an Pulli-Tagen mit auf die Packliste</small></span></label>` : ""}
   <p class="err" role="alert" hidden></p><button class="btn main">Packliste erstellen</button></form>`;
-const readPack = f => { for (const k of ["dest", "start", "clim"]) pk[k] = f.elements[k].value.trim(); pk.days = Math.min(21, Math.max(1, parseInt(f.elements.days.value) || 1)); };
+const readPack = f => { for (const k of ["dest", "start", "clim"]) pk[k] = f.elements[k].value.trim(); pk.days = Math.min(21, Math.max(1, parseInt(f.elements.days.value) || 1)); if (f.elements.drunter) pk.drunter = f.elements.drunter.checked; };
 async function makePack(f, err, ok) {
   readPack(f); let days = null, txt;
   if (pk.clim === "auto") {
@@ -894,7 +904,7 @@ async function makePack(f, err, ok) {
     txt = `${g.city}: ${Math.round(Math.min(...days.map(d => d.min)))} bis ${Math.round(Math.max(...days.map(d => d.max)))} °C, ${wet ? wet + (wet === 1 ? " Regentag" : " Regentage") : "trocken"}${days.length < pk.days ? `. Vorhersage nur für ${days.length} ${days.length === 1 ? "Tag" : "Tage"}` : ""}`;
   } else { const t = {warm:26, mild:16, kalt:3}[pk.clim]; days = [{temp:t, wet:false}]; txt = `Angenommen: um ${t} °C`; }
   const r = packTrip(S.items, pk, {today:today(), style:S.profile.style, weather:n => days[Math.min(n, days.length - 1)]});
-  await ok(); shown.pack = 0; S.pack = {...pk, ...r, wxTxt:txt, done:[]}; save(); if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
+  await ok(); shown.pack = 0; S.pack = {...pk, drunter:!!pk.drunter, ...r, wxTxt:txt, done:[]}; save(); if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
 }
 
 // ---------- Aktionen ----------
@@ -926,7 +936,7 @@ const A = {
   unvote() { change("Bewertungen gelöscht", () => { S.votes = []; }); closeSheet(); render(); },
   wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(wornNow); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
   piece:b => pieceSheet(b.dataset.id), item:b => itemSheet(b.dataset.id, b.querySelector(".gar,.pic")),
-  swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id === b.dataset.id ? b.dataset.to : i.id).filter(Boolean)}; save(); closeSheet(); render(); },
+  swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d), sh = shirtIn(p); let n = p.map(i => i.id === b.dataset.id ? byId(b.dataset.to) : i).filter(Boolean); if (sh && !pulliIn(n)) n = n.filter(i => i !== sh); S.plans[d] = {...pl, ids:n.map(i => i.id)}; save(); closeSheet(); render(); },
   more:b => moreSheet(b.dataset.id),
   tint:b => tintSheet(b.dataset.id), farbe:b => tintSheet(b.dataset.id, false),
   bild(b) { S.bild = b.dataset.v; save(); render(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
@@ -1114,6 +1124,12 @@ document.addEventListener("change", e => {
   if (c === "tnfoto") { tn.foto = el.checked; tintNo++; stopCam(); drawTint(); if (tn.foto && !tn.hex) tintShow(byId(tn.id), tn.col); $("#tn [data-c=tnfoto]").focus({preventScroll:true}); }
   if (c === "mcfoto") { mc.foto = el.checked; drawMore(); if (mc.foto) tintShow(byId(mc.id), mc.cols.at(-1)); $("#mc [data-c=mcfoto]").focus({preventScroll:true}); }
   if (c === "washtype") { const t = el.dataset.v, n = +el.value; if (n === (WASH[t] || 0)) delete S.wash[t]; else S.wash[t] = n; save(); render(); drawTypes(t); }
+  if (c === "baushirt" && bau) { bau.drunter = el.checked; bauZeigen(); }
+  if (c === "drunter") {
+    const d = addDays(today(), U.day), {p, pl, left} = lookFor(d); S.drunter = el.checked;
+    if (pl.ids) { const s = el.checked && shirtFuer(p, d, S.items.filter(i => left(i) > 0)); S.plans[d] = {...pl, ids:[...ohneShirt(p), s].filter(Boolean).map(i => i.id)}; }
+    save(); render(); $("[data-c=drunter]")?.focus({preventScroll:true});
+  }
   if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value; render(); [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
 });
 document.addEventListener("submit", async e => {

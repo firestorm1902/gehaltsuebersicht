@@ -8,11 +8,11 @@ const farben = p => bits(p.reduce((m, i) => m | GRUPPE[i.color], 0)), zuviel = m
 
 // Eine Bewertung: v = 1 oder -1, d = Tag, ids = Teile ohne Extras, t = alle Teile als "art:farbe" (bleibt auch, wenn ein Teil den Schrank verlässt)
 const MAX_VOTES = 300;
-const kern = p => p.filter(i => TYPES[i.type].c !== "acc").map(i => i.id).sort();
+const kern = p => ohneShirt(p).filter(i => TYPES[i.type].c !== "acc").map(i => i.id).sort();
 const gleich = (a, b) => a.length === b.length && a.every((x, n) => x === b[n]);
 const voteOf = (votes, p) => { const k = kern(p), x = votes.find(x => gleich(x.ids, k)); return x ? x.v : 0; };
 // Liefert immer eine neue Liste, daran erkennt lernen() eine Änderung. v = 0 nimmt die Bewertung zurück.
-const vote = (votes, p, v, d) => { const k = kern(p), rest = votes.filter(x => !gleich(x.ids, k)); return v ? [...rest, {v, d, ids:k, t:p.map(i => i.type + ":" + i.color)}].slice(-MAX_VOTES) : rest; };
+const vote = (votes, p, v, d) => { const k = kern(p), rest = votes.filter(x => !gleich(x.ids, k)); return v ? [...rest, {v, d, ids:k, t:ohneShirt(p).map(i => i.type + ":" + i.color)}].slice(-MAX_VOTES) : rest; };
 const paar2 = (a, b) => a < b ? a + "+" + b : b + "+" + a;
 const gelernt = new WeakMap(); let lernNr = 0;
 // Zählt, wie Teile, Farbpaare und Artenpaare ankommen. Wenige Bewertungen wirken schwach, viele gleiche stärker.

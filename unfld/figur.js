@@ -7,6 +7,7 @@ const vau = (l, tl, x, y, r, tr) => [[[[0, 0], [l, tl], [x, y], [r, tr], [1, 0],
 const SITZ = {
   tee:[.485, .13, 100, 80, 176, 164, all(.125)], tank:[.495, .1, 100, 92, 168, 156, all(0)], longsleeve:[.485, .13, 100, 79, 194, 188, all(.125)], sweatshirt:[.43, .1, 100, 80, 164, 170, all(0)], shirt:[.5, .15, 100, 78, 184, 190, all(.14)], sweater:[.49, .31, 100, 80, 226, 226, all(.29)], hoodie:[.49, .155, 100, 80, 176, 176, all(0)],
   ziphoodie:[.493, .155, 100, 80, 176, 184, halves(.493, 9)], cardigan:[.5, .06, 100, 78, 146, 168, halves(.5, 6, .04)], blazer:[.5, .03, 100, 76, 152, 160, vau(.4, .02, .48, .47, .59, .02)], denimjacket:[.535, .09, 100, 78, 176, 172, halves(.535, 9, .06)], raincoat:[.5, .13, 100, 78, 196, 190, all(0)], coat:[.475, .04, 100, 72, 196, 206, vau(.375, .07, .475, .29, .545, .04)],
+  shortshirt:[.5, .15, 100, 78, 184, 190, all(.14)], wovenshirt:[.5, .15, 100, 78, 184, 190, all(.14)], halfzip:[.486, .13, 100, 80, 194, 188, all(0)], teddy:[.486, .13, 100, 80, 196, 188, all(0)], teddyjacket:[.486, .13, 100, 79, 204, 194, all(0)], wintercoat:[.486, .2, 100, 82, 206, 224, all(0)], pinstripe:[.5, .02, 100, 188, 152, 256, all(0)],
   puffer:[.48, .13, 100, 78, 158, 166, [[[[0, 0], [.42, 0], [.41, .16], [.39, .26], [.4, .36], [.405, .45], [.392, .58], [.365, .66], [.33, .715], [.33, 1], [0, 1]], 0], [[[1, 0], [.58, 0], [.6, .25], [.545, .33], [.522, .41], [.535, .47], [.555, .54], [.58, .62], [.612, .715], [.66, 1], [1, 1]], 0]]],
   jeans:[.515, .02, 100, 188, 196, 256, all(0)], cords:[.485, .02, 100, 188, 196, 256, all(0)], chinos:[.5, .02, 100, 188, 152, 256, all(0)], joggers:[.5, .02, 100, 188, 196, 256, all(0)], shorts:[.5, .12, 100, 188, 134, 132, all(0)], "shorts-m":[.51, .02, 100, 188, 112, 152, all(0)], skirt:[.515, .08, 100, 188, 172, 160, all(0)],
   dress:[.485, .1, 100, 82, 246, 246, all(.09)],
@@ -25,9 +26,10 @@ const SCHUH = {
   sandal:{p:[[[0, 0], [.42, 0], [.42, .5], [.514, .54], [.5, .8], [.45, 1], [0, 1]], [[.55, 0], [1, 0], [1, 1], [.53, 1], [.52, .8], [.514, .54], [.55, .5]]], r:0, h:60}
 };
 // Mitte der Hosenbeine unten, ohne lange Hose die der Füße
-const SAUM = {jeans:[57, 134], cords:[66, 143], chinos:[83, 133], joggers:[83, 127]};
+const SAUM = {jeans:[57, 134], cords:[66, 143], chinos:[83, 133], pinstripe:[83, 133], joggers:[83, 127]};
 // Dieselben Angaben für die Zeichnungen (zeichnen.js)
-const LSG = [.5, .17, 100, 80, 176, 186, all(0)], SITZG = {
+const LSG = [.5, .17, 100, 80, 176, 186, all(0)], KURZG = [.5, .19, 100, 80, 172, 190, all(0)], SITZG = {
+  shortshirt:KURZG, wovenshirt:KURZG, halfzip:LSG, teddy:LSG, teddyjacket:[.5, .17, 100, 78, 186, 196, all(0)], wintercoat:[.5, .13, 100, 76, 188, 232, all(0)], pinstripe:[.5, .07, 100, 186, 190, 284, all(0)],
   tee:[.5, .19, 100, 80, 172, 190, all(0)], tank:[.5, .2, 100, 95, 136, 168, all(0)], longsleeve:LSG, shirt:LSG, sweater:LSG, sweatshirt:LSG, hoodie:[.5, .22, 100, 80, 180, 192, all(0)],
   ziphoodie:[.5, .22, 100, 80, 186, 198, halves(.5, 7)], cardigan:[.5, .17, 100, 79, 182, 192, vau(.37, .13, .5, .455, .63, .13)], blazer:[.5, .17, 100, 78, 182, 200, vau(.42, .12, .5, .565, .58, .12)], denimjacket:[.5, .17, 100, 78, 182, 196, halves(.5, 8)], raincoat:[.5, .19, 100, 78, 188, 226, all(0)], coat:[.5, .13, 100, 76, 188, 232, vau(.43, .08, .5, .45, .57, .08)], puffer:[.5, .18, 100, 78, 186, 196, halves(.5, 8)],
   jeans:[.5, .07, 100, 186, 186, 284, all(0)], cords:[.5, .07, 100, 186, 186, 284, all(0)], chinos:[.5, .07, 100, 186, 190, 284, all(0)], joggers:[.5, .08, 100, 186, 180, 314, all(0)], shorts:[.5, .18, 100, 186, 174, 206, all(0)], skirt:[.5, .14, 100, 186, 216, 184, all(0)], dress:[.5, .1, 100, 84, 186, 254, all(0)],
@@ -35,7 +37,7 @@ const LSG = [.5, .17, 100, 80, 176, 186, all(0)], SITZG = {
 };
 const eck = (l, t, r, b) => [[[l, t], [r, t], [r, b], [l, b]]];
 const SCHUHG = {sneaker:{p:eck(.05, .29, .96, .85), r:0, w:50, flip:true}, boots:{p:eck(.22, .07, .94, .88), r:0, w:46, flip:true}, loafer:{p:eck(.05, .39, .95, .85), r:0, w:50, flip:true}, sandal:{p:eck(.05, .35, .95, .83), r:0, w:46, flip:true}};
-const SAUMG = {jeans:[67, 133], cords:[67, 133], chinos:[67, 132], joggers:[70, 130]};
+const SAUMG = {jeans:[67, 133], cords:[67, 133], chinos:[67, 132], pinstripe:[67, 132], joggers:[70, 130]};
 const HAUT = "#ddd0bf", SCHATTEN = "#cbbba6";
 const RUMPF = `<path d="M91 62V79C88 84 72 85 66 90C58 95 56 106 54 124L44 186C42 204 40 222 39 240C38 250 38 262 43 264C49 265 51 254 52 243L62 186L70 142C71 166 70 186 68 206L66 232C78 246 92 250 100 254C108 250 122 246 134 232L132 206C130 186 129 166 130 142L138 186L148 243C149 254 151 265 157 264C162 262 162 250 161 240C160 222 158 204 156 186L146 124C144 106 142 95 134 90C128 85 112 84 109 79V62Z" fill="${HAUT}"/>`;
 const BEINE = `<path d="M66 226C64 250 69 274 74 306C78 330 76 352 78 378L82 432C80 444 72 452 74 457C78 461 92 460 95 452C97 440 96 424 97 408L100 250L103 408C104 424 103 440 105 452C108 460 122 461 126 457C128 452 120 444 118 432L122 378C124 352 122 330 126 306C131 274 136 250 134 226Z" fill="${HAUT}"/>`;
@@ -107,6 +109,7 @@ function figOwn(i, n, f, unter, fuss) {
   const poly = [[f.l, f.t], [f.r, f.t], [f.r, f.b], [f.l, f.b]]; return figBtn(i, n, x, y, w, h, unter ? schmal(i, poly, x, y, w, h) : poly, `<img class="pic" src="${esc(gezeichnet() ? bildJetzt(i) : i.photo)}" alt="">`, "", i.type === "beanie" ? 9 : i.type === "scarf" ? 8 : undefined);
 }
 function figure(p, cls) {
+  p = ohneShirt(p); // steckt unsichtbar unter dem Pulli
   // Gezeichnet: abgezeichnete Fotos behalten Lage und Maße des Fotos. Bis sie fertig sind, steht die Standardzeichnung da.
   const gez = gezeichnet(), eigen = i => i.photo && !(gez && i.vorlage), offen = gez ? p.filter(i => eigen(i) && !abFertig(i)) : [];
   const l = p.map(i => eigen(i) && !offen.includes(i) && !(gez && !bildJetzt(i)) ? i : {...i, photo:null}).sort((a, b) => LAGE[TYPES[a.type].c] - LAGE[TYPES[b.type].c]), wait = offen.length > 0 || l.some(i => i.photo && !FLAECHE.has(i.photo));

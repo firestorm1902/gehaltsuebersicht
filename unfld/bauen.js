@@ -2,6 +2,9 @@
 "use strict";
 const BAU = ["top", "bottom", "dress", "layer", "outer", "shoes", "acc"], OBEN = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"];
 let bau = null; // {day, date, ids:Set, ctx, zug}
+// Das T-Shirt drunter läuft als Haken mit, damit ein Oberteil weiterhin das andere ersetzt
+const bauShirt = p => { if (!bau.drunter || !pulliIn(p)) return null; const s = byId(bau.shirt); return s && !p.includes(s) ? s : shirtFuer(p, bau.date, S.items.filter(i => bau.left(i) > 0)); };
+const mitShirt = p => { const s = bauShirt(p); return s ? [...p, s] : p; };
 const bauTeile = () => [...bau.ids].map(byId).filter(Boolean).sort((a, b) => OBEN.indexOf(TYPES[a.type].c) - OBEN.indexOf(TYPES[b.type].c));
 // Tippt man ein Teil an, ersetzt es das an derselben Stelle. Kleid und Ober-/Unterteil schließen sich aus, Extras zählen je Art.
 function bauWahl(ids, i) {
@@ -16,9 +19,9 @@ function bauFehlt(p) {
 }
 function bauTipps(p, {temp, wet}, left) {
   const out = []; if (bauFehlt(p)) return [bauFehlt(p) + "."];
-  const w = p.reduce((s, i) => s + TYPES[i.type].w, 0) - warmthTarget(temp), n = farben(p), t = Math.round(temp);
+  const w = p.reduce((s, i) => s + TYPES[i.type].w, 0) - warmthTarget(temp), n = farben(ohneShirt(p)), t = Math.round(temp);
   out.push(w < -1.8 ? `Eher zu kühl für gefühlt ${t} °C.` : w > 2.5 ? `Eher zu warm für gefühlt ${t} °C.` : `Passt zu gefühlt ${t} °C.`);
-  const beisst = p.flatMap((a, k) => p.slice(k + 1).filter(b => harmony(a.color, b.color) < 0).map(b => [a.color, b.color]))[0], gross = c => c[0].toUpperCase() + c.slice(1);
+  const q = ohneShirt(p), beisst = q.flatMap((a, k) => q.slice(k + 1).filter(b => harmony(a.color, b.color) < 0).map(b => [a.color, b.color]))[0], gross = c => c[0].toUpperCase() + c.slice(1);
   out.push(beisst ? `${gross(beisst[0])} und ${gross(beisst[1])} sind ein starker Kontrast.` : n > MAX_FARBEN ? `${n} Farben, ruhiger wirkt es mit drei.` : "Die Farben passen zusammen.");
   if (wet && p.some(i => i.type === "sandal")) out.push("Es wird nass, Sandalen sind dafür nichts.");
   if (!p.some(i => TYPES[i.type].c === "shoes") && S.items.some(i => TYPES[i.type].c === "shoes")) out.push("Schuhe fehlen noch.");
@@ -26,18 +29,19 @@ function bauTipps(p, {temp, wet}, left) {
   return out;
 }
 function bauSheet() {
-  const date = addDays(today(), U.day), {p, ctx, left} = lookFor(date), me = bau = {day:U.day, date, ctx, left, ids:new Set((p || []).map(i => i.id)), zug:0};
+  const date = addDays(today(), U.day), {p, ctx, left} = lookFor(date), me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && pulliIn(p) ? !!shirtIn(p) : S.drunter, zug:0};
   const tag = U.day ? new Date(date + "T12:00").toLocaleDateString("de-DE", {weekday:"long"}) : "heute", art = Object.keys(TYPES), col = Object.keys(COLORS);
   // Gewähltes zuerst, dann Sauberes, dann nach Art und Farbe
   const rang = i => (me.ids.has(i.id) ? 0 : left(i) > 0 ? 1 : 2) * 1e6 + art.indexOf(i.type) * 1000 + col.indexOf(i.color);
   const rows = BAU.map(c => { const l = S.items.filter(i => TYPES[i.type].c === c).sort((a, b) => rang(a) - rang(b)); return l.length ? `<section><h3>${CATS[c]}</h3><div class="reihe">${l.map(i => `<button type="button" data-a="bauset" data-id="${i.id}" aria-label="${esc(itemName(i))}${left(i) > 0 ? "" : ", in der Wäsche"}"><span class="th">${pic(i)}</span><small>${esc(i.name || TYPES[i.type].n)}</small>${left(i) > 0 ? "" : `<em>Wäsche</em>`}</button>`).join("")}</div></section>` : ""; }).join("");
-  sheet(`Outfit für ${tag}`, `<div id="bau"><div class="kopfz"><div class="bild" inert></div><div class="tipps"><div role="status"></div><button class="link" data-a="bauleer">Alles ablegen</button></div></div><div class="wahl">${rows}</div><button class="btn main" data-a="bauok">${U.day ? "Einplanen" : "Für heute nehmen"}</button></div>`, {full:true, onClose() { if (bau === me) bau = null; }});
+  sheet(`Outfit für ${tag}`, `<div id="bau"><div class="kopfz"><div class="bild" inert></div><div class="tipps"><div role="status"></div><button class="link" data-a="bauleer">Alles ablegen</button></div></div><label class="chk drunter" hidden><input type="checkbox" data-c="baushirt"${me.drunter ? " checked" : ""}><span>T-Shirt drunter<small></small></span></label><div class="wahl">${rows}</div><button class="btn main" data-a="bauok">${U.day ? "Einplanen" : "Für heute nehmen"}</button></div>`, {full:true, onClose() { if (bau === me) bau = null; }});
   bauZeigen();
 }
 async function bauZeigen() {
   const me = bau, r = $("#bau"); if (!me || !r) return; const p = bauTeile(), nr = ++me.zug, los = bauFehlt(p);
   r.querySelectorAll("[data-a=bauset]").forEach(b => b.setAttribute("aria-pressed", me.ids.has(b.dataset.id)));
-  r.querySelector(".tipps>div").innerHTML = bauTipps(p, me.ctx, me.left).map(t => `<p>${esc(t)}</p>`).join("");
+  r.querySelector(".tipps>div").innerHTML = bauTipps(mitShirt(p), me.ctx, me.left).map(t => `<p>${esc(t)}</p>`).join("");
+  const h = r.querySelector(".drunter"), sh = bauShirt(p); h.hidden = !pulliIn(p) || !S.items.some(i => UNTER.includes(i.type)); h.querySelector("small").textContent = !me.drunter ? "" : sh ? itemName(sh) : "Gerade ist keins sauber";
   r.querySelector("[data-a=bauok]").disabled = !!los; r.querySelector("[data-a=bauleer]").hidden = !p.length;
   // Eigene Fotos zuerst vermessen, dann zeichnen. Wer schneller weitertippt, sieht nur den letzten Stand.
   await Promise.all(p.filter(i => i.photo && !FLAECHE.has(i.photo)).map(i => messen(i.photo, TYPES[i.type].c)));
@@ -46,6 +50,7 @@ async function bauZeigen() {
 }
 function bauNehmen() {
   const me = bau, p = me && bauTeile(); if (!me || bauFehlt(p)) return;
-  change(me.day ? "Dein Outfit ist eingeplant" : "Dein Outfit für heute steht", () => { const pl = planFor(me.date); S.plans[me.date] = {occ:pl.occ, idx:pl.idx, ids:p.map(i => i.id)}; });
+  const l = mitShirt(p); if (pulliIn(p)) S.drunter = me.drunter;
+  change(me.day ? "Dein Outfit ist eingeplant" : "Dein Outfit für heute steht", () => { const pl = planFor(me.date); S.plans[me.date] = {occ:pl.occ, idx:pl.idx, ids:l.map(i => i.id)}; });
   closeSheet(); U.unfold = true; render();
 }
