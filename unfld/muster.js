@@ -88,18 +88,33 @@ function kachel(im) {
   const g = HELL3(F), m = mittel(g); let bunt = 0; for (const f of F) { const n = mittel(f); bunt += streu(weich(f.map((v, i) => v - n - (g[i] - m)), fw, fh, 2)); }
   return {farbig:streu(weich(g, fw, fh, 1), m) > 26 || bunt > 16, f:bau(fw, fh, (i, d, k) => { for (let q = 0; q < 3; q++) d[k + q] = F[q][i]; d[k + 3] = 255; }), s:bau(sw, sh, (i, d, k) => { const v = Math.max(-1, Math.min(1, T[i] / 2.2)); d[k] = d[k + 1] = d[k + 2] = v > 0 ? 255 : 0; d[k + 3] = v > 0 ? v * 34 : -v * 190; })};
 }
-// Löst den Aufdruck vom Stoff. Schatten auf dem Stoff sind nur dunklere oder hellere Töne derselben Farbe und fallen mit weg.
+// Löst den Aufdruck vom Stoff. Licht und Schatten verlaufen weich, Druck und Schrift haben Kanten:
+// Darum wird zuerst geschätzt, wie hell der Stoff an jeder Stelle ist, und dann alles behalten, was davon abweicht.
 function druck(im, staerke) {
-  const w = im.width, h = im.height, s = im.data, R = []; for (let x = 0; x < w; x++) for (const y of [0, 1, h - 2, h - 1]) R.push(y * w + x); for (let y = 0; y < h; y++) for (const x of [0, 1, w - 2, w - 1]) R.push(y * w + x);
-  const g = [0, 1, 2].map(q => R.map(i => s[i * 4 + q]).sort((a, b) => a - b)[R.length >> 1]), gg = Math.max(1, g[0] ** 2 + g[1] ** 2 + g[2] ** 2), c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"), o = x.createImageData(w, h), d = o.data;
-  let l = w, t = h, r = 0, b = 0; const hoch = 1 + 45 / Math.sqrt(gg / 3);
-  for (let i = 0; i < w * h; i++) {
-    const p = [s[i * 4], s[i * 4 + 1], s[i * 4 + 2]], k = Math.min(hoch, Math.max(.3, (p[0] * g[0] + p[1] * g[1] + p[2] * g[2]) / gg)), e = Math.hypot(p[0] - k * g[0], p[1] - k * g[1], p[2] - k * g[2]), a = staerke ? stufe(e, staerke * .7, staerke * 1.5) : 1;
+  const w = im.width, h = im.height, n = w * h, s = im.data, R = []; for (let x = 0; x < w; x++) for (const y of [0, 1, h - 2, h - 1]) R.push(y * w + x); for (let y = 0; y < h; y++) for (const x of [0, 1, w - 2, w - 1]) R.push(y * w + x);
+  const g = [0, 1, 2].map(q => R.map(i => s[i * 4 + q]).sort((a, b) => a - b)[R.length >> 1]), gg = Math.max(1, g[0] ** 2 + g[1] ** 2 + g[2] ** 2), hoch = 1 + 45 / Math.sqrt(gg / 3), c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"), o = x.createImageData(w, h), d = o.data;
+  const K = new Float32Array(n), ab = (i, k) => Math.hypot(s[i * 4] - k * g[0], s[i * 4 + 1] - k * g[1], s[i * 4 + 2] - k * g[2]);
+  for (let i = 0; i < n; i++) K[i] = Math.min(hoch, Math.max(.25, (s[i * 4] * g[0] + s[i * 4 + 1] * g[1] + s[i * 4 + 2] * g[2]) / gg));
+  let licht = new Float32Array(n).fill(1); const kurz = Math.min(w, h), G = new Float32Array(n), KG = new Float32Array(n);
+  if (staerke) for (const [teil, eng] of [[7, 60], [11, 34], [16, 24]]) {
+    // Nur was wie Stoff aussieht, bestimmt das Licht. Der kleine Sockel hält die Schätzung auch unter großen Drucken stabil.
+    for (let i = 0; i < n; i++) { G[i] = ab(i, K[i]) < 26 && ab(i, licht[i]) < Math.max(eng, staerke) ? 1 : 0; KG[i] = K[i] * G[i]; }
+    const r = Math.max(3, Math.round(kurz / teil)), a = weich(KG, w, h, r), b = weich(G, w, h, r), wa = weich(KG, w, h, r * 3), wb = weich(G, w, h, r * 3); licht = licht.map((alt, i) => (a[i] + (wb[i] > .002 ? wa[i] / wb[i] : alt) * .03) / (b[i] + .03));
+  }
+  // Dunkler, aber gleiche Farbe: Schrift oder Falte? Nur Stücke mit scharfer, kräftiger Kante bleiben.
+  const D = new Uint8Array(n), stark = new Uint8Array(n);
+  if (staerke) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (ab(i, K[i]) > 30 || K[i] >= licht[i] || ab(i, licht[i]) < staerke * .55) continue; D[i] = 1; const X = Math.min(w - 1, x + 2), Y = Math.min(h - 1, y + 2), u = Math.max(0, x - 2), v = Math.max(0, y - 2), kante = Math.max(Math.abs(K[y * w + X] - K[y * w + u]), Math.abs(K[Y * w + x] - K[v * w + x])); stark[i] = kante > .3 * licht[i] ? 1 : 0; }
+    ohneKruemel(D, w, h, 4, stark);
+  }
+  let l = w, t = h, r = 0, b = 0;
+  for (let i = 0; i < n; i++) {
+    const k = licht[i], falte = staerke && !D[i] && K[i] < k && ab(i, K[i]) <= 30, a = !staerke ? 1 : falte ? 0 : stufe(ab(i, k), staerke * .55, staerke * 1.35);
     // Am Rand den Stoff aus der Mischfarbe herausrechnen
-    for (let q = 0; q < 3; q++) d[i * 4 + q] = a > .05 ? (p[q] - g[q] * k * (1 - a)) / a : p[q]; d[i * 4 + 3] = a * 255;
+    for (let q = 0; q < 3; q++) { const v = s[i * 4 + q]; d[i * 4 + q] = a > .05 ? (v - g[q] * k * (1 - a)) / a : v; } d[i * 4 + 3] = a * 255;
     if (a > .4) { const X = i % w, Y = i / w | 0; l = Math.min(l, X); r = Math.max(r, X + 1); t = Math.min(t, Y); b = Math.max(b, Y + 1); }
   }
-  if (r - l < 3 || b - t < 3) return null; x.putImageData(o, 0, 0); const z = document.createElement("canvas"); z.width = r - l; z.height = b - t; z.getContext("2d").drawImage(c, -l, -t); return {src:webp(z), a:z.height / z.width};
+  if (r - l < 3 || b - t < 3) return null; x.putImageData(o, 0, 0); const z = document.createElement("canvas"); const m = Math.min(1, 460 / Math.max(r - l, b - t)); z.width = Math.max(1, Math.round((r - l) * m)); z.height = Math.max(1, Math.round((b - t) * m)); const zx = z.getContext("2d"); zx.imageSmoothingQuality = "high"; zx.drawImage(c, l, t, r - l, b - t, 0, 0, z.width, z.height); return {src:webp(z), a:z.height / z.width};
 }
 
 // ---------- Oberfläche ----------
@@ -115,7 +130,7 @@ function musterSheet(id) {
 function musterStep() {
   const u = ph.mu, i = byId(ph.target); if (!i) return;
   if (u.art === "muster") { const k = u.k = kachel(ausschnitt(230)); u.f = k.farbig ? "f" : "s"; u.g = u.g || 20; }
-  else { u.roh = ausschnitt(420); u.st = u.st || 45; u.weg = u.weg ?? true; Object.assign(u, {x:u.x ?? 50, y:u.y ?? 46, w:u.w || 34}); }
+  else { u.roh = ausschnitt(600); u.st = u.st || 45; u.weg = u.weg ?? true; Object.assign(u, {x:u.x ?? 50, y:u.y ?? 46, w:u.w || 34}); }
   const seg = (l, v, a, t) => `<div class="seg breit" role="group" aria-label="${t}">${l.map(([k, n]) => `<button type="button" data-a="${a}" data-v="${k}" aria-pressed="${v === k}">${n}</button>`).join("")}</div>`;
   $("#ph").innerHTML = `${u.art === "muster" ? "" : DREHBAR(i) ? seg([["", "Vorne"], ["b", "Hinten"]], u.seite || "", "museite", "Seite") : ""}<div class="hero muv${u.art === "muster" ? "" : " zieh"}"><img id="muimg" alt="Vorschau" draggable="false"></div>
   ${u.art === "muster" ? seg([["s", "Nur Struktur"], ["f", "Mit Farben"]], u.f, "muart", "Übernehmen") + `<label class="field">Größe des Musters<input type="range" min="5" max="70" value="${u.g}" data-c="mug"></label>` : `<p class="sm mut">Zieh den Aufdruck an die richtige Stelle.</p><label class="field">Größe<input type="range" min="6" max="80" value="${u.w}" data-c="muw"></label><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="muweg"${u.weg ? " checked" : ""}><span>Stoff um den Aufdruck entfernen</span></label><label class="field" id="mustf"${u.weg ? "" : " hidden"}>Stärke<input type="range" min="12" max="130" value="${u.st}" data-c="must"></label>`}
