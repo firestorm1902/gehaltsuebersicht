@@ -94,7 +94,7 @@ const figBtn = (i, n, x, y, w, h, poly, img, extra = "", z = LAGE[TYPES[i.type].
 const schmal = (i, poly, x, y, w, h) => { const lo = (66 - x) / w, hi = (134 - x) / w, hip = (214 - y) / h, c = v => Math.min(hi, Math.max(lo, v)), [a, b, d, e] = poly; return i.type !== "dress" ? poly.map(p => [c(p[0]), p[1]]) : [[c(a[0]), a[1]], [c(b[0]), b[1]], [c(d[0]), hip], [d[0], hip], d, e, [e[0], hip], [c(e[0]), hip]]; };
 function figStock(i, n, unter, fuss) {
   const img = bild({...i, photo:null}), z = i.type === "beanie" ? 9 : i.type === "scarf" ? 8 : undefined;
-  const gez = gezeichnet(), sch = (gez ? SCHUHG : SCHUH)[i.type]; if (sch) return schuhe(i, n, img, 1, sch, fuss);
+  const gez = alsGez(i), sch = (gez ? SCHUHG : SCHUH)[i.type]; if (sch) return schuhe(i, n, img, 1, sch, fuss);
   const [ax, ay, X, Y, w, h, parts] = gez ? SITZG[i.type] : SITZ[figKey(i)]; return parts.map(([poly, dx], k) => figBtn(i, n, X - ax * w + dx, Y - ay * h, w, h, unter ? schmal(i, poly, X - ax * w + dx, Y - ay * h, w, h) : poly, img, "", z, !k)).join("");
 }
 const figRahmen = i => RAHMEN[i.type] || RAHMEN[TYPES[i.type].c] || RAHMEN.top;
@@ -104,19 +104,19 @@ function ownBox(i, f, fuss) {
   const kx = (r - l) / ((f.r - f.l) * f.a), ky = (b - t) / (f.b - f.t), k = TYPES[i.type].c === "bottom" ? Math.min(ky, kx * 2) : Math.min(Math.sqrt(kx * ky), kx * 1.25, ky * 1.25), w = k * f.a; return [(l + r) / 2 - (f.l + f.r) / 2 * w, low ? b - f.b * k : t - f.t * k, w, k];
 }
 function figOwn(i, n, f, unter, fuss) {
-  if (f.s) return schuhe(i, n, `<img class="pic" src="${esc(gezeichnet() ? bildJetzt(i) : i.photo)}" alt="">`, f.a, f.s, fuss);
+  if (f.s) return schuhe(i, n, `<img class="pic" src="${esc(alsGez(i) ? bildJetzt(i) : i.photo)}" alt="">`, f.a, f.s, fuss);
   const [x, y, w, h] = ownBox(i, f, fuss);
-  const poly = [[f.l, f.t], [f.r, f.t], [f.r, f.b], [f.l, f.b]]; return figBtn(i, n, x, y, w, h, unter ? schmal(i, poly, x, y, w, h) : poly, `<img class="pic" src="${esc(gezeichnet() ? bildJetzt(i) : i.photo)}" alt="">`, "", i.type === "beanie" ? 9 : i.type === "scarf" ? 8 : undefined);
+  const poly = [[f.l, f.t], [f.r, f.t], [f.r, f.b], [f.l, f.b]]; return figBtn(i, n, x, y, w, h, unter ? schmal(i, poly, x, y, w, h) : poly, `<img class="pic" src="${esc(alsGez(i) ? bildJetzt(i) : i.photo)}" alt="">`, "", i.type === "beanie" ? 9 : i.type === "scarf" ? 8 : undefined);
 }
 function figure(p, cls) {
   p = ohneShirt(p); // steckt unsichtbar unter dem Pulli
   // Gezeichnet: abgezeichnete Fotos behalten Lage und Maße des Fotos. Bis sie fertig sind, steht die Standardzeichnung da.
-  const gez = gezeichnet(), eigen = i => i.photo && !(gez && i.vorlage), offen = gez ? p.filter(i => eigen(i) && !abFertig(i)) : [];
-  const l = p.map(i => eigen(i) && !offen.includes(i) && !(gez && !bildJetzt(i)) ? i : {...i, photo:null}).sort((a, b) => LAGE[TYPES[a.type].c] - LAGE[TYPES[b.type].c]), wait = offen.length > 0 || l.some(i => i.photo && !FLAECHE.has(i.photo));
-  if (wait) Promise.all(p.filter(eigen).flatMap(i => [messen(i.photo, TYPES[i.type].c), gez ? abHolen(i) : 0])).then(() => { const e = document.querySelector(".fig.wait"); if (e) e.outerHTML = figure(p, cls); });
+  const eigen = i => i.photo && !(alsGez(i) && i.vorlage), offen = p.filter(i => alsGez(i) && eigen(i) && !abFertig(i));
+  const l = p.map(i => eigen(i) && !offen.includes(i) && !(alsGez(i) && !bildJetzt(i)) ? i : {...i, photo:null}).sort((a, b) => LAGE[TYPES[a.type].c] - LAGE[TYPES[b.type].c]), wait = offen.length > 0 || l.some(i => i.photo && !FLAECHE.has(i.photo));
+  if (wait) Promise.all(p.filter(eigen).flatMap(i => [messen(i.photo, TYPES[i.type].c), alsGez(i) ? abHolen(i) : 0])).then(() => { const e = document.querySelector(".fig.wait"); if (e) e.outerHTML = figure(p, cls); });
   const has = c => l.some(i => TYPES[i.type].c === c), kurz = !l.some(i => TYPES[i.type].c === "bottom" && i.type !== "shorts" && i.type !== "skirt"), sh = has("shoes");
   const beine = kurz || !sh ? `<svg viewBox="0 0 200 470" aria-hidden="true" style="clip-path:inset(${kurz ? 0 : 91}% 0 ${sh ? 8 : 0}% 0)">${BEINE}</svg>` : "", unter = i => { const z = LAGE[TYPES[i.type].c]; return z >= 3 && z <= 5 && l.some(x => { const y = LAGE[TYPES[x.type].c]; return y > z && y < 7; }); };
-  const hose = l.find(i => TYPES[i.type].c === "bottom"), hf = hose && hose.photo && FLAECHE.get(hose.photo); let fuss = !kurz && (gezeichnet() ? SAUMG : SAUM)[hose.type] || [85, 115];
+  const hose = l.find(i => TYPES[i.type].c === "bottom"), hf = hose && hose.photo && FLAECHE.get(hose.photo); let fuss = !kurz && (alsGez(hose) ? SAUMG : SAUM)[hose.type] || [85, 115];
   if (!kurz && hf && hf.saum) { const [x, , w] = ownBox(hose, hf), q = hf.saum.map(v => x + v * w); fuss = q[1] - q[0] > 24 ? q : [82, 118]; }
   const raw = l.some(i => i.photo && FLAECHE.get(i.photo) === null);
   return `<div class="fig ${cls}${wait ? " wait" : ""}" role="group" aria-label="Outfit an einer Figur"><svg viewBox="0 0 200 470" aria-hidden="true">${RUMPF}</svg>${beine}${l.map((i, n) => { const f = i.photo && FLAECHE.get(i.photo); return f ? figOwn(i, n, f, unter(i), fuss) : figStock(i, n, unter(i), fuss); }).join("")}<svg class="kopf" viewBox="0 0 200 470" aria-hidden="true">${KOPF}</svg></div>${raw ? `<p class="sm mut figt">Fotos mit Hintergrund zeigen hier ein Beispielbild.</p>` : ""}`;

@@ -11,24 +11,24 @@ function musterPruefen(k, m) {
 const FERTIG = new Map(), LAUFEND = new Map(), ABLAGE = "abgezeichnet-unfld-1";
 const isDark = x => { const n = parseInt(x.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 95; };
 let abKette = Promise.resolve();
-const bildKey = i => gezeichnet() && i.photo ? "ab|" + i.photo + (i.muster?.k === "s" ? JSON.stringify(i.muster) + i.color : "") : "st|" + photoUrl(i.type, i.color) + JSON.stringify([i.muster, i.print, tascheVon(i)]);
+const bildKey = i => alsGez(i) && i.photo ? "ab|" + i.photo + (i.muster?.k === "s" ? JSON.stringify(i.muster) + i.color : "") : "st|" + photoUrl(i.type, i.color) + JSON.stringify([i.muster, i.print, tascheVon(i)]);
 const mitMuster = i => i.muster || i.print || tascheVon(i);
 // Braucht dieses Teil ein gerechnetes Bild? Zeichnungen ohne Foto entstehen sofort als SVG.
-const rechnen = i => gezeichnet() ? !!i.photo && !i.vorlage : !i.photo && !!mitMuster(i);
+const rechnen = i => alsGez(i) ? !!i.photo && !i.vorlage : !i.photo && !!mitMuster(i);
 const abFertig = i => FERTIG.has(bildKey(i));
 const zeichnung = (i, back) => { const pr = back ? i.printb : i.print, tasche = back ? undefined : tascheVon(i); return drawnSvg(i.type, i.color, i.muster || pr || back || tasche ? {muster:i.muster, print:pr, tasche, back:!!back} : undefined); };
 // Was gerade gezeigt werden kann. Leer heißt: ließ sich nicht abzeichnen.
-const bildJetzt = (i, back) => back || gezeichnet() && !rechnen(i) ? zeichnung(i, back) : rechnen(i) ? FERTIG.get(bildKey(i)) || "" : i.photo || photoUrl(i.type, i.color);
+const bildJetzt = (i, back) => back || alsGez(i) && !rechnen(i) ? zeichnung(i, back) : rechnen(i) ? FERTIG.get(bildKey(i)) || "" : i.photo || photoUrl(i.type, i.color);
 function bild(i, back) {
   const da = bildJetzt(i, back), hell = isLight(i.color) ? " hell" : "", c = COLORS[i.color] ? i.color : "grau";
   if (da && rechnen(i) && !back && i.photo) return `<img class="pic${hell}" src="${da}" alt="" draggable="false">`;
   const warte = !da && !FERTIG.has(bildKey(i)); if (warte) abHolen(i);
-  return `<img class="gar${hell}" src="${da || (gezeichnet() ? zeichnung(i) : photoUrl(i.type, i.color))}" data-t="${i.type}" data-c="${c}"${warte ? ` data-ab="${esc(i.id)}"` : ""} width="440" height="440" alt="" decoding="async" draggable="false">`;
+  return `<img class="gar${hell}" src="${da || (alsGez(i) ? zeichnung(i) : photoUrl(i.type, i.color))}" data-t="${i.type}" data-c="${c}"${warte ? ` data-ab="${esc(i.id)}"` : ""} width="440" height="440" alt="" decoding="async" draggable="false">`;
 }
 // Im Schrank darf ein Teil von hinten hängen. Ohne eigene Wahl gilt das, wenn nur hinten ein Aufdruck sitzt.
 const hatRueck = i => !!(i.back || i.printb) || ["top", "layer", "outer", "dress", "bottom"].includes(TYPES[i.type].c);
 const vonHinten = i => hatRueck(i) && (i.rueck ?? !!(i.printb && !i.print && !i.back));
-const picSchrank = i => !vonHinten(i) ? pic(i) : i.back && !(gezeichnet() && i.vorlage) ? pic(rueckTeil(i)) : bild(i, true);
+const picSchrank = i => !vonHinten(i) ? pic(i) : i.back && !(alsGez(i) && i.vorlage) ? pic(rueckTeil(i)) : bild(i, true);
 const rueckTeil = i => ({...i, id:`${i.id}~${abHash(i.back)}`, photo:i.back, print:undefined});
 const abHash = s => { let a = 2166136261, b = 5381; for (let n = 0; n < s.length; n++) { const c = s.charCodeAt(n); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; } return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}-${s.length}`; };
 function abHolen(i) {

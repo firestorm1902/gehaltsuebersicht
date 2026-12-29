@@ -168,11 +168,15 @@ const HAUPT = ["top", "bottom", "dress", "shoes"], zuLeger = (i, occ) => HAUPT.i
 // Wofür im Look etwas zu leger ist und auch im Schrank nichts Schickeres hängt
 const SCHICKER = {top:"ein schickeres Oberteil", bottom:"ein schickeres Unterteil", dress:"ein schickeres Kleid", shoes:"schickere Schuhe"};
 const schickFehlt = (p, items, occ) => ohneShirt(p).filter(i => zuLeger(i, occ) > 0 && !items.some(x => TYPES[x.type].c === TYPES[i.type].c && !zuLeger(x, occ))).map(i => SCHICKER[TYPES[i.type].c]);
-// Die Reise beginnt mit frisch gewaschenen Teilen. Kein Teil wird öfter getragen, als es bis zur Wäsche darf.
+// Gepackt wird nur, was sauber im Schrank hängt (imSchrank). Jedes Teil startet mit den Malen, die es schon getragen ist.
+const imSchrank = items => items.filter(i => wearsLeft(i) > 0);
+const schon = (worn, i) => worn.get(i) ?? (washMax(i) ? washMax(i) - wearsLeft(i) : 0);
+// Kein Teil wird öfter getragen, als es bis zur Wäsche darf.
 // Minimalgepäck hat alle 4 Tage einen Waschtag, sonst wird unterwegs nur gewaschen, wenn der Schrank nicht reicht.
 // wash = je Tag die Teile, die davor gewaschen werden müssen
-function packTrip(items, trip, ctx) {
-  const used = new Map(), looks = [], worn = new Map(), fresh = new Set(), wash = [], can = i => !washMax(i) || (worn.get(i) || 0) < washMax(i);
+function packTrip(alle, trip, ctx) {
+  const items = imSchrank(alle);
+  const used = new Map(), looks = [], worn = new Map(), fresh = new Set(), wash = [], can = i => !washMax(i) || schon(worn, i) < washMax(i);
   const reuse = {tag:-1.6, minimal:2.2, eco:1, spezial:-.4}[trip.mode];
   for (let d = 0; d < trip.days; d++) {
     const day = ctx.weather(d);
@@ -191,7 +195,7 @@ function packTrip(items, trip, ctx) {
     if (trip.drunter) { const s = shirtDazu(p, clean, ctx.today, bias) || shirtDazu(p, items, ctx.today, bias); if (s) p = [...p, s]; }
     for (const i of p) if (!can(i)) { worn.set(i, 0); fresh.add(i); }
     wash.push(p.filter(i => fresh.delete(i)).map(i => i.id));
-    p.forEach(i => worn.set(i, (worn.get(i) || 0) + 1));
+    p.forEach(i => worn.set(i, schon(worn, i) + 1));
     p.forEach(i => used.set(i, (used.get(i) || 0) + 1));
     looks.push(p.map(i => i.id));
   }
@@ -212,16 +216,16 @@ function packTausch(pack, get, from, to, day = null) {
   return packRechnen(pack, get, looks);
 }
 // Neues Outfit für einen Tag mit anderem Anlass. Schuhe und Jacken, die schon dabei sind, haben Vorrang. day = {temp, wet}
-function packAnlass(pack, get, items, d, occ, day, ctx) {
-  const n = i => pack.looks.reduce((s, l, x) => s + (x !== d && l.includes(i.id) ? 1 : 0), 0), bias = i => { const u = n(i), c = TYPES[i.type].c; return !u ? 0 : washMax(i) && u >= washMax(i) ? -3 : c === "shoes" || c === "outer" ? .6 : -.3; }, wert = occ === pack.occ ? bias : i => bias(i) - zuLeger(i, occ);
+function packAnlass(pack, get, alle, d, occ, day, ctx) {
+  const items = imSchrank(alle), n = i => pack.looks.reduce((s, l, x) => s + (x !== d && l.includes(i.id) ? 1 : 0), 0), bias = i => { const u = n(i), c = TYPES[i.type].c; return !u ? 0 : washMax(i) && u >= washMax(i) ? -3 : c === "shoes" || c === "outer" ? .6 : -.3; }, wert = occ === pack.occ ? bias : i => bias(i) - zuLeger(i, occ);
   let [p] = buildLooks(items, {...day, occ, style:ctx.style, today:ctx.today, seed:"t" + d, drunter:pack.drunter, bias:wert, n:1}); if (!p) return null;
   if (pack.drunter) { const s = shirtDazu(p, items, ctx.today, bias); if (s) p = [...p, s]; }
   const occs = {...pack.occs}; if (occ === pack.occ) delete occs[d]; else occs[d] = occ;
   return packRechnen({...pack, occs}, get, pack.looks.map((l, x) => x === d ? p.map(i => i.id) : l));
 }
 function packRechnen(pack, get, looks) {
-  const worn = new Map(), fresh = new Set(), can = i => !washMax(i) || (worn.get(i) || 0) < washMax(i), neu = i => { worn.set(i, 0); fresh.add(i); };
-  const wash = looks.map((l, d) => { if (pack.mode === "minimal" && d && d % 4 === 0) for (const i of worn.keys()) if (!can(i)) neu(i); const p = l.map(get).filter(Boolean); for (const i of p) if (!can(i)) neu(i); const w = p.filter(i => fresh.delete(i)).map(i => i.id); for (const i of p) worn.set(i, (worn.get(i) || 0) + 1); return w; });
+  const worn = new Map(), fresh = new Set(), can = i => !washMax(i) || schon(worn, i) < washMax(i), neu = i => { worn.set(i, 0); fresh.add(i); };
+  const wash = looks.map((l, d) => { if (pack.mode === "minimal" && d && d % 4 === 0) for (const i of worn.keys()) if (!can(i)) neu(i); const p = l.map(get).filter(Boolean); for (const i of p) if (!can(i)) neu(i); const w = p.filter(i => fresh.delete(i)).map(i => i.id); for (const i of p) worn.set(i, schon(worn, i) + 1); return w; });
   const ids = [...new Set(looks.flat())], mittel = "Reisewaschmittel", extra = pack.extra.filter(x => x !== mittel); if (pack.mode === "minimal" && pack.days > 4 || wash.some(w => w.length)) extra.splice(5, 0, mittel);
   return {...pack, looks, wash, ids, extra, done:pack.done.filter(x => ids.includes(x) || extra.includes(x))};
 }

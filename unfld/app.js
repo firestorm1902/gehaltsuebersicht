@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, packAlt:null, cal:null, sound:true, drunter:false, wash:{}, votes:[], look:"", regal:"", bild:"foto", theme:"auto"});
+const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, packAlt:null, cal:null, sound:true, drunter:false, wash:{}, votes:[], look:"", regal:"", bild:"foto", theme:"auto", fotoGez:true});
 let S = fresh();
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.items)) S = {...S, ...r}; } catch (e) {}
 function save() {
@@ -42,7 +42,7 @@ const I = {
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 document.addEventListener("error", e => { const i = e.target; if (i.matches?.("img.gar") && !i.src.startsWith("data:")) i.outerHTML = drawn(i.dataset.t, i.dataset.c); }, true);
 // foto() zeigt immer das eigene Foto, pic() richtet sich nach der Einstellung Fotos oder Gezeichnet
-const pic = i => i.photo && !gezeichnet() ? foto(i) : bild(i);
+const pic = i => i.photo && !alsGez(i) ? foto(i) : bild(i);
 const foto = i => i.photo ? `<img class="pic${isLight(i.color) ? " hell" : ""}" src="${esc(i.photo)}" alt="">` : bild(i);
 const months = d => d < 45 ? (d < 1 ? "heute" : d === 1 ? "gestern" : `vor ${d} Tagen`) : `vor ${Math.round(d / 30)} Monaten`;
 const lastTxt = i => i.last ? "Getragen " + months(idle(i, today())) : "Noch nicht getragen";
@@ -197,15 +197,15 @@ const V = {
   },
   packen() {
     const t = S.pack;
-    if (!t || U.packEdit) return head() + `<h1>${t ? "Reise ändern" : "Pack-Assistent"}</h1><p class="mut" style="margin:4px 0 20px">Aus deinem Schrank wird eine Packliste mit fertigen Looks.</p>${!t && S.packAlt ? `<button class="wx cal alt" data-a="packback">${ico("undo")}<span><b>${esc(S.packAlt.dest)} wiederherstellen</b><small>Zuletzt beendete Reise, mit allen Häkchen</small></span></button>` : ""}${packForm()}${t ? `<button class="btn" data-a="packstay" style="width:100%;margin-top:12px">Zurück zur Packliste</button>` : ""}`;
+    if (!t || U.packEdit) return head() + `<h1>${t ? "Reise ändern" : "Pack-Assistent"}</h1><p class="mut" style="margin:4px 0 20px">Aus deinem Schrank wird eine Packliste mit fertigen Looks.${inWash().length ? ` ${inWash().length} ${inWash().length === 1 ? "Teil in der Wäsche bleibt" : "Teile in der Wäsche bleiben"} außen vor.` : ""}</p>${!t && S.packAlt ? `<button class="wx cal alt" data-a="packback">${ico("undo")}<span><b>${esc(S.packAlt.dest)} wiederherstellen</b><small>Zuletzt beendete Reise, mit allen Häkchen</small></span></button>` : ""}${packForm()}${t ? `<button class="btn" data-a="packstay" style="width:100%;margin-top:12px">Zurück zur Packliste</button>` : ""}`;
     const its = t.ids.map(byId).filter(Boolean), all = its.length + t.extra.length, done = its.filter(i => t.done.includes(i.id)).length + t.extra.filter(x => t.done.includes(x)).length;
     const chk = (k, l, im) => `<label class="chk"><input type="checkbox" data-c="pack" value="${esc(k)}"${t.done.includes(k) ? " checked" : ""}>${im || ""}<span>${esc(l)}</span></label>`;
-    // Reicht der heutige Stand nicht bis zum ersten Waschen unterwegs, muss das Teil vor der Reise in die Wäsche
-    const pre = i => { let n = 0; for (const [d, l] of t.looks.entries()) { if (t.wash?.[d]?.includes(i.id)) break; if (l.includes(i.id)) n++; } return n > wearsLeft(i) && !t.done.includes(i.id); };
+    // Wurde ein Teil nach dem Packen noch getragen und reicht es nicht mehr bis zum ersten Waschen unterwegs, muss es vor der Reise in die Wäsche
+    const pre = i => { let n = 0; if (wearsLeft(i) <= 0) return !t.done.includes(i.id); for (const [d, l] of t.looks.entries()) { if (t.wash?.[d]?.includes(i.id)) break; if (l.includes(i.id)) n++; } return n > wearsLeft(i) && !t.done.includes(i.id); };
     return head() + `<h1>${esc(t.dest)}</h1><p class="mut" style="margin:4px 0 14px">${t.days} ${t.days === 1 ? "Tag" : "Tage"}, ${OCCS[t.occ][0]}${[...new Set(Object.values(t.occs || {}))].map(o => ` und ${OCCS[o][0]}`).join("")}, ${PACK_MODES[t.mode][0]}<br>${esc(t.wxTxt)}</p>
     ${meter("pack", all ? done / all * 100 : 0, `${done} von ${all} gepackt`)}<p class="sm mut">${done} von ${all} gepackt</p>
     <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-a="packedit">Reise ändern</button><button class="btn" data-a="packweg">Reise abbrechen</button></div>
-    ${t.looks.length ? `<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => `<div class="pz" data-k="${i.id}">${chk(i.id, itemName(i) + (pre(i) ? ", vorher waschen" : ""), `<button type="button" class="pt" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button>`)}<button type="button" class="icon" data-a="ptausch" data-id="${i.id}" aria-label="${esc(itemName(i))} austauschen">${ico("tausch")}</button></div>`).join("")}</div>` : `<div class="note" style="margin-top:20px">Für Looks fehlen noch Teile im Schrank. Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}
+    ${t.looks.length ? `<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => `<div class="pz" data-k="${i.id}">${chk(i.id, itemName(i) + (pre(i) ? ", vorher waschen" : ""), `<button type="button" class="pt" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button>`)}<button type="button" class="icon" data-a="ptausch" data-id="${i.id}" aria-label="${esc(itemName(i))} austauschen">${ico("tausch")}</button></div>`).join("")}</div>` : `<div class="note" style="margin-top:20px">${inWash().length ? "Für Looks hängt gerade zu wenig Sauberes im Schrank. Wasche zuerst, dann erstelle die Packliste neu." : "Für Looks fehlen noch Teile im Schrank."} Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}
     <div class="sec"><h2>Außerdem</h2>${t.extra.map(x => chk(x, x)).join("")}</div>
     ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<button type="button" class="li" data-a="ptag" data-v="${n}" aria-label="Tag ${n + 1} ansehen"><div class="tx"><h3>Tag ${n + 1}</h3>${t.occs?.[n] ? `<span class="mut sm">${OCCS[t.occs[n]][0]}</span>` : ""}${t.wash?.[n]?.length ? `<span class="mut sm">Davor waschen: ${t.wash[n].map(byId).filter(Boolean).map(i => esc(itemName(i))).join("; ")}</span>` : ""}</div><div class="mini">${l.map(byId).filter(Boolean).map(i => `<span title="${esc(itemName(i))}">${pic(i)}</span>`).join("")}</div>${ico("chev")}</button>`).join("")}</div>` : ""}
     <button class="btn" data-a="packnew" style="margin-top:28px">Neue Reise planen</button>`;
@@ -339,7 +339,7 @@ const profileForm = first => `<form data-f="profile" class="stack" style="gap:18
   <p class="err" role="alert" hidden></p><button class="btn main">${first ? "Weiter zum Wischen" : "Speichern"}</button></form>`;
 function loadDemo(k) {
   const d = DEMOS[k], t = today();
-  S = {...fresh(), sound:S.sound, drunter:S.drunter, wash:S.wash, look:S.look, regal:S.regal, bild:S.bild, theme:S.theme, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
+  S = {...fresh(), sound:S.sound, drunter:S.drunter, wash:S.wash, look:S.look, regal:S.regal, bild:S.bild, theme:S.theme, fotoGez:S.fotoGez, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
   U.sim = null; U.day = 0; U.cat = "alle"; save(); loadWeather(); go("heute");
 }
 
@@ -514,6 +514,7 @@ function cutStep() {
   <label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="cut"${ph.cut ? " checked" : ""}><span>Hintergrund entfernen</span></label>
   <div id="phbg" class="stack"${ph.cut ? "" : " hidden"}><p class="sm mut" id="phtip" role="status"></p><label class="field" data-for="farbe">Stärke<input type="range" min="10" max="110" value="${ph.tol}" data-c="tol"></label><div data-for="farbe"><h3>Hintergrundfarben</h3><div class="bgs" id="phcols"></div></div>
   <label class="field" data-for="rub">Größe<input type="range" min="8" max="90" value="${ph.pen}" data-c="pen"></label></div>
+  ${ph.sell ? "" : `<div class="phgez">${gezeichnet() ? `<h3>So hängt es im Schrank</h3>` : `<label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="phgez"${S.fotoGez ? " checked" : ""}><span>Als Zeichnung in den Schrank</span></label>`}<div class="hero" id="phab" hidden><img alt="Zeichnung aus deinem Foto" hidden></div><p class="sm mut" id="phabt" role="status" hidden></p></div>`}
   ${t ? `<button class="btn main" data-a="phsave">Foto übernehmen</button><p class="err" role="alert" hidden></p>` : `<form data-f="photo" class="stack"><label class="field">Name<input name="name" maxlength="40" placeholder="z. B. Omas Seidenbluse" value="${esc(o.name)}"></label><div class="two">${pickField("type", "Art", o.type || "tee")}${pickField("color", "Farbe", o.color || "grau")}<div class="plist" id="plist" role="listbox" hidden></div></div><button class="btn main">In meinen Schrank</button><button class="btn" value="back">Speichern und Rückseite aufnehmen</button><p class="err" role="alert" hidden></p></form>`}`;
   $("#phimg").onclick = pickBg; rubTool(); drawCut(); zoomTool();
 }
@@ -569,12 +570,23 @@ function zoomTool() {
   h.addEventListener("gesturestart", e => e.preventDefault());
   ph.zoom = f => { h.classList.add("soft"); f ? at(z * f, h.clientWidth / 2, h.clientHeight / 2) : set(1, 0, 0); };
 }
+// Zeichnung aus dem freigestellten Foto, gerechnet kurz nach der letzten Änderung. Das Foto selbst bleibt gespeichert.
+const phAlsGez = () => !gezeichnet() && !ph.sell && S.fotoGez;
+function phZeichnen() {
+  const me = ph, h = $("#phab"), t = $("#phabt"); if (!h) return; clearTimeout(me.gt); const nr = me.gn = (me.gn || 0) + 1, an = gezeichnet() || S.fotoGez; h.hidden = t.hidden = !an || !me.box; if (h.hidden) return;
+  const im = h.querySelector("img"), da = () => ph === me && me.gn === nr && im.isConnected; h.classList.add("wart"); t.textContent = "Deine Zeichnung entsteht …";
+  me.gt = setTimeout(async () => {
+    let url = ""; try { if (da()) url = (await abzeichnen(phBild())).toDataURL("image/webp", .9); } catch (e) {} if (!da()) return;
+    h.classList.remove("wart"); h.classList.toggle("dunkel", isLight(me.farbe)); im.hidden = !url; if (url) im.src = url; h.hidden = !url; t.textContent = url ? "Dein Foto bleibt gespeichert." : "Daraus lässt sich keine Zeichnung machen.";
+  }, 350);
+}
 function drawCut(tip) {
   const color = process(), er = $("#ph .err"); $("#ph .checker").classList.toggle("dunkel", isLight(color)); if (!ph.own) setPick("color", color); if (er) er.hidden = true;
   $("#phtip").textContent = tip || TIPS[ph.tool];
   $("#phimg").classList.toggle("rub", ph.tool === "rub" && ph.cut); $("#phtools [data-a=phundo]").disabled = !ph.hist.length;
   document.querySelectorAll("#phtools .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === ph.tool)); document.querySelectorAll("#phbg [data-for]").forEach(x => { x.hidden = x.dataset.for !== ph.tool; });
   const l = [...(ph.auto ? [["auto", ph.med]] : []), ...ph.picks.map((p, i) => [i, p.c])];
+  ph.farbe = color; phZeichnen();
   $("#phcols").innerHTML = l.map(([k, c], i) => `<button type="button" data-a="phuncol" data-v="${k}" aria-label="Hintergrundfarbe ${i + 1} wieder zeigen"><i style="background:rgb(${c.map(Math.round)})"></i>${ico("x")}</button>`).join("");
 }
 // Art und Farbe: Feld mit Suche. Der Wert steht im versteckten Feld, die Liste klappt darunter auf.
@@ -652,6 +664,9 @@ function process() {
 // Fertiges Foto, eng um das Teil geschnitten. null, wenn nichts übrig ist (mit Hinweis).
 function phUrl() {
   if (!ph.box) { const er = $("#ph .err"); er.textContent = "Vom Teil ist nichts übrig. Verringere die Stärke oder hol eine Farbe zurück."; er.hidden = false; er.scrollIntoView({block:"nearest"}); return null; }
+  return phBild();
+}
+function phBild() {
   const [x, y, w, h] = ph.box, b = document.createElement("canvas"); b.width = w; b.height = h; b.getContext("2d").drawImage($("#phimg"), -x, -y); return b.toDataURL("image/webp", .82);
 }
 function nearest(r, g, b) { let best = "grau", d = 1e9; for (const k in COLORS) { const n = parseInt(COLORS[k].x.slice(1), 16), e = (r - (n >> 16)) ** 2 + (g - (n >> 8 & 255)) ** 2 + (b - (n & 255)) ** 2; if (e < d) { d = e; best = k; } } return best; }
@@ -677,6 +692,7 @@ function itemSheet(id, from, side) {
     : `<div class="row"><button class="btn" data-a="sell" data-id="${i.id}">Verkaufen</button><button class="btn" data-a="itemphoto" data-id="${i.id}">Foto ergänzen</button></div>`}
   <button class="btn" data-a="muster" data-id="${i.id}">${ico("muster")}Muster oder Aufdruck</button>
   ${i.photo ? `<button class="btn" data-a="tint" data-id="${i.id}">Foto einfärben</button>` : ""}
+  ${i.photo && !gezeichnet() ? `<label class="chk abz"><input class="tgl" type="checkbox" role="switch" data-c="alsgez" data-id="${i.id}"${i.gez ? " checked" : ""}><span>Als Zeichnung zeigen</span><span class="pt">${pic(i)}</span></label>` : ""}
   ${i.photo && gezeichnet() ? `<div><label class="chk abz"><input class="tgl" type="checkbox" role="switch" data-c="abfoto" data-id="${i.id}"${i.vorlage ? "" : " checked"}><span>Zeichnung aus meinem Foto</span><span class="pt">${pic(i)}</span></label><p class="sm mut">Aus: unfld nimmt die Standardzeichnung in deiner Farbe.</p></div>` : ""}
   ${i.back ? `<button class="link" style="justify-self:center" data-a="backdel" data-id="${i.id}">Rückseite entfernen</button>` : ""}
   <button class="link" style="justify-self:center;color:var(--err)" data-a="del" data-id="${i.id}">Aus dem Schrank entfernen</button></div>`, {from});
@@ -928,7 +944,7 @@ function packEnde(txt) { change(txt, () => { S.packAlt = S.pack; S.pack = null; 
 
 // Ein Reisetag groß: Outfit und Teile im Detail. Tippen aufs Bild tauscht nur für diesen Tag.
 function packTag(n) {
-  const t = S.pack, p = t?.looks[n]?.map(byId).filter(Boolean); if (!p?.length) return; const occ = t.occs?.[n] || t.occ, fehlt = schickFehlt(p, S.items, occ);
+  const t = S.pack, p = t?.looks[n]?.map(byId).filter(Boolean); if (!p?.length) return; const occ = t.occs?.[n] || t.occ, fehlt = schickFehlt(p, imSchrank(S.items), occ);
   const dat = t.start ? new Date(addDays(t.start, n) + "T12:00").toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"}) : "", w = (t.wash?.[n] || []).map(byId).filter(Boolean);
   sheet(`Tag ${n + 1}`, `<div id="ptag" data-day="${n}">${dat ? `<p class="mut" style="margin:-6px 0 14px">${dat}</p>` : ""}${w.length ? `<div class="note" style="margin:0 0 12px">Davor waschen: ${w.map(i => esc(itemName(i))).join(", ")}</div>` : ""}<div role="group" aria-label="Anlass an diesem Tag">${chips(OCCS, occ, "ptagocc")}</div>${fehlt.length ? `<p class="sm mut" style="margin:10px 0 0">Für „${OCCS[occ][0]}“ fehlt im Schrank noch: ${fehlt.join(", ")}.</p>` : ""}<section class="look" aria-label="Outfit"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, x]) => `<button type="button" data-a="ptagas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${x}</button>`).join("")}</div><div class="pbild">${(S.look ? figure : layout)(p, "")}</div><p class="sm mut" style="text-align:center;margin-top:10px">Tippe auf ein Teil, um es für diesen Tag zu tauschen.</p></section>${teileListe(p, () => Infinity)}</div>`);
   const an = $("#ptag .chips [aria-pressed=true]"), c = an.parentNode; c.scrollLeft = an.offsetLeft - c.offsetLeft - (c.clientWidth - an.offsetWidth) / 2;
@@ -941,8 +957,8 @@ function packTauschSheet(id, day = null) {
   const unter = ls.filter(p => shirtIn(p) === i), rest = ls.flat().filter(x => x !== i), dort = x => ls.every(p => p.includes(x));
   // Was farblich und vom Anlass her am besten zu den Looks passt, steht vorn
   const wert = x => (rest.length ? rest.reduce((s, r) => s + harmony(x.color, r.color), 0) / rest.length : 0) - Math.abs(TYPES[x.type].f - TYPES[i.type].f) * .4 - Math.abs(TYPES[x.type].w - TYPES[i.type].w) * .15 + (x.type === i.type ? .2 : 0);
-  const alt = S.items.filter(x => x !== i && !dort(x) && (unter.length ? UNTER.includes(x.type) : c === "acc" ? x.type === i.type || !ls.some(p => p.some(y => y.type === x.type)) && TYPES[x.type].c === c : TYPES[x.type].c === c)).sort((x, y) => wert(y) - wert(x)), weg = unter.length === ls.length || ["layer", "outer", "acc"].includes(c), d = day === null ? "" : ` data-day="${day}"`;
-  sheet(`${itemName(i)} tauschen`, `<p class="mut" style="margin:-6px 0 16px">${day !== null ? `Nur für Tag ${day + 1}` : ls.length > 1 ? `Für alle ${ls.length} Tage mit diesem Teil` : `Für Tag ${t.looks.findIndex(l => l.includes(id)) + 1}`}</p>${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => `<button type="button" class="it" data-a="ptauschok" data-id="${id}" data-to="${x.id}"${d}><span class="th">${pic(x)}</span><span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${t.ids.includes(x.id) ? "Schon auf der Liste" : wearsLeft(x) ? lastTxt(x) : "In der Wäsche"}</small></span></button>`).join("")}</div>` : `<p>Du hast noch keine Alternative im Schrank.</p>`}
+  const alt = imSchrank(S.items).filter(x => x !== i && !dort(x) && (unter.length ? UNTER.includes(x.type) : c === "acc" ? x.type === i.type || !ls.some(p => p.some(y => y.type === x.type)) && TYPES[x.type].c === c : TYPES[x.type].c === c)).sort((x, y) => wert(y) - wert(x)), weg = unter.length === ls.length || ["layer", "outer", "acc"].includes(c), d = day === null ? "" : ` data-day="${day}"`;
+  sheet(`${itemName(i)} tauschen`, `<p class="mut" style="margin:-6px 0 16px">${day !== null ? `Nur für Tag ${day + 1}` : ls.length > 1 ? `Für alle ${ls.length} Tage mit diesem Teil` : `Für Tag ${t.looks.findIndex(l => l.includes(id)) + 1}`}</p>${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => `<button type="button" class="it" data-a="ptauschok" data-id="${id}" data-to="${x.id}"${d}><span class="th">${pic(x)}</span><span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${t.ids.includes(x.id) ? "Schon auf der Liste" : lastTxt(x)}</small></span></button>`).join("")}</div>` : `<p>Gerade hängt keine saubere Alternative im Schrank.</p>`}
   <div class="stack" style="margin-top:20px">${weg ? `<button class="btn" data-a="ptauschok" data-id="${id}" data-to=""${d}>Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${id}">Details ansehen</button></div>`);
 }
 const tagVon = b => b.dataset.day === undefined ? null : +b.dataset.day;
@@ -1107,7 +1123,7 @@ const A = {
   phundo() { const h = ph.hist.pop(); if (!h) return; Object.assign(ph, h); $("#ph [data-c=tol]").value = ph.tol; buzz(8); drawCut(); },
   pick(b) { if (pf) choosePick(b.dataset.v); },
   phuncol(b) { phMark(); if (b.dataset.v === "auto") ph.auto = false; else ph.picks.splice(+b.dataset.v, 1); drawCut(); },
-  phsave() { const t = byId(ph.target), sell = ph.sell, url = t && phUrl(); if (!url) return; const k = ph.back ? "back" : "photo", old = t[k]; t[k] = url; if (!save()) { if (old) t[k] = old; else delete t[k]; return; } render(); sell ? sellSheet(t.id) : itemSheet(t.id, null, k); },
+  phsave() { const t = byId(ph.target), sell = ph.sell, url = t && phUrl(); if (!url) return; const k = ph.back ? "back" : "photo", old = t[k], gez = t.gez; t[k] = url; if (!sell && !gezeichnet() && k === "photo") { if (phAlsGez()) t.gez = true; else delete t.gez; } if (!save()) { if (old) t[k] = old; else delete t[k]; if (gez) t.gez = gez; else delete t.gez; return; } render(); sell ? sellSheet(t.id) : itemSheet(t.id, null, k); },
   async copy(b) { const t = $("#lst").value + "\n\n" + $("#lsx").value; try { await navigator.clipboard.writeText(t); buzz(15); b.classList.add("ok"); $("#copied").textContent = "Titel und Beschreibung kopiert"; clearTimeout(b.t); b.t = setTimeout(() => { b.classList.remove("ok"); const c = $("#copied"); if (c) c.textContent = ""; }, 1800); } catch (e) { $("#lsx").select(); toast("Kopieren blockiert. Der Text ist markiert, kopiere ihn von Hand."); } },
   sold(b) {
     const id = b.dataset.id, price = Math.max(0, Math.round(+$("#lsp").value) || 0); closeSheet(); if (U.tab !== "kreislauf") go("kreislauf");
@@ -1173,6 +1189,8 @@ document.addEventListener("change", e => {
   if (c === "last" && el.value) { const i = byId(el.dataset.id); if (el.value === "0") wornNow(i); else i.last = addDays(today(), -el.value); save(); render(); itemSheet(i.id); }
   if (c === "washmax") { const i = byId(el.dataset.id), n = +el.value; if (n === washType(i.type)) delete i.max; else i.max = n; save(); render(); itemSheet(i.id); $("[data-c=washmax]").focus({preventScroll:true}); }
   if (c === "rueck") { byId(el.dataset.id).rueck = el.checked; save(); render(); }
+  if (c === "alsgez") { const i = byId(el.dataset.id); if (el.checked) { i.gez = true; delete i.vorlage; } else delete i.gez; save(); render(); el.closest("label").querySelector(".pt").innerHTML = pic(i); }
+  if (c === "phgez" && ph) { S.fotoGez = el.checked; save(); phZeichnen(); }
   if (c === "abfoto") { const i = byId(el.dataset.id); if (el.checked) delete i.vorlage; else i.vorlage = true; save(); render(); el.closest("label").querySelector(".pt").innerHTML = pic(i); }
   if (c === "tnfoto") { tn.foto = el.checked; tintNo++; stopCam(); drawTint(); if (tn.foto && !tn.hex) tintShow(byId(tn.id), tn.col); $("#tn [data-c=tnfoto]").focus({preventScroll:true}); }
   if (c === "mcfoto") { mc.foto = el.checked; drawMore(); if (mc.foto) tintShow(byId(mc.id), mc.cols.at(-1)); $("#mc [data-c=mcfoto]").focus({preventScroll:true}); }
@@ -1196,7 +1214,7 @@ document.addEventListener("submit", async e => {
     U.day = Math.max(0, Math.min(6, daysBetween(today(), e.date)));
     setCal(calOcc(e.title) ? `Eingetragen, Anlass: ${OCCS[calOcc(e.title)][0]}` : "Eingetragen. Den Anlass wählst du selbst.", () => { S.cal = {events:[...(S.cal && !S.cal.demo ? S.cal.events : []), e]}; });
   }
-  if (k === "photo") { const url = phUrl(); if (!url) return; const i = addItem({type:f.elements.type.value, color:f.elements.color.value, name:f.elements.name.value.trim() || undefined, photo:url}); if (!save()) { S.items = S.items.filter(x => x !== i); return; } if (e.submitter?.value === "back") { render(); return photo(i.id, false, "neu"); } closeSheet(); go("schrank"); toast("Dein Teil hängt jetzt im Schrank"); }
+  if (k === "photo") { const url = phUrl(); if (!url) return; const i = addItem({type:f.elements.type.value, color:f.elements.color.value, name:f.elements.name.value.trim() || undefined, photo:url, ...(phAlsGez() ? {gez:true} : {})}); if (!save()) { S.items = S.items.filter(x => x !== i); return; } if (e.submitter?.value === "back") { render(); return photo(i.id, false, "neu"); } closeSheet(); go("schrank"); toast("Dein Teil hängt jetzt im Schrank"); }
   if (k === "pack") { busy(btn, true); await makePack(f, t => err(t, f.elements.dest), () => success(btn)); if (btn.isConnected) busy(btn, false); }
   if (k === "profile") {
     const city = f.elements.city.value.trim(), p = {...S.profile, name:f.elements.name.value.trim(), style:f.elements.style.value}; if (f.elements.gender) p.gender = f.elements.gender.value === "alle" ? "" : f.elements.gender.value;
