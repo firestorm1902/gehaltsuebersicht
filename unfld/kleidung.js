@@ -103,7 +103,9 @@ const SLUG = {"weiß":"weiss", "grün":"gruen", "dunkelgrün":"dunkelgruen", "t�
 const forMen = () => typeof S === "object" && !!S && !!S.profile && S.profile.gender === "m";
 const photoUrl = (type, color, men = forMen()) => { const c = COLORS[color] ? color : "grau"; return `bilder/${type}${men && type === "shorts" ? "-m" : ""}-${SLUG[c] || c}.webp`; };
 // Helle Farben bekommen die Klasse hell, ihr Rahmen wird dann dunkler (app.css)
-const isLight = c => { const n = parseInt((COLORS[c] || COLORS.grau).x.slice(1), 16), v = s => ((n >> s & 255) / 255) ** 2.2; return .2126 * v(16) + .7152 * v(8) + .0722 * v(0) > .58; };
+// c = Name aus COLORS oder eigene Farbe als #rrggbb
+const farbX = c => c?.[0] === "#" ? c : (COLORS[c] || COLORS.grau).x;
+const isLight = c => { const n = parseInt(farbX(c).slice(1), 16), v = s => ((n >> s & 255) / 255) ** 2.2; return .2126 * v(16) + .7152 * v(8) + .0722 * v(0) > .58; };
 // Im Profil wählbar: Beispielfotos oder gezeichnete Kleidung (zeichnen.js)
 const gezeichnet = () => typeof S === "object" && !!S && S.bild === "gez";
 // Zeichnung statt Foto: für die ganze App, nur für dieses Teil (i.gez, beim Aufnehmen gewählt) oder selbst gestaltet

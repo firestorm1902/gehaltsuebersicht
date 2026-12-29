@@ -145,7 +145,7 @@ function teileListe(p, left, worn) {
   const order = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"], gross = c => c[0].toUpperCase() + c.slice(1), sh = shirtIn(p);
   return `<div class="sec teile"><h2>Die Teile im Detail</h2>${[...p].sort((a, b) => order.indexOf(TYPES[a.type].c) - order.indexOf(TYPES[b.type].c)).map(i => {
     const n = worn ? wearsLeft(i) : left(i), wo = [i === sh && "Unter dem Pulli", i.name && TYPES[i.type].n, i.brand, i.material].filter(Boolean).join(", ");
-    return `<button class="li" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="tx"><h3>${esc(i.name || TYPES[i.type].n)}</h3><span class="sm fa"><i style="background:${COLORS[i.color].x}"></i>${gross(i.color)}</span>${wo ? `<span class="mut sm">${esc(wo)}</span>` : ""}<span class="mut sm">${lastTxt(i)}${i.wears ? `, insgesamt ${i.wears}&#8209;mal` : ""}</span>${n === Infinity ? "" : `<span class="mut sm">${n > 0 ? `Noch ${n}&#8209;mal bis zur Wäsche` : worn ? "In der Wäsche" : "Vorher waschen"}</span>`}</span></button>`;
+    return `<button class="li" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="tx"><h3>${esc(i.name || TYPES[i.type].n)}</h3><span class="sm fa"><i style="background:${teilX(i)}"></i>${gross(i.color)}</span>${wo ? `<span class="mut sm">${esc(wo)}</span>` : ""}<span class="mut sm">${lastTxt(i)}${i.wears ? `, insgesamt ${i.wears}&#8209;mal` : ""}</span>${n === Infinity ? "" : `<span class="mut sm">${n > 0 ? `Noch ${n}&#8209;mal bis zur Wäsche` : worn ? "In der Wäsche" : "Vorher waschen"}</span>`}</span></button>`;
   }).join("")}</div>`;
 }
 // Haken „T-Shirt drunter“: nur bei einem Pulli und wenn etwas für drunter im Schrank ist
@@ -682,7 +682,7 @@ function itemSheet(id, from, side) {
   ${i.material ? factsHtml(i) : ""}
   ${oldItems().includes(i) ? `<div class="note">Seit über 6 Monaten nicht getragen.</div><button class="btn" data-a="keep" data-id="${i.id}">Trotzdem behalten</button>` : ""}
   <div class="field"><span id="artl">Art ändern</span><button type="button" class="artb" data-a="typen" data-id="${i.id}" aria-labelledby="artl artv"><span id="artv">${TYPES[i.type].n}</span>${ico("lupe")}</button></div>
-  <div class="field"><span id="farl">Farbe ändern</span><button type="button" class="artb" data-a="farbe" data-id="${i.id}" aria-labelledby="farl farv"><span id="farv" class="fa"><i style="background:${COLORS[i.color].x}"></i>${i.color[0].toUpperCase() + i.color.slice(1)}</span>${ico("farbe")}</button></div>
+  <div class="field"><span id="farl">Farbe ändern</span><button type="button" class="artb" data-a="farbe" data-id="${i.id}" aria-labelledby="farl farv"><span id="farv" class="fa"><i style="background:${teilX(i)}"></i>${i.color[0].toUpperCase() + i.color.slice(1)}</span>${ico("farbe")}</button></div>
   ${i.entwurf ? `<button class="btn" data-a="entwurf" data-id="${i.id}">Entwurf ändern</button>` : ""}
   ${HEMD.includes(i.type) && !i.entwurf ? `<div class="field"><span id="tasl">Brusttaschen</span><button type="button" class="artb" data-a="taschen" data-id="${i.id}" aria-labelledby="tasl tasv"><span id="tasv">${taschenTxt(i)}</span>${ico("tasche")}</button></div>` : ""}
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
@@ -736,6 +736,7 @@ function setType(id, t) {
   render(); itemSheet(id); $("[data-a=typen]").focus({preventScroll:true}); toast(`Art ist jetzt ${TYPES[t].n}`, () => { S = JSON.parse(old); save(); flip(render); });
 }
 // Vorschau in einer anderen Farbe. Selbst Gestaltetes behält seinen Entwurf.
+const teilX = i => farbX(i.photo ? i.color : ewFarbe(i));
 const farbBild = (i, color) => i.entwurf ? entwurfSvg(i.entwurf, color) : bildUrl(i.type, color);
 // ---------- Wäsche ----------
 // Waschmaschine: bis zu 7 Teile taumeln in der Trommel, beim Waschen dreht sie schnell
@@ -781,12 +782,12 @@ const TINT_TIP = "Muster und Aufdrucke in anderen Farben bleiben, wie sie sind."
 // foto = eigenes Foto mit einfärben. Sonst ändert sich nur die gespeicherte Farbe, bei Beispielbildern damit auch das Bild.
 function tintSheet(id, foto = true) {
   const i = byId(id); if (!i || foto && !i.photo) return;
-  sheet(foto ? "Foto einfärben" : "Farbe ändern", `<div class="stack" id="tn" style="gap:16px"></div>`, {onClose:tintEnd}); tn = {id, foto, col:foto ? null : i.color, hex:null, mode:"farben"}; drawTint();
+  sheet(foto ? "Foto einfärben" : "Farbe ändern", `<div class="stack" id="tn" style="gap:16px"></div>`, {onClose:tintEnd}); const genau = !!i.entwurf && !i.photo, e = genau && ewFarbe(i); tn = {id, foto, genau, col:foto ? null : i.color, hex:ewHex(e) ? e : null, mode:"farben"}; drawTint();
 }
 function drawTint() {
   const i = byId(tn.id), old = $("#tn .hero .pic"), keep = old && tn.foto, hell = keep ? old.classList.contains("hell") : isLight(i.photo ? i.color : tn.col), src = keep ? old.src : i.photo || farbBild(i, tn.col);
   $("#tn").innerHTML = `<div class="hero"><img class="pic${hell ? " hell" : ""}" src="${esc(src)}" alt="Vorschau"><canvas class="pic" id="tnlive" role="img" aria-label="Vorschau" hidden></canvas></div>${TINT_FULL}${chips(WAYS, tn.mode, "tnway")}${wayHtml()}
-  <p class="sm now" id="tnnow">${nowHtml()}</p>${i.photo ? `<div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="tnfoto"${tn.foto ? " checked" : ""}><span>Mein Foto mit einfärben</span></label><p class="sm mut">${tn.foto ? TINT_TIP : "Dein Foto bleibt, wie es ist. Nur die gespeicherte Farbe ändert sich."}</p></div>` : `<p class="sm mut">Beispielbilder gibt es in ${Object.keys(COLORS).length} Farben. unfld nimmt die ähnlichste.</p>`}
+  <p class="sm now" id="tnnow">${nowHtml()}</p>${i.photo ? `<div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="tnfoto"${tn.foto ? " checked" : ""}><span>Mein Foto mit einfärben</span></label><p class="sm mut">${tn.foto ? TINT_TIP : "Dein Foto bleibt, wie es ist. Nur die gespeicherte Farbe ändert sich."}</p></div>` : tn.genau ? "" : `<p class="sm mut">Beispielbilder gibt es in ${Object.keys(COLORS).length} Farben. unfld nimmt die ähnlichste.</p>`}
   <button class="btn main" data-a="tnsave"${tn.col ? "" : " disabled"}>Übernehmen</button><button class="btn" data-a="more" data-id="${i.id}">Lieber als weiteres Teil hinzufügen</button>`;
   if (tn.hex) { tn.shown = null; setHex(tn.hex); } wayStart();
 }
@@ -1027,13 +1028,13 @@ const A = {
     const t = stream?.getVideoTracks()[0], an = b.getAttribute("aria-pressed") !== "true"; if (!t) return;
     try { await t.applyConstraints({advanced:[{torch:an}]}); b.setAttribute("aria-pressed", an); buzz(8); } catch (e) { toast("Der Blitz lässt sich gerade nicht schalten."); }
   },
-  camhold() { stopCam(); buzz(20); tn.mode = "frei"; drawTint(); $("#mix").focus({preventScroll:true}); },
+  camhold() { stopCam(); buzz(20); if (!tn) { ew.weg = "frei"; ewZeigen(); return $("#mix").focus({preventScroll:true}); } tn.mode = "frei"; drawTint(); $("#mix").focus({preventScroll:true}); },
   tncol(b) { tn.hex = null; tn.col = b.dataset.v; drawTint(); $(`#tn [data-v="${tn.col}"]`).focus({preventScroll:true}); if (tn.foto) tintShow(byId(tn.id), tn.col); },
   async tnsave(b) {
     const me = tn, i = byId(tn.id), color = tn.col, want = tn.hex || color; if (!color || b.disabled) return; b.disabled = true; stopCam(); let o;
     if (!tn.foto) {
-      const id = i.id, old = JSON.stringify(S); if (color === i.color) return itemSheet(id); i.color = color; if (!save()) { S = JSON.parse(old); return drawTint(); }
-      render(); itemSheet(id); $("[data-a=farbe]").focus({preventScroll:true}); return toast(`Dein Teil ist jetzt ${color}`, () => { S = JSON.parse(old); save(); flip(render); });
+      const id = i.id, old = JSON.stringify(S); if (want === ewFarbe(i)) return itemSheet(id); i.color = color; if (i.entwurf) { i.entwurf = {...i.entwurf}; if (tn.genau && tn.hex) i.entwurf.hex = tn.hex; else delete i.entwurf.hex; } if (!save()) { S = JSON.parse(old); return drawTint(); }
+      render(); itemSheet(id); $("[data-a=farbe]").focus({preventScroll:true}); return toast(me.genau && me.hex ? "Dein Teil hat jetzt deine eigene Farbe" : `Dein Teil ist jetzt ${color}`, () => { S = JSON.parse(old); save(); flip(render); });
     }
     try { o = await tintBoth(i, want); } catch (e) { if (tn === me) drawTint(); return toast("Das Foto lässt sich gerade nicht einfärben."); }
     if (tn !== me) return; const old = JSON.stringify(S); Object.assign(i, o, {color}); if (!save()) { S = JSON.parse(old); return drawTint(); }
@@ -1068,6 +1069,7 @@ const A = {
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (i[k]) base[k] = i[k];
     if (i.max !== undefined) base.max = i.max;
     for (const k of ["muster", "print", "printb", "tasche", "entwurf"]) if (i[k]) base[k] = i[k];
+    if (base.entwurf?.hex) { base.entwurf = {...base.entwurf}; delete base.entwurf.hex; }
     // Erst einfärben, dann in einem Schritt speichern. Reicht der Platz nicht, bleibt alles beim Alten.
     let ph = {}; const me = mc;
     if (mc.foto) { mc.busy = true; b.disabled = true; b.textContent = "Wird eingefärbt"; try { for (const c of cols) { await new Promise(r => setTimeout(r)); if (mc !== me) return; ph[c] = await tintBoth(i, c); } } catch (e) { if (mc !== me) return; mc.busy = false; drawMore(); return toast("Dein Foto lässt sich nicht einfärben. Schalte „Mein Foto einfärben“ aus, dann klappt es ohne."); } if (mc !== me) return; mc.busy = false; const all = S.items; S.items = [...all, ...cols.map(color => ({...base, id:uid(), type:i.type, color, ...ph[color]}))]; const fits = save(); S.items = all; if (!fits) { save(); drawMore(); return; } }
@@ -1191,7 +1193,7 @@ document.addEventListener("invalid", e => shake(e.target), true);
 document.addEventListener("change", e => {
   const el = e.target, c = el.dataset.c;
   if (c === "file" && el.files[0]) gotFile(el.files[0]);
-  if (c === "pipfile" && el.files[0] && tn) { pipStart(el.files[0]); el.value = ""; }
+  if (c === "pipfile" && el.files[0] && fz()) { if (!tn) ew.pip = el.files[0]; pipStart(el.files[0]); el.value = ""; }
   if (c === "calfile" && el.files[0]) { gotCal(el.files[0]); el.value = ""; }
   if (c === "bkfile" && el.files[0]) { gotBackup(el.files[0]); el.value = ""; }
   if (el.matches(".tgl")) buzz(8);

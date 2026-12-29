@@ -87,7 +87,7 @@ function hinten(type) {
 // m = {muster:{src, k, g, a}, print:{src, x, y, w, a}, back:true, entwurf}, siehe muster.js und entwurf.js
 function drawnSvg(type, color, m) {
   const key = type + color + (m ? JSON.stringify(m) : ""); if (gezMemo.has(key)) return gezMemo.get(key); if (gezMemo.size > 400) gezMemo.clear();
-  const o = m?.entwurf ? entwurfTeile(m.entwurf, COLORS[color] ? color : "grau", m.back) : m?.back ? hinten(type) : ZEICH[type], mu = m?.muster, pr = m?.print, ta = m?.tasche && !m.back && taschenPfad(m.tasche), c = (COLORS[color] || COLORS.grau).x, n = parseInt(c.slice(1), 16), hell = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11, d = hell < 95;
+  const o = m?.entwurf ? entwurfTeile(m.entwurf, color, m.back) : m?.back ? hinten(type) : ZEICH[type], mu = m?.muster, pr = m?.print, ta = m?.tasche && !m.back && taschenPfad(m.tasche), c = farbX(color), n = parseInt(c.slice(1), 16), hell = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11, d = hell < 95;
   const rand = d ? mische(c, "#000000", .55) : mische(c, "#1d2528", hell > 200 ? .58 : .62), detail = d ? mische(c, "#ffffff", .36) : mische(c, "#1d2528", .46), schatten = d ? mische(c, "#000000", .3) : mische(c, "#26343f", hell > 200 ? .13 : .2), kragen = d ? mische(c, "#ffffff", .1) : mische(c, "#ffffff", hell > 225 ? .5 : .16), tief = mische(c, "#12181a", d ? .5 : .48), naht = o.nahtf ? o.nahtf : o.naht ? (hell > 200 ? "#c99a57" : "#dca765") : detail, id = "k" + type;
   const p = (x, attr) => x ? `<path d="${x}" ${attr}/>` : "", st = (col, w, more = "") => `fill="none" stroke="${col}" stroke-width="${w}"${more}`;
   const EXTRA = {

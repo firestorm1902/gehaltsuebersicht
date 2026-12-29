@@ -1,5 +1,5 @@
 // Freie Farbe beim Einfärben: mischen, mit der Pipette aus einem Foto holen oder live mit der Kamera messen.
-// Arbeitet auf tn (app.js): tn.hex ist die freie Farbe, tn.col die ähnlichste benannte Farbe, tn.mode der offene Weg.
+// Arbeitet auf tn (app.js): tn.hex ist die freie Farbe, tn.col die ähnlichste benannte Farbe, tn.mode der offene Weg. Beim Selbstgestalten (entwurf.js) steht dasselbe in ew.frei.
 const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
 const rgbHex = c => "#" + c.map(v => Math.min(255, Math.max(0, Math.round(v))).toString(16).padStart(2, "0")).join("");
 const hsvHex = ([h, s, v]) => { const f = n => { const k = (n + h / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); }; return rgbHex([f(5), f(3), f(1)]); };
@@ -13,20 +13,22 @@ const nameOf = hex => { const l = toLab(...hexRgb(hex)); return NAMED.reduce((a,
 const hexLight = hex => { const [r, g, b] = hexRgb(hex).map(v => (v / 255) ** 2.2); return .2126 * r + .7152 * g + .0722 * b > .58; };
 
 const WAYS = {farben:"Farben", frei:"Mischen", pipette:"Pipette", kamera:"Kamera"};
-const wayHtml = () => ({
+const fz = () => tn || ew?.frei; // wer gerade eine freie Farbe wählt
+const wayHtml = (mode = tn.mode) => ({
   farben:() => swatches("tncol", Object.keys(COLORS), tn.col && !tn.hex ? [tn.col] : []).replace("Farben, mehrere möglich", "Neue Farbe"),
   frei:() => `<div class="mix rub" id="mix" role="slider" tabindex="0" aria-label="Sättigung und Helligkeit, mit Pfeiltasten ändern" aria-valuemin="0" aria-valuemax="100"><i></i></div><label class="field">Farbton<input type="range" class="hue" min="0" max="359" data-c="hue"></label>`,
   pipette:() => `<div class="pip rub" id="pip" tabindex="0" role="application" aria-label="Foto, Farbe mit Pfeiltasten wählen"><div class="lupe" hidden><canvas width="88" height="88"></canvas></div></div><p class="sm mut">Fahr mit dem Finger über das Foto.</p><label class="btn">Anderes Foto wählen<input type="file" accept="image/*" data-c="pipfile" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="err" id="piperr" role="alert" hidden></p>`,
   kamera:() => `<div class="cam colcam"><video playsinline muted></video><div id="cammsg"><p>Kamera wird gestartet</p></div></div><p class="sm mut">Halte den Kreis auf den Stoff, am besten bei Tageslicht. Es wird nichts gespeichert oder verschickt.</p><button class="btn" data-a="camhold" disabled>Farbe festhalten</button>`
-})[tn.mode]();
-const nowHtml = () => tn.hex && !tn.foto ? `<i style="background:${tn.hex}"></i><span>Am ähnlichsten ist ${tn.col}</span>` : tn.hex ? `<i style="background:${tn.hex}"></i><span>Eigene Farbe, ähnlich wie ${tn.col}</span>` : `<span>${tn.col ? `Gewählt: ${tn.col}` : "Wähle die neue Farbe."}</span>`;
+})[mode]();
+const nowHtml = () => tn.hex && !tn.foto && !tn.genau ? `<i style="background:${tn.hex}"></i><span>Am ähnlichsten ist ${tn.col}</span>` : tn.hex ? `<i style="background:${tn.hex}"></i><span>Eigene Farbe, ähnlich wie ${tn.col}</span>` : `<span>${tn.col ? `Gewählt: ${tn.col}` : "Wähle die neue Farbe."}</span>`;
 function wayStart() {
-  if (tn.mode === "frei") mixStart(); if (tn.mode === "pipette") pipStart(); if (tn.mode === "kamera") meterStart();
+  const m = fz().mode; if (m === "frei") mixStart(); if (m === "pipette") pipStart(tn ? undefined : ew.pip); if (m === "kamera") meterStart();
 }
 // Neue freie Farbe: Text sofort, Vorschau höchstens einmal je Bild
 function setHex(hex) {
+  if (!tn) { if (ew?.frei) ewHexSetzen(ew.frei, hex); return; }
   tn.hex = hex; tn.col = nameOf(hex); $("#tnnow").innerHTML = nowHtml(); $("#tn [data-a=tnsave]").disabled = false; tintNo++;
-  if (!tn.foto) { const i = byId(tn.id), im = $("#tn .hero .pic"), src = farbBild(i, tn.col); if (!i.photo && im.getAttribute("src") !== src) { im.src = src; im.classList.toggle("hell", isLight(tn.col)); } return; }
+  if (!tn.foto) { const i = byId(tn.id), im = $("#tn .hero .pic"), an = tn.genau ? hex : tn.col, src = farbBild(i, an); if (!i.photo && im.getAttribute("src") !== src) { im.src = src; im.classList.toggle("hell", isLight(an)); } return; }
   if (tn.wait) return; const me = tn; me.wait = true; requestAnimationFrame(async () => { try { await liveShow(me); } catch (e) {} me.wait = false; if (tn === me && me.hex && me.shown !== me.hex) setHex(me.hex); });
 }
 // Kleine Fassung des Fotos, damit das Einfärben beim Ziehen mitkommt
@@ -40,7 +42,7 @@ async function liveShow(me) {
   me.shown = me.hex; cv.getContext("2d").putImageData(new ImageData(tint(p, me.hex), w, h), 0, 0); cv.hidden = false; const im = $("#tn .hero img"); im.hidden = true; for (const e of [cv, im]) e.classList.toggle("hell", hell); $("#tn .tfull").hidden = !p.full;
 }
 function mixStart() {
-  const box = $("#mix"), dot = box.firstChild, hue = $("#tn .hue"), c = tn.hsv = hexHsv(tn.hex || COLORS[tn.col || byId(tn.id).color].x), lim = v => Math.min(1, Math.max(0, v));
+  const box = $("#mix"), dot = box.firstChild, hue = $("#over .hue"), c = hexHsv(tn ? tn.hex || COLORS[tn.col || byId(tn.id).color].x : ew.frei.hex || ew.frei.start), lim = v => Math.min(1, Math.max(0, v));
   const show = () => { box.style.setProperty("--h", c[0]); dot.style.cssText = `left:${c[1] * 100}%;top:${(1 - c[2]) * 100}%;background:${hsvHex(c)}`; box.setAttribute("aria-valuenow", Math.round(c[1] * 100)); box.setAttribute("aria-valuetext", `Sättigung ${Math.round(c[1] * 100)} Prozent, Helligkeit ${Math.round(c[2] * 100)} Prozent`); };
   const set = () => { show(); setHex(hsvHex(c)); }, at = e => { const r = box.getBoundingClientRect(); c[1] = lim((e.clientX - r.left) / r.width); c[2] = lim(1 - (e.clientY - r.top) / r.height); set(); };
   let id = null; hue.value = Math.round(c[0]); show(); hue.oninput = () => { c[0] = +hue.value; set(); };
@@ -48,9 +50,9 @@ function mixStart() {
   box.onkeydown = e => { const d = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, 1], ArrowDown:[0, -1]}[e.key]; if (!d) return; e.preventDefault(); c[1] = lim(c[1] + d[0] * .03); c[2] = lim(c[2] + d[1] * .03); set(); };
 }
 async function pipStart(file) {
-  const me = tn, img = new Image(), url = file ? URL.createObjectURL(file) : byId(tn.id).photo || farbBild(byId(tn.id), byId(tn.id).color), er = $("#piperr"); er.hidden = true;
+  const me = fz(), img = new Image(), url = file ? URL.createObjectURL(file) : !tn ? me.bild : byId(tn.id).photo || farbBild(byId(tn.id), ewFarbe(byId(tn.id))), er = $("#piperr"); er.hidden = true;
   try { img.src = url; await img.decode(); } catch (e) { if (er.isConnected) { er.textContent = "Dieses Bild lässt sich nicht öffnen. Versuche ein anderes Foto."; er.hidden = false; } return; } finally { if (file) URL.revokeObjectURL(url); }
-  const box = $("#pip"); if (tn !== me || !box) return; const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas"), x = c.getContext("2d", {willReadFrequently:true}), w = c.width = Math.max(1, Math.round(img.naturalWidth * k)), h = c.height = Math.max(1, Math.round(img.naturalHeight * k)); x.drawImage(img, 0, 0, w, h);
+  const box = $("#pip"); if (fz() !== me || !box) return; const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas"), x = c.getContext("2d", {willReadFrequently:true}), w = c.width = Math.max(1, Math.round(img.naturalWidth * k)), h = c.height = Math.max(1, Math.round(img.naturalHeight * k)); x.drawImage(img, 0, 0, w, h);
   const old = box.querySelector(":scope>canvas"); if (old) old.remove(); box.prepend(c); const l = box.querySelector(".lupe"), lc = l.firstChild.getContext("2d"), pos = [w / 2, h / 2]; let id = null;
   const pick = () => {
     // Mittel aus 5 mal 5 Punkten, freigestellte Stellen zählen nicht
@@ -64,9 +66,9 @@ async function pipStart(file) {
   box.onkeydown = e => { const d = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1]}[e.key]; if (!d) return; e.preventDefault(); pos[0] = Math.min(w - 1, Math.max(0, pos[0] + d[0] * w / 40)); pos[1] = Math.min(h - 1, Math.max(0, pos[1] + d[1] * h / 40)); pick(); }; box.onblur = () => { l.hidden = true; };
 }
 async function meterStart() {
-  const vid = $("#tn video"), msg = t => { const m = $("#cammsg"); if (vid.isConnected && m) { m.innerHTML = t ? `<p>${esc(t)}</p>` : ""; m.hidden = !t; } };
+  const vid = $("#over .colcam video"), msg = t => { const m = $("#cammsg"); if (vid.isConnected && m) { m.innerHTML = t ? `<p>${esc(t)}</p>` : ""; m.hidden = !t; } };
   try {
-    const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}}); if (!vid.isConnected || !tn || tn.mode !== "kamera") return st.getTracks().forEach(t => t.stop());
+    const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}}); if (!vid.isConnected || fz()?.mode !== "kamera") return st.getTracks().forEach(t => t.stop());
     stopCam(); stream = st; vid.srcObject = st; await vid.play(); msg(""); blitz(vid);
   } catch (e) { return msg(e && e.name === "NotAllowedError" ? "Die Kamera ist gesperrt. Erlaube sie in den Browser-Einstellungen oder nimm die Pipette." : "Keine Kamera verfügbar. Nimm die Pipette mit einem Foto."); }
   const c = document.createElement("canvas"), x = c.getContext("2d", {willReadFrequently:true}); c.width = c.height = 16; let m = null;
@@ -75,7 +77,7 @@ async function meterStart() {
     if (vid.videoWidth) {
       // Nur die Mitte zählt. Sanft nachführen, sonst flackert die Farbe.
       const s = Math.min(vid.videoWidth, vid.videoHeight) * .12; x.drawImage(vid, (vid.videoWidth - s) / 2, (vid.videoHeight - s) / 2, s, s, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data, a = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) a[j] += d[i + j] / 256;
-      m = m ? m.map((v, j) => v + (a[j] - v) * .35) : a; const hex = rgbHex(m); if (hex !== tn.hex) setHex(hex); vid.parentNode.style.setProperty("--m", hex); $("#tn [data-a=camhold]").disabled = false;
+      m = m ? m.map((v, j) => v + (a[j] - v) * .35) : a; const hex = rgbHex(m); if (hex !== fz()?.hex) setHex(hex); vid.parentNode.style.setProperty("--m", hex); $("#over [data-a=camhold]").disabled = false;
     }
     setTimeout(tick, 120);
   })();
