@@ -232,7 +232,7 @@ const V = {
     const its = t.ids.map(byId).filter(Boolean), all = its.length + t.extra.length, done = its.filter(i => t.done.includes(i.id)).length + t.extra.filter(x => t.done.includes(x)).length;
     const chk = (k, l, im) => `<label class="chk"><input type="checkbox" data-c="pack" value="${esc(k)}"${t.done.includes(k) ? " checked" : ""}>${im || ""}<span>${esc(l)}</span></label>`;
     const pre = i => vorherWaschen(t, i);
-    return head() + `<h1>${esc(t.dest)}</h1><p class="mut" style="margin:4px 0 14px">${t.days} ${t.days === 1 ? "Tag" : "Tage"}, ${OCCS[t.occ][0]}${[...new Set(Object.values(t.occs || {}))].map(o => ` und ${OCCS[o][0]}`).join("")}, ${PACK_MODES[t.mode][0]}<br>${esc(t.wxTxt)}</p>
+    return head() + `<h1>${esc(t.dest)}</h1><p class="mut" style="margin:4px 0 12px">${t.days} ${t.days === 1 ? "Tag" : "Tage"}, ${OCCS[t.occ][0]}${[...new Set(Object.values(t.occs || {}))].map(o => ` und ${OCCS[o][0]}`).join("")}, ${PACK_MODES[t.mode][0]}</p>${reiseWx(t)}
     ${meter("pack", all ? done / all * 100 : 0, `${done} von ${all} gepackt`)}<p class="sm mut">${done} von ${all} gepackt</p>${its.length ? `<button class="link" data-a="kofferzeigen">Koffer ansehen</button>` : ""}
     <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-a="packedit">Reise ändern</button><button class="btn" data-a="packweg">Reise abbrechen</button></div>
     ${t.looks.length ? `<button class="btn" data-a="packneu" style="width:100%;margin-top:10px">${ico("kreislauf")}Outfits neu berechnen</button>` : ""}<button class="btn pdel" data-a="packdel" style="width:100%;margin-top:10px">Reise löschen</button>
@@ -975,21 +975,20 @@ const packForm = () => `<form data-f="pack" class="stack" style="gap:20px">
   <p class="err" role="alert" hidden></p><button class="btn main">Packliste ${S.pack ? "neu " : ""}erstellen</button></form>`;
 const readPack = f => { for (const k of ["dest", "start", "clim"]) pk[k] = f.elements[k].value.trim(); pk.days = Math.min(21, Math.max(1, parseInt(f.elements.days.value) || 1)); if (f.elements.drunter) pk.drunter = f.elements.drunter.checked; };
 async function makePack(f, err, ok) {
-  readPack(f); let days = null, txt;
+  readPack(f); let days = null, txt, tage = null;
   if (pk.clim === "auto") {
     let g; try { g = await geocode(pk.dest); } catch (e) { return err("Das Wetter ist gerade nicht erreichbar. Wähle beim Wetter Warm, Mild oder Kalt."); }
     if (!g) return err("Diesen Ort kennt der Wetterdienst nicht. Prüfe die Schreibweise oder wähle das Wetter selbst.");
     try { days = (await forecast(g.lat, g.lon)).filter(d => d.date >= pk.start).slice(0, pk.days); } catch (e) { return err("Das Wetter ist gerade nicht erreichbar. Wähle beim Wetter Warm, Mild oder Kalt."); }
     if (!days.length) return err("Für dieses Datum gibt es noch keine Vorhersage. Wähle beim Wetter Warm, Mild oder Kalt.");
-    const wet = days.filter(d => d.wet).length;
-    txt = `${g.city}: ${Math.round(Math.min(...days.map(d => d.min)))} bis ${Math.round(Math.max(...days.map(d => d.max)))} °C, ${wet ? wet + (wet === 1 ? " Regentag" : " Regentage") : "trocken"}${days.length < pk.days ? `. Vorhersage nur für ${days.length} ${days.length === 1 ? "Tag" : "Tage"}` : ""}`;
+    txt = reiseWxTxt(g.city, days, pk.days); tage = reiseTage(days, pk.start, pk.days);
   } else { const t = {warm:26, mild:16, kalt:3}[pk.clim]; days = [{temp:t, wet:false}]; txt = `Angenommen: um ${t} °C`; }
   const occs = Object.fromEntries(Object.entries(pk.occs).filter(([d, o]) => d < pk.days && o !== pk.occ)), wx = Array.from({length:pk.days}, (_, n) => { const d = days[Math.min(n, days.length - 1)]; return {temp:Math.round(d.temp * 10) / 10, wet:!!d.wet}; });
   const r = packTrip(S.items, {...pk, occs}, {today:today(), style:S.profile.style, weather:n => wx[n]});
   await ok(); shown.pack = 0; 
   // Beim Ändern bleiben Häkchen für alles, was weiter auf der Liste steht
   const alt = S.pack, plus = alt?.plus || [], eigen = (alt?.eigen || []).filter(x => !r.extra.includes(x)); r.ids = [...new Set([...r.ids, ...plus])]; r.extra = [...r.extra, ...eigen];
-  const neu = {...pk, plus, eigen, fest:{}, occs, wx, drunter:!!pk.drunter, ...r, wxTxt:txt, done:alt ? alt.done.filter(x => r.ids.includes(x) || r.extra.includes(x)) : []}, los = () => { S.pack = neu; S.packAlt = null; U.packEdit = false; pk.occs = {}; };
+  const neu = {...pk, plus, eigen, fest:{}, occs, wx, drunter:!!pk.drunter, ...r, wxTxt:txt, tage, tageAm:tage ? today() : "", done:alt ? alt.done.filter(x => r.ids.includes(x) || r.extra.includes(x)) : []}, los = () => { S.pack = neu; S.packAlt = null; U.packEdit = false; pk.occs = {}; };
   if (alt) change("Reise geändert", los); else { los(); save(); } if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
 }
 
@@ -1129,7 +1128,7 @@ const A = {
     sheet("Getragen zurücksetzen?", `<div class="stack"><div class="hero" style="height:170px">${foto(i)}</div><div class="note warn" role="alert"><b>${esc(itemName(i))}</b> steht danach wieder auf „0-mal getragen“${i.wears ? `. Bisher waren es ${i.wears}-mal` : ""}. Auch „Zuletzt getragen“ und die Zählung im Rückblick werden gelöscht.</div><p class="sm mut">Ob es sauber oder in der Wäsche ist, bleibt unverändert.</p><button class="btn weg" data-a="nullen" data-id="${i.id}">Ja, zurücksetzen</button><button class="btn" data-a="item" data-id="${i.id}">Abbrechen</button></div>`);
   },
   nullen(b) { const i = byId(b.dataset.id); buzz(8); closeSheet(); change(`${itemName(i)}: Getragen zurückgesetzt`, () => { i.wears = 0; i.last = null; i.ab = today(); }); render(); },
-  ...RUECKBLICK, gestern:() => gesternNehmen(), unter:unterWahl, tauschf:tauschFilter, ...STUHLA, ...KOFFERA, stuhlzeigen() { S.regal = "stuhl"; save(); go("schrank"); },
+  ...RUECKBLICK, gestern:() => gesternNehmen(), unter:unterWahl, tauschf:tauschFilter, ...STUHLA, ...KOFFERA, ...REISEWXA, stuhlzeigen() { S.regal = "stuhl"; save(); go("schrank"); },
   regal(b) { if (regalVor(b)) A.item(b); },
   lookas(b) { if ((S.look || "") === b.dataset.v) return; S.look = b.dataset.v; save(); U.unfold = true; render(); $(`#view [data-a=lookas][data-v="${S.look}"]`).focus({preventScroll:true}); if (S.look) $("#view .look").scrollIntoView({block:"start", behavior:calm() ? "auto" : "smooth"}); },
   tnway(b) { if (tn.mode === b.dataset.v) return; stopCam(); tn.mode = b.dataset.v; drawTint(); $(`#tn [data-a=tnway][data-v="${tn.mode}"]`).focus({preventScroll:true}); },
