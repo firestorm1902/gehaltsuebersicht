@@ -95,6 +95,7 @@ img.gar,.pic.hell{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2
 .wx+.wx{margin-top:-12px}.wx.cal{background:none;border:1px solid var(--line)}.wx b{font-weight:600}.wx span{flex:1;line-height:1.35}.wx small{display:block;color:var(--mut);font-size:13.500px}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:18px 0 12px}
 .days button{display:grid;justify-items:center;padding:7px 0;border-radius:12px;font-size:13px;line-height:1.35;color:var(--mut);min-height:52px;position:relative}
+.days .rt::after{content:"";position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--fir)}.days .rt[aria-pressed=true]::after{background:var(--on)}.rband>svg:last-child{width:20px;height:20px;stroke:var(--mut)}
 .days b{font-weight:600;font-size:15px;color:var(--ink)}
 .days [aria-pressed=true]{background:var(--fir);color:oklch(92.4% 0.015 152)}.days [aria-pressed=true] b{color:var(--on)}
 .look{background:var(--paper);border-radius:var(--r-look);padding:16px var(--p-look) 6px;margin:14px 0 16px}

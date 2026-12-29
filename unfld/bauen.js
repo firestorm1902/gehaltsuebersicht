@@ -55,7 +55,9 @@ function bauZeigen() {
 }
 function bauNehmen() {
   const me = bau, p = me && bauTeile(); if (!me || bauFehlt(p)) return;
-  const l = mitShirt(p); if (!drunterNicht(p, me.date, me.left) && oberIn(p)) S.drunter = me.drunter;
+  const l = mitShirt(p), rn = me.alt ? null : reiseOffen(me.date);
+  if (rn !== null) { change(`Dein Outfit für Reisetag ${rn + 1} steht`, () => tagSetzen(rn, l.map(i => i.id))); closeSheet(); U.unfold = true; return render(); }
+  if (!drunterNicht(p, me.date, me.left) && oberIn(p)) S.drunter = me.drunter;
   if (me.alt) {
     const g = gesternTag(), h = planFor(today()); let kt; change(() => "Für gestern vermerkt und heute wieder dran" + (kt ? `. ${kt}` : ""), () => { kt = ausKoffer(l, today()); for (const i of l) if (!i.last || i.last < g) { i.wears++; i.used = Math.min(999, (i.used || 0) + 1); i.last = g; } S.plans[g] = {occ:S.plans[g]?.occ || S.occ, idx:0, ids:l.map(i => i.id), worn:true}; S.plans[today()] = {occ:h.occ, idx:h.idx, ids:l.map(i => i.id)}; });
     closeSheet(); U.unfold = true; return render();

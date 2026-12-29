@@ -15,7 +15,7 @@ function reiseWxListe(t) {
 }
 // Selbst gewähltes Wetter („Mild, um 16 °C“) bleibt eine einfache Zeile
 const reiseWx = t => t.clim !== "auto" || !t.start ? `<p class="mut" style="margin:0 0 14px">${esc(t.wxTxt)}</p>` : `<div id="pwx"><button type="button" class="wx" data-a="pwx" aria-expanded="${!!U.pwx}" aria-controls="pwxl">${ico(/Regentag/.test(t.wxTxt) ? "rain" : "sun")}<span><b>${esc(t.wxTxt)}</b><small>Wetter für jeden Tag</small></span>${ico("chev")}</button><div id="pwxl" class="pwxl"${U.pwx ? "" : " inert"}><div>${reiseWxListe(t)}</div></div></div>`;
-function reiseWxNeu() { const e = $("#pwx"), f = e?.contains(document.activeElement); if (!e || !S.pack) return; e.outerHTML = reiseWx(S.pack); if (f) $("#pwx button").focus({preventScroll:true}); }
+function reiseWxNeu() { const h = $("#rwx"), hn = h && reiseN(festKey()); if (h && hn !== null) h.outerHTML = reiseWxTag(hn); const e = $("#pwx"), f = e?.contains(document.activeElement); if (!e || !S.pack) return; e.outerHTML = reiseWx(S.pack); if (f) $("#pwx button").focus({preventScroll:true}); }
 async function reiseWxLaden() {
   const t = S.pack, wer = x => x && [x.dest, x.start, x.days].join("|"), k = wer(t); if (U.pwxLos || t.tageAm === today()) return; U.pwxLos = true; U.pwxErr = false; reiseWxNeu();
   try {
