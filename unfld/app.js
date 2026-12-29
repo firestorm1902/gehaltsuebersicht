@@ -134,11 +134,11 @@ function layout(p, cls) {
 }
 // Teile im Schrank, gefiltert nach Kategorie und Suche. Beim Tippen wird nur dieser Teil neu gezeichnet.
 function hits() {
-  const q = (U.q || "").trim(), order = Object.keys(TYPES), all = q ? S.items.filter(i => finds(i, q)) : S.items, l = all.filter(i => U.cat === "alle" || TYPES[i.type].c === U.cat);
+  const q = (U.q || "").trim(), order = Object.keys(TYPES), all = q ? S.items.filter(i => finds(i, q)) : S.items, fach = all.filter(i => U.cat === "alle" || TYPES[i.type].c === U.cat), l = fach.filter(passtZu(U.cat, teilWahl(U.cat, fach)));
   l.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
   const say = q ? `<p class="mut sm" role="status" style="margin-top:14px">${l.length} ${l.length === 1 ? "Teil" : "Teile"} gefunden</p>` : "";
   if (!l.length && q) return `<div class="note" role="status" style="margin-top:16px">Nichts gefunden für „${esc(q)}“${U.cat === "alle" ? ". Such nach Art, Farbe, Name oder Marke." : ` bei ${CATS[U.cat]}.`}</div>${all.length ? `<button class="btn" data-a="findall" style="margin-top:12px">Im ganzen Schrank suchen (${all.length})</button>` : ""}`;
-  return say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${picSchrank(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${wearsLeft(i) ? lastTxt(i) : "In der Wäsche"}</small></span></button>`).join("")}</div>`;
+  return teilChips(U.cat, fach) + say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${picSchrank(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${wearsLeft(i) ? lastTxt(i) : "In der Wäsche"}</small></span></button>`).join("")}</div>`;
 }
 // Teile des Outfits einzeln mit Details, von oben nach unten
 function teileListe(p, left, worn) {
@@ -1021,6 +1021,7 @@ const A = {
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
+  unter:unterWahl,
   regal(b) { if (regalVor(b)) A.item(b); },
   lookas(b) { if ((S.look || "") === b.dataset.v) return; S.look = b.dataset.v; save(); U.unfold = true; render(); $(`#view [data-a=lookas][data-v="${S.look}"]`).focus({preventScroll:true}); if (S.look) $("#view .look").scrollIntoView({block:"start", behavior:calm() ? "auto" : "smooth"}); },
   tnway(b) { if (tn.mode === b.dataset.v) return; stopCam(); tn.mode = b.dataset.v; drawTint(); $(`#tn [data-a=tnway][data-v="${tn.mode}"]`).focus({preventScroll:true}); },
