@@ -105,8 +105,10 @@ details.more>summary:focus-visible{outline:2px solid var(--accent);outline-offse
 details.more>.note{margin-top:4px}
 .hero .hv{font:400 38px/1.1 var(--g-serif,inherit);letter-spacing:-0.02em;margin:2px 0 4px}
 .hero .hs{font-size:15px}.hero .hs b{font-weight:600}
-.subnav{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--grid);margin:0 0 14px;max-width:360px}
-.subnav button{flex:1;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--text2);font:600 14px var(--g-sans,inherit);padding:0 8px}
+.subnav{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--grid);margin:0 0 14px;max-width:520px;overflow-x:auto;scrollbar-width:none}
+.subnav button{flex:1 0 auto;white-space:nowrap;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--text2);font:600 14px var(--g-sans,inherit);padding:0 8px}
+.vpctl{display:flex;flex-wrap:wrap;gap:10px}.vpctl label{display:flex;flex-direction:column;gap:4px;font-size:13px}.vpctl input,.vpctl select{min-height:44px;width:9em}
+.vpt td{vertical-align:top}.vpt td small{display:block;margin-top:2px}.vpt select{margin-top:4px;max-width:15em;font-size:13px;min-height:40px}
 .subnav button[aria-pressed=true]{background:var(--surface);color:var(--g-acc);box-shadow:0 1px 3px rgb(0 0 0 / 0.12),inset 0 -2px 0 var(--g-acc)}
 .tf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.tf>div{min-width:0}@media(max-width:560px){.tf{grid-template-columns:1fr}}
 .tf h3{margin:0 0 4px;font:500 13px var(--g-sans,inherit);color:var(--text2)}
@@ -221,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.34.2";
+const VERSION = "1.35.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -783,8 +785,8 @@ function render(){
   if(current === "depot" && posKey) vPosition(v, posKey);
   else if(current === "ertraege" || current === "kosten"){
     if(current === "kosten"){ ekSub = "kosten"; current = "ertraege"; }
-    (ekSub === "kosten" ? vCosts : vIncome)(v, year);
-    v.insertAdjacentHTML("afterbegin", `<div class="subnav" role="group" aria-label="Erträge oder Kosten"><button type="button" data-ek="ertraege" aria-pressed="${ekSub === "ertraege"}">Dividenden & Zinsen</button><button type="button" data-ek="kosten" aria-pressed="${ekSub === "kosten"}">Gebühren & Steuern</button></div>`);
+    ({kosten:vCosts, vorab:vVorab}[ekSub] || vIncome)(v, year);
+    v.insertAdjacentHTML("afterbegin", `<div class="subnav fade-x" role="group" aria-label="Erträge, Kosten oder Vorabpauschale"><button type="button" data-ek="ertraege" aria-pressed="${ekSub === "ertraege"}">Erträge</button><button type="button" data-ek="kosten" aria-pressed="${ekSub === "kosten"}">Kosten & Steuern</button><button type="button" data-ek="vorab" aria-pressed="${ekSub === "vorab"}">Vorabpauschale</button></div>`);
     v.querySelector(".subnav").addEventListener("click", e => { const b = e.target.closest("button[data-ek]"); if(b && b.dataset.ek !== ekSub){ ekSub = b.dataset.ek; APPFX.haptic(8); render(); } });
   }
   else ({uebersicht:vOverview, einzahlungen:vDeposits, depot:vDepot, sparplaene:vPlans, buchungen:vBookings})[current](v, year);
@@ -930,6 +932,70 @@ function vCosts(v){
   <div class="card"><h2>Steuern</h2><div class="tablewrap fade-x"><table id="tTax"><tr><th>Datum</th><th>Art</th><th>Wertpapier / Typ</th><th class="n">Steuer</th></tr>
   ${taxRows.map(r=>{const t = r.tax || r.amount; return `<tr data-d="${r.date}" data-a="${Math.abs(t)}"><td>${r.date}</td><td>${KIND_LABEL[r.kind]}</td><td>${esc(r.name||r.type)}</td><td class="n ${cls(t)}">${fmtE(t)}</td></tr>`}).join("") || '<tr><td colspan="4" class="muted">Keine.</td></tr>'}</table></div></div>`;
   barChart($("#c1"), ys, [{name:"Gebühren", color:"var(--s1)", values:ys.map(y=>years[y].f)},{name:"Steuern", color:"var(--s2)", values:ys.map(y=>years[y].t)}]);
+}
+
+/* ================= Vorabpauschale (§ 18 InvStG) =================
+   Je Fonds und Anteil: Basisertrag = Rücknahmepreis zum Jahresbeginn × Basiszins × 70 %, höchstens die Wertsteigerung im Jahr
+   plus Ausschüttungen. Vorabpauschale = Basisertrag − Ausschüttungen (nicht negativ). Für im Jahr gekaufte Anteile je vollem
+   Monat vor dem Kaufmonat ein Zwölftel weniger. Steuerpflichtig nach Teilfreistellung; gilt am ersten Werktag des Folgejahres als zugeflossen. */
+const BASISZINS = {2018:0.87, 2019:0.52, 2020:0.07, 2021:-0.45, 2022:-0.05, 2023:2.55, 2024:2.29, 2025:2.53, 2026:3.20}; // % – BMF-Schreiben (2026: 13.1.2026)
+const VP_ART = [["aktien","Aktienfonds (30 % frei)",0.3],["misch","Mischfonds (15 % frei)",0.15],["sonst","Sonstiger Fonds, z. B. Anleihen (0 %)",0],["keine","Kein Fonds (ETC, Aktie) – keine VP",null]];
+const vpArt = (key, name) => localStorage.getItem("depot.vpArt." + key) || (/gold|silver|silber|physical|\bETC\b|commodit|bitcoin|crypto/i.test(name) ? "keine" : /bond|anleihe|treasury|govt|aggregate|corporate|\bcorp\b|money market|geldmarkt/i.test(name) ? "sonst" : "aktien");
+let vpYear = null;
+function vVorab(v){
+  const AN = analyse(STATE.rows.filter(r => !isAvdAcct(acctOf(r))), "alle"), rows = AN.all; // AVD ist steuerlich gefördert – keine Vorabpauschale
+  const nowY = new Date().getFullYear(), firstY = Math.min(...rows.filter(r => r.kind === "kauf").map(r => +r.date.slice(0, 4)), nowY);
+  const years = []; for(let y = Math.max(firstY, 2018); y <= nowY; y++) years.push(y);
+  if(!vpYear || !years.includes(vpYear)) vpYear = nowY;
+  const Y = vpYear, YS = String(Y), isNow = Y === nowY;
+  const bzSaved = localStorage.getItem("depot.vpBz." + Y), bz = BASISZINS[Y] != null ? BASISZINS[Y] : bzSaved !== null ? +bzSaved : null;
+  // Freibetrag: gespeichert, sonst aus der Freistellungs-App (Freistellungsauftrag Trade Republic im Zuflussjahr Y+1, noch frei)
+  let fsaAuto = null;
+  try{ const f = JSON.parse(localStorage.getItem("fsa_manager_data_v2") || "null"); const o = f && (f.orders || []).find(o => /trade\s*rep/i.test(o.bankName || "") && (o.year === Y + 1 || (o.validityType === "unlimited" && o.year <= Y + 1)));
+    if(o) fsaAuto = Math.max(0, (+o.amount || 0) - (o.year === Y + 1 ? (+o.usedAmount || 0) : 0)); }catch(e){}
+  const fsaSaved = localStorage.getItem("depot.vpFsa"), fsa = fsaSaved !== null ? +fsaSaved : (fsaAuto ?? 0);
+  const liveNow = {}; AN.holdings.forEach(h => { liveNow[h.key] = h.price; });
+  // Fonds mit Bestand im Jahr
+  const keys = [...new Set(rows.filter(r => ["kauf","einbuchung"].includes(r.kind) && r.date.slice(0, 4) <= YS && /FUND|ETF|ETC/i.test(r.assetClass || "FUND") && !/STOCK|CRYPTO|BOND/i.test(r.assetClass || "")).map(r => r.symbol || r.name))];
+  const out = [];
+  for(const key of keys){
+    const tr = rows.filter(r => (r.symbol || r.name) === key && ["kauf","verkauf","einbuchung","ausbuchung"].includes(r.kind) && r.date <= YS + "-12-31").sort((a, b) => a.date.localeCompare(b.date));
+    const lots = []; tr.forEach(r => { const q = Math.abs(r.shares) || 0; if(r.kind === "kauf" || r.kind === "einbuchung") lots.push({d: r.date, q}); else { let left = q; while(left > 1e-9 && lots.length){ const t = Math.min(left, lots[0].q); lots[0].q -= t; left -= t; if(lots[0].q <= 1e-9) lots.shift(); } } });
+    const nEnd = lots.reduce((a, l) => a + l.q, 0); if(nEnd <= 1e-6) continue;
+    const name = (rows.find(r => (r.symbol || r.name) === key && r.name) || {}).name || key, art = vpArt(key, name), tf = (VP_ART.find(a => a[0] === art) || [])[2];
+    const eff = lots.reduce((a, l) => a + l.q * (l.d.slice(0, 4) < YS ? 1 : (13 - +l.d.slice(5, 7)) / 12), 0);
+    const H = HISTPX && HISTPX[key];
+    let p0 = H ? pxAt(H, (Y - 1) + "-12-31", 12) : 0;
+    if(!(p0 > 0) && H){ const i = H.d.findIndex(d => d >= YS + "-01-01"); if(i >= 0 && H.d[i] <= YS + "-12-31") p0 = H.p[i]; } // erst im Jahr erstmals notiert/gekauft: erster Kurs des Jahres
+    const pEnd = isNow ? (liveNow[key] || (H ? pxAt(H, YS + "-12-31", 12) : 0)) : (H ? pxAt(H, YS + "-12-31", 12) : 0);
+    const divs = rows.filter(r => (r.symbol || r.name) === key && r.kind === "dividende" && r.date.startsWith(YS)).reduce((a, r) => a + r.amount - (r.tax || 0), 0), aus = divs / nEnd;
+    if(art === "keine" || tf == null){ out.push({key, name, art, none:true}); continue; }
+    if(!(p0 > 0) || !(pEnd > 0) || bz == null){ out.push({key, name, art, missing:true, nEnd}); continue; }
+    const basis = Math.max(0, Math.min(p0 * Math.max(0, bz) / 100 * 0.7, Math.max(0, pEnd - p0 + aus))), vpS = Math.max(0, basis - aus), vp = vpS * eff;
+    out.push({key, name, art, tf, nEnd, eff, p0, pEnd, aus, divs, v0: p0 * nEnd, gain: (pEnd - p0) * nEnd, vp, tax: vp * (1 - tf), capped: p0 * bz / 100 * 0.7 > pEnd - p0 + aus});
+  }
+  const calc = out.filter(o => o.vp != null), vpSum = calc.reduce((a, o) => a + o.vp, 0), taxable = calc.reduce((a, o) => a + o.tax, 0);
+  const afterFsa = Math.max(0, taxable - fsa), steuer = afterFsa * 0.26375, missing = out.filter(o => o.missing);
+  const fmtD = d => new Date(d).toLocaleDateString("de-DE");
+  v.innerHTML = `<div class="card"><h2>Vorabpauschale ${Y}</h2>
+    <div class="vpctl"><label class="muted">Steuerjahr <select id="vpYear">${years.slice().reverse().map(y => `<option${y === Y ? " selected" : ""}>${y}</option>`).join("")}</select></label>
+    <label class="muted">Basiszins % <input id="vpBz" type="number" step="0.01" inputmode="decimal" value="${bz ?? ""}" ${BASISZINS[Y] != null ? "disabled" : ""} placeholder="noch offen"></label>
+    <label class="muted">Freibetrag frei € <input id="vpFsa" type="number" step="1" min="0" inputmode="decimal" value="${Math.round(fsa * 100) / 100}"></label></div>
+    ${bz == null ? `<p class="pxwarn" role="status">${luIcon("triangle-alert")}<span>Der Basiszins für ${Y} wird erst Anfang Januar ${Y} vom Finanzministerium veröffentlicht – trag ihn oben ein, sobald er bekannt ist.</span></p>` : ""}
+    <div class="tiles" style="margin-top:12px">${tile("Vorabpauschale", fmtE(vpSum))}${tile("Steuerpflichtig", fmtE(taxable))}${tile("Nach Freibetrag", fmtE(afterFsa))}${tile("Steuer ca.", fmtE(steuer), steuer > 0 ? "neg" : "")}</div>
+    <p class="note" style="margin-top:10px">${steuer > 0 ? `Trade Republic bucht die Steuer Anfang Januar ${Y + 1} vom Verrechnungskonto ab – halte dort ca. <b>${fmtE(Math.ceil(steuer))}</b> bereit.` : vpSum > 0 ? `Dein Freibetrag deckt die Vorabpauschale – es fällt keine Steuer an, der Freibetrag wird aber um ${fmtE(taxable)} verbraucht.` : `Es fällt keine Vorabpauschale an${calc.length ? " (z. B. weil die Fonds im Jahr nicht gestiegen sind oder Ausschüttungen den Basisertrag decken)" : ""}.`}${isNow ? ` <b>Schätzung</b> mit dem aktuellen Kurs – endgültig zählt der letzte Kurs am 31.12.` : ""}</p></div>
+  ${out.length ? `<div class="card"><h2>Je Fonds</h2><div class="tablewrap fade-x"><table class="vpt"><tr><th>Fonds</th><th class="n">Wert 1.1.</th><th class="n">Zuwachs</th><th class="n">Vorab&shy;pauschale</th><th class="n">Steuer&shy;pflichtig</th></tr>
+  ${out.map(o => `<tr><td><b>${esc(o.name)}</b><br><select class="vpart" data-k="${esc(o.key)}" aria-label="Fondsart von ${esc(o.name)}">${VP_ART.map(([k, l]) => `<option value="${k}"${k === o.art ? " selected" : ""}>${l}</option>`).join("")}</select>${o.eff != null && o.eff < o.nEnd - 1e-6 ? `<small class="muted">Käufe in ${Y} anteilig: ${(o.eff / o.nEnd * 100).toFixed(0)} % der Anteile zählen</small>` : ""}${o.divs ? `<small class="muted">Ausschüttungen ${fmtE(o.divs)} abgezogen</small>` : ""}</td>
+    ${o.none ? `<td class="n muted" colspan="4">keine Vorabpauschale</td>` : o.missing ? `<td class="n muted" colspan="4">${bz == null ? "Basiszins fehlt" : "kein Kurs zum Jahresbeginn/-ende"}</td>` :
+    `<td class="n">${fmtE(o.v0, 0)}</td><td class="n ${cls(o.gain)}">${fmtE(o.gain, 0)}</td><td class="n">${fmtE(o.vp)}${o.capped ? `<br><small class="muted">gedeckelt</small>` : ""}</td><td class="n">${fmtE(o.tax)}</td>`}</tr>`).join("")}
+  </table></div>${missing.length ? `<p class="note">${missing.length} Fonds ohne Kurs zum Jahresbeginn oder -ende – dafür ist nichts eingerechnet.</p>` : ""}</div>` : `<div class="card"><p class="muted">Keine Fonds im Bestand ${Y}.</p></div>`}
+  <div class="card"><h2>So wird gerechnet</h2><p class="note">Je Anteil: <b>Basisertrag</b> = Kurs zum Jahresbeginn × Basiszins (${bz != null ? String(bz).replace(".", ",") + " %" : "–"}) × 70 %, höchstens die Wertsteigerung im Jahr plus Ausschüttungen. <b>Vorabpauschale</b> = Basisertrag − Ausschüttungen. Für Anteile, die du ${Y} gekauft hast, zählt je vollem Monat vor dem Kaufmonat ein Zwölftel weniger. Danach Teilfreistellung (Aktienfonds 30 %, Mischfonds 15 %), dein freier Sparerpauschbetrag und 26,375 % Abgeltungsteuer inkl. Soli – ohne Kirchensteuer. Die Vorabpauschale gilt als am ersten Werktag ${Y + 1} zugeflossen und wird beim späteren Verkauf vom Gewinn abgezogen, du zahlst also nicht doppelt. Verkaufte Anteile, Aktien, Krypto und ETCs (z. B. Gold) sind nicht betroffen, ebenso das Altersvorsorgedepot. „Wert 1.1.“ und „Zuwachs“ beziehen sich auf deine heutigen Anteile. Kurse: Tagesschlusskurse aus dem Kursverlauf (Handelsplatzkurs statt Rücknahmepreis – kleine Abweichungen möglich).</p></div>`;
+  v.querySelector("#vpYear").onchange = e => { vpYear = +e.target.value; render(); };
+  v.querySelector("#vpBz").onchange = e => { localStorage.setItem("depot.vpBz." + Y, e.target.value); render(); };
+  v.querySelector("#vpFsa").onchange = e => { if(e.target.value === "") localStorage.removeItem("depot.vpFsa"); else localStorage.setItem("depot.vpFsa", e.target.value); render(); };
+  v.querySelectorAll(".vpart").forEach(s => s.onchange = () => { localStorage.setItem("depot.vpArt." + s.dataset.k, s.value); render(); });
+  const before = histLoad, pl = loadPriceHistory(A.all);
+  if(pl !== before || !HISTPX) pl.then(() => { if(ekSub === "vorab" && current === "ertraege") render(); }); // Kursverlauf neu geladen → neu rechnen
 }
 
 // Positionen sortieren: Wert, Ertrag in €, Ertrag in %, Name. Nochmal tippen dreht die Reihenfolge um.
