@@ -30,7 +30,7 @@ const EWH = {
 const EWHSTART = {was:"hose", laenge:"lang", schnitt:"gerade", bund:"knopf", saum:"ohne", stoff:"denim", muster:"ohne", falte:"ohne", tasche:"jeans"}, EWHFARBE = {fb:"Bund", fs:"Hosenbein unten", fm:"Muster", fp:"Knopf", fo:"Kordel", ft:"Taschen", fn:"Nähte"};
 const ewHose = e => e?.was === "hose", ewFeld = e => ewHose(e) ? EWH : EW, ewFarben = e => ewHose(e) ? EWHFARBE : EWFARBE;
 // Passt der Entwurf noch zur Art? Eine Hose bleibt eine Hose, ein Oberteil ein Oberteil oder eine Jacke.
-const ewPasst = (e, type) => ewHose(e) ? TYPES[type].c === "bottom" && type !== "skirt" : ["top", "layer", "outer"].includes(TYPES[type].c);
+const ewPasst = (e, type) => ewHose(e) ? TYPES[type].c === "bottom" && type !== "dungarees" && !ROCK.includes(type) : ["top", "layer", "outer"].includes(TYPES[type].c);
 function hosenArt(e) {
   if (e.laenge === "kurz" || e.laenge === "knie") return "shorts";
   if (e.stoff === "cord") return "cords"; if (e.stoff === "denim") return "jeans";

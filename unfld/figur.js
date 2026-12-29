@@ -4,18 +4,21 @@ const FIG = [200, 470];
 const all = (t, l = 0, r = 1, b = 1) => [[[[l, t], [r, t], [r, b], [l, b]], 0]];
 const halves = (x, gap, t = 0) => [[[[0, t], [x, t], [x, 1], [0, 1]], -gap], [[[x, t], [1, t], [1, 1], [x, 1]], gap]];
 const vau = (l, tl, x, y, r, tr) => [[[[0, 0], [l, tl], [x, y], [r, tr], [1, 0], [1, 1], [0, 1]], 0]]; // offener Ausschnitt
+// Latzhose: zwischen den Trägern ausgespart, sonst läge der Rückenteil vor dem Hals
+const latz = (a, b, u) => [[[[0, 0], [a, 0], [a, .03], [b, u], [1 - b, u], [1 - a, .03], [1 - a, 0], [1, 0], [1, 1], [0, 1]], 0]];
 const SITZ = {
   tee:[.485, .13, 100, 80, 176, 164, all(.125)], tank:[.495, .1, 100, 92, 168, 156, all(0)], longsleeve:[.485, .13, 100, 79, 194, 188, all(.125)], sweatshirt:[.43, .1, 100, 80, 164, 170, all(0)], shirt:[.5, .15, 100, 78, 184, 190, all(.14)], sweater:[.49, .31, 100, 80, 226, 226, all(.29)], hoodie:[.49, .155, 100, 80, 176, 176, all(0)],
   ziphoodie:[.493, .155, 100, 80, 176, 184, halves(.493, 9)], cardigan:[.5, .06, 100, 78, 146, 168, halves(.5, 6, .04)], blazer:[.5, .03, 100, 76, 152, 160, vau(.4, .02, .48, .47, .59, .02)], denimjacket:[.535, .09, 100, 78, 176, 172, halves(.535, 9, .06)], raincoat:[.5, .13, 100, 78, 196, 190, all(0)], coat:[.475, .04, 100, 72, 196, 206, vau(.375, .07, .475, .29, .545, .04)],
   shortshirt:[.5, .15, 100, 78, 184, 190, all(.14)], wovenshirt:[.5, .15, 100, 78, 184, 190, all(.14)], halfzip:[.486, .13, 100, 80, 194, 188, all(0)], teddy:[.486, .13, 100, 80, 196, 188, all(0)], teddyjacket:[.486, .13, 100, 79, 204, 194, all(0)], wintercoat:[.486, .2, 100, 82, 206, 224, all(0)], pinstripe:[.5, .02, 100, 188, 152, 256, all(0)],
   puffer:[.48, .13, 100, 78, 158, 166, [[[[0, 0], [.42, 0], [.41, .16], [.39, .26], [.4, .36], [.405, .45], [.392, .58], [.365, .66], [.33, .715], [.33, 1], [0, 1]], 0], [[[1, 0], [.58, 0], [.6, .25], [.545, .33], [.522, .41], [.535, .47], [.555, .54], [.58, .62], [.612, .715], [.66, 1], [1, 1]], 0]]],
-  jeans:[.515, .02, 100, 188, 196, 256, all(0)], cords:[.485, .02, 100, 188, 196, 256, all(0)], chinos:[.5, .02, 100, 188, 152, 256, all(0)], joggers:[.5, .02, 100, 188, 196, 256, all(0)], shorts:[.5, .12, 100, 188, 134, 132, all(0)], "shorts-m":[.51, .02, 100, 188, 112, 152, all(0)], skirt:[.515, .08, 100, 188, 172, 160, all(0)],
+  jeans:[.515, .02, 100, 188, 196, 256, all(0)], cords:[.485, .02, 100, 188, 196, 256, all(0)], chinos:[.5, .02, 100, 188, 152, 256, all(0)], joggers:[.5, .02, 100, 188, 196, 256, all(0)], shorts:[.5, .12, 100, 188, 134, 132, all(0)], "shorts-m":[.51, .02, 100, 188, 112, 152, all(0)], skirt:[.515, .08, 100, 188, 172, 160, all(0)], dungarees:[.5, .34, 100, 188, 280, 366, latz(.461, .441, .138)], denimskirt:[.5, .165, 100, 188, 224, 205, all(0)], cordskirt:[.5, .165, 100, 188, 224, 205, all(0)],
   dress:[.485, .1, 100, 82, 246, 246, all(.09)],
   scarf:[.42, .5, 100, 90, 78, 78, all(0)], beanie:[.5, .97, 100, 40, 54, 41, all(0)], bag:[.55, .1, 160, 256, 78, 78, all(0)]
 };
 // Eigene Fotos: Rahmen je Bereich [links, oben, rechts, unten]
-const RAHMEN = {top:[42, 76, 158, 222], layer:[38, 74, 162, 228], outer:[36, 72, 164, 238], dress:[48, 80, 152, 304], bottom:[58, 186, 142, 440], shorts:[56, 186, 144, 318], skirt:[52, 186, 148, 320], shoes:[52, 412, 148, 462], scarf:[62, 70, 138, 150], beanie:[70, 2, 130, 36], bag:[132, 250, 190, 326]};
-const LAGE = {shoes:1, bottom:2, dress:3, top:4, layer:5, outer:6, acc:7};
+const RAHMEN = {top:[42, 76, 158, 222], layer:[38, 74, 162, 228], outer:[36, 72, 164, 238], dress:[48, 80, 152, 304], bottom:[58, 186, 142, 440], shorts:[56, 186, 144, 318], skirt:[52, 186, 148, 320], denimskirt:[52, 186, 148, 320], cordskirt:[52, 186, 148, 320], dungarees:[54, 76, 146, 440], shoes:[52, 412, 148, 462], scarf:[62, 70, 138, 150], beanie:[70, 2, 130, 36], bag:[132, 250, 190, 326]};
+// Der Latz liegt über dem Oberteil, aber unter Jacken
+const LAGE = {shoes:1, bottom:2, dress:3, top:4, latz:5, layer:6, outer:7, acc:8}, ebene = i => LAGE[i.type === "dungarees" ? "latz" : TYPES[i.type].c];
 // Schuhe stehen einzeln unter den Hosenbeinen. Je Foto: ein oder zwei Umrisse, Drehung in Grad, Höhe oder Breite an der Figur.
 // Ein einzelner Umriss wird für den anderen Fuß gespiegelt.
 const QUAD = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -26,13 +29,13 @@ const SCHUH = {
   sandal:{p:[[[0, 0], [.42, 0], [.42, .5], [.514, .54], [.5, .8], [.45, 1], [0, 1]], [[.55, 0], [1, 0], [1, 1], [.53, 1], [.52, .8], [.514, .54], [.55, .5]]], r:0, h:60}
 };
 // Mitte der Hosenbeine unten, ohne lange Hose die der Füße
-const SAUM = {jeans:[57, 134], cords:[66, 143], chinos:[83, 133], pinstripe:[83, 133], joggers:[83, 127]};
+const SAUM = {jeans:[57, 134], dungarees:[57, 134], cords:[66, 143], chinos:[83, 133], pinstripe:[83, 133], joggers:[83, 127]};
 // Dieselben Angaben für die Zeichnungen (zeichnen.js)
 const LSG = [.5, .17, 100, 80, 176, 186, all(0)], KURZG = [.5, .19, 100, 80, 172, 190, all(0)], SITZG = {
   shortshirt:KURZG, wovenshirt:KURZG, halfzip:LSG, teddy:LSG, teddyjacket:[.5, .17, 100, 78, 186, 196, all(0)], wintercoat:[.5, .13, 100, 76, 188, 232, all(0)], pinstripe:[.5, .07, 100, 186, 190, 284, all(0)],
   tee:[.5, .19, 100, 80, 172, 190, all(0)], tank:[.5, .2, 100, 95, 136, 168, all(0)], longsleeve:LSG, shirt:LSG, sweater:LSG, sweatshirt:LSG, hoodie:[.5, .22, 100, 80, 180, 192, all(0)],
   ziphoodie:[.5, .22, 100, 80, 186, 198, halves(.5, 7)], cardigan:[.5, .17, 100, 79, 182, 192, vau(.37, .13, .5, .455, .63, .13)], blazer:[.5, .17, 100, 78, 182, 200, vau(.42, .12, .5, .565, .58, .12)], denimjacket:[.5, .17, 100, 78, 182, 196, halves(.5, 8)], raincoat:[.5, .19, 100, 78, 188, 226, all(0)], coat:[.5, .13, 100, 76, 188, 232, vau(.43, .08, .5, .45, .57, .08)], puffer:[.5, .18, 100, 78, 186, 196, halves(.5, 8)],
-  jeans:[.5, .07, 100, 186, 186, 284, all(0)], cords:[.5, .07, 100, 186, 186, 284, all(0)], chinos:[.5, .07, 100, 186, 190, 284, all(0)], joggers:[.5, .08, 100, 186, 180, 314, all(0)], shorts:[.5, .18, 100, 186, 174, 206, all(0)], skirt:[.5, .14, 100, 186, 216, 184, all(0)], dress:[.5, .1, 100, 84, 186, 254, all(0)],
+  jeans:[.5, .07, 100, 186, 186, 284, all(0)], cords:[.5, .07, 100, 186, 186, 284, all(0)], chinos:[.5, .07, 100, 186, 190, 284, all(0)], joggers:[.5, .08, 100, 186, 180, 314, all(0)], shorts:[.5, .18, 100, 186, 174, 206, all(0)], skirt:[.5, .14, 100, 186, 216, 184, all(0)], dungarees:[.5, .33, 100, 186, 264, 408, latz(.457, .457, .143)], denimskirt:[.5, .16, 100, 186, 230, 205, all(0)], cordskirt:[.5, .16, 100, 186, 230, 205, all(0)], dress:[.5, .1, 100, 84, 186, 254, all(0)],
   scarf:[.5, .26, 100, 88, 100, 92, all(0)], beanie:[.5, .87, 100, 38, 74, 58, all(0)], bag:[.5, .12, 162, 252, 70, 84, all(0)]
 };
 const eck = (l, t, r, b) => [[[l, t], [r, t], [r, b], [l, b]]];
@@ -40,7 +43,7 @@ const SCHUHG = {sneaker:{p:eck(.05, .29, .96, .85), r:0, w:50, flip:true}, boots
 // Selbst gestaltet: eine Form für alle, Durchgeknöpftes steht offen
 const ewSitz = i => ewHose(i.entwurf) ? [.5, .07, 100, 186, 186, 284, all(0)] : /^(zip|knoepfe)$/.test(i.entwurf.zu) ? [.5, .17, 100, 79, 182, 192, halves(.5, 7)] : LSG;
 const ewNur = i => ewHose(i.entwurf) && !i.photo;
-const SAUMG = {jeans:[67, 133], cords:[67, 133], chinos:[67, 132], pinstripe:[67, 132], joggers:[70, 130]};
+const SAUMG = {jeans:[67, 133], dungarees:[67, 133], cords:[67, 133], chinos:[67, 132], pinstripe:[67, 132], joggers:[70, 130]};
 const HAUT = "#ddd0bf", SCHATTEN = "#cbbba6";
 const RUMPF = `<path d="M91 62V79C88 84 72 85 66 90C58 95 56 106 54 124L44 186C42 204 40 222 39 240C38 250 38 262 43 264C49 265 51 254 52 243L62 186L70 142C71 166 70 186 68 206L66 232C78 246 92 250 100 254C108 250 122 246 134 232L132 206C130 186 129 166 130 142L138 186L148 243C149 254 151 265 157 264C162 262 162 250 161 240C160 222 158 204 156 186L146 124C144 106 142 95 134 90C128 85 112 84 109 79V62Z" fill="${HAUT}"/>`;
 const BEINE = `<path d="M66 226C64 250 69 274 74 306C78 330 76 352 78 378L82 432C80 444 72 452 74 457C78 461 92 460 95 452C97 440 96 424 97 408L100 250L103 408C104 424 103 440 105 452C108 460 122 461 126 457C128 452 120 444 118 432L122 378C124 352 122 330 126 306C131 274 136 250 134 226Z" fill="${HAUT}"/>`;
@@ -92,11 +95,11 @@ function schuhe(i, n, img, a, d, fuss) {
 }
 const figKey = i => i.type === "shorts" && /shorts-m-/.test(photoUrl(i.type, i.color)) ? "shorts-m" : i.type;
 // Ein Stück Foto an der Figur: x, y, w, h = Lage des ganzen Fotos
-const figBtn = (i, n, x, y, w, h, poly, img, extra = "", z = LAGE[TYPES[i.type].c], first = true) => `<button data-a="piece" data-id="${i.id}"${first ? "" : ' tabindex="-1" aria-hidden="true"'} aria-label="${esc(itemName(i))}, tauschen oder ansehen" style="--i:${n};left:${pc(x, 0)};top:${pc(y, 1)};width:${pc(w, 0)};height:${pc(h, 1)};z-index:${z};${poly ? `clip-path:polygon(${poly.map(p => `${(p[0] * 100).toFixed(1)}% ${(p[1] * 100).toFixed(1)}%`).join(",")});` : ""}${extra}">${img}</button>`;
+const figBtn = (i, n, x, y, w, h, poly, img, extra = "", z = ebene(i), first = true) => `<button data-a="piece" data-id="${i.id}"${first ? "" : ' tabindex="-1" aria-hidden="true"'} aria-label="${esc(itemName(i))}, tauschen oder ansehen" style="--i:${n};left:${pc(x, 0)};top:${pc(y, 1)};width:${pc(w, 0)};height:${pc(h, 1)};z-index:${z};${poly ? `clip-path:polygon(${poly.map(p => `${(p[0] * 100).toFixed(1)}% ${(p[1] * 100).toFixed(1)}%`).join(",")});` : ""}${extra}">${img}</button>`;
 // Unter einer Jacke zählt nur der Rumpf, sonst schauen Ärmel seitlich heraus. Unterhalb der Hüfte bleibt alles breit (Kleid).
 const schmal = (i, poly, x, y, w, h) => { const lo = (66 - x) / w, hi = (134 - x) / w, hip = (214 - y) / h, c = v => Math.min(hi, Math.max(lo, v)), [a, b, d, e] = poly; return i.type !== "dress" ? poly.map(p => [c(p[0]), p[1]]) : [[c(a[0]), a[1]], [c(b[0]), b[1]], [c(d[0]), hip], [d[0], hip], d, e, [e[0], hip], [c(e[0]), hip]]; };
 function figStock(i, n, unter, fuss) {
-  const img = bild({...i, photo:null}), z = i.type === "beanie" ? 9 : i.type === "scarf" ? 8 : undefined;
+  const img = bild({...i, photo:null}), z = i.type === "beanie" ? 10 : i.type === "scarf" ? 9 : undefined;
   const gez = alsGez(i), sch = (gez ? SCHUHG : SCHUH)[i.type]; if (sch) return schuhe(i, n, img, 1, sch, fuss);
   const [ax, ay, X, Y, w, h, parts] = i.entwurf ? ewSitz(i) : gez ? SITZG[i.type] : SITZ[figKey(i)]; return parts.map(([poly, dx], k) => figBtn(i, n, X - ax * w + dx, Y - ay * h, w, h, unter ? schmal(i, poly, X - ax * w + dx, Y - ay * h, w, h) : poly, img, "", z, !k)).join("");
 }
@@ -109,16 +112,16 @@ function ownBox(i, f, fuss) {
 function figOwn(i, n, f, unter, fuss) {
   if (f.s) return schuhe(i, n, `<img class="pic" src="${esc(alsGez(i) ? bildJetzt(i) : i.photo)}" alt="">`, f.a, f.s, fuss);
   const [x, y, w, h] = ownBox(i, f, fuss);
-  const poly = [[f.l, f.t], [f.r, f.t], [f.r, f.b], [f.l, f.b]]; return figBtn(i, n, x, y, w, h, unter ? schmal(i, poly, x, y, w, h) : poly, `<img class="pic" src="${esc(alsGez(i) ? bildJetzt(i) : i.photo)}" alt="">`, "", i.type === "beanie" ? 9 : i.type === "scarf" ? 8 : undefined);
+  const poly = [[f.l, f.t], [f.r, f.t], [f.r, f.b], [f.l, f.b]]; return figBtn(i, n, x, y, w, h, unter ? schmal(i, poly, x, y, w, h) : poly, `<img class="pic" src="${esc(alsGez(i) ? bildJetzt(i) : i.photo)}" alt="">`, "", i.type === "beanie" ? 10 : i.type === "scarf" ? 9 : undefined);
 }
 function figure(p, cls) {
   p = ohneShirt(p); // steckt unsichtbar unter dem Pulli
   // Gezeichnet: abgezeichnete Fotos behalten Lage und Maße des Fotos. Bis sie fertig sind, steht die Standardzeichnung da.
   const eigen = i => i.photo && !(alsGez(i) && i.vorlage), offen = p.filter(i => alsGez(i) && eigen(i) && !abFertig(i));
-  const l = p.map(i => eigen(i) && !offen.includes(i) && !(alsGez(i) && !bildJetzt(i)) ? i : {...i, photo:null}).sort((a, b) => LAGE[TYPES[a.type].c] - LAGE[TYPES[b.type].c]), wait = offen.length > 0 || l.some(i => i.photo && !FLAECHE.has(i.photo));
+  const l = p.map(i => eigen(i) && !offen.includes(i) && !(alsGez(i) && !bildJetzt(i)) ? i : {...i, photo:null}).sort((a, b) => ebene(a) - ebene(b)), wait = offen.length > 0 || l.some(i => i.photo && !FLAECHE.has(i.photo));
   if (wait) Promise.all(p.filter(eigen).flatMap(i => [messen(i.photo, TYPES[i.type].c), alsGez(i) ? abHolen(i) : 0])).then(() => { const e = document.querySelector(".fig.wait"); if (e) e.outerHTML = figure(p, cls); });
-  const has = c => l.some(i => TYPES[i.type].c === c), kurz = !l.some(i => TYPES[i.type].c === "bottom" && i.type !== "shorts" && i.type !== "skirt" && !(ewNur(i) && i.entwurf.laenge !== "lang")), sh = has("shoes");
-  const beine = kurz || !sh ? `<svg viewBox="0 0 200 470" aria-hidden="true" style="clip-path:inset(${kurz ? 0 : 91}% 0 ${sh ? 8 : 0}% 0)">${BEINE}</svg>` : "", unter = i => { const z = LAGE[TYPES[i.type].c]; return z >= 3 && z <= 5 && l.some(x => { const y = LAGE[TYPES[x.type].c]; return y > z && y < 7; }); };
+  const has = c => l.some(i => TYPES[i.type].c === c), kurz = !l.some(i => TYPES[i.type].c === "bottom" && i.type !== "shorts" && !ROCK.includes(i.type) && !(ewNur(i) && i.entwurf.laenge !== "lang")), sh = has("shoes");
+  const beine = kurz || !sh ? `<svg viewBox="0 0 200 470" aria-hidden="true" style="clip-path:inset(${kurz ? 0 : 91}% 0 ${sh ? 8 : 0}% 0)">${BEINE}</svg>` : "", unter = i => ["dress", "top", "layer"].includes(TYPES[i.type].c) && l.some(x => ebene(x) > ebene(i) && ["layer", "outer"].includes(TYPES[x.type].c));
   const hose = l.find(i => TYPES[i.type].c === "bottom"), hf = hose && hose.photo && FLAECHE.get(hose.photo); let fuss = !kurz && ewNur(hose) ? hosenFuss(hose.entwurf) : !kurz && (alsGez(hose) ? SAUMG : SAUM)[hose.type] || [85, 115];
   if (!kurz && hf && hf.saum) { const [x, , w] = ownBox(hose, hf), q = hf.saum.map(v => x + v * w); fuss = q[1] - q[0] > 24 ? q : [82, 118]; }
   const raw = l.some(i => i.photo && FLAECHE.get(i.photo) === null);

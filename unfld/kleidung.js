@@ -26,9 +26,12 @@ const TYPES = {
   chinos:    {n:"Stoffhose",      c:"bottom", w:1.4, f:3.3, p:18},
   pinstripe: {n:"Nadelstreifenhose", c:"bottom", w:1.4, f:3.5, p:20},
   cords:     {n:"Cordhose",       c:"bottom", w:1.9, f:2.7, p:22},
+  dungarees: {n:"Latzhose",       c:"bottom", w:1.8, f:1.7, p:26},
   joggers:   {n:"Jogginghose",    c:"bottom", w:1.6, f:1,   p:14},
   shorts:    {n:"Shorts",         c:"bottom", w:.4,  f:1.7, p:12},
   skirt:     {n:"Rock",           c:"bottom", w:.8,  f:3,   p:15},
+  denimskirt:{n:"Jeansrock",      c:"bottom", w:.9,  f:2.2, p:18},
+  cordskirt: {n:"Cordrock",       c:"bottom", w:1.1, f:2.7, p:18},
   dress:     {n:"Kleid",          c:"dress",  w:1.6, f:3.2, p:24},
   sneaker:   {n:"Sneaker",        c:"shoes",  w:.6,  f:2,   p:30},
   boots:     {n:"Boots",          c:"shoes",  w:1.2, f:2.7, p:38},
@@ -55,7 +58,7 @@ const DECK = [
   ["sweater",["grau","navy","beige","grün"]], ["shirt",["weiß","hellblau","navy"]], ["blazer",["navy","schwarz","beige"]],
   ["hoodie",["grau","schwarz","salbei"]], ["sweatshirt",["grau","schwarz","dunkelgrün"]], ["ziphoodie",["grau","schwarz","navy"]], ["chinos",["beige","schwarz","navy"]], ["cords",["braun","beige","oliv"]], ["coat",["beige","schwarz","grau"]],
   ["boots",["schwarz","braun"]], ["longsleeve",["schwarz","weiß","rot"]], ["dress",["schwarz","grün","terrakotta"]],
-  ["skirt",["schwarz","beige","denim"]], ["cardigan",["beige","grau","rosa"]], ["raincoat",["gelb","navy","grün"]],
+  ["skirt",["schwarz","beige","denim"]], ["denimskirt",["denim","navy","schwarz"]], ["cordskirt",["braun","bordeaux","camel"]], ["dungarees",["denim","navy","schwarz"]], ["cardigan",["beige","grau","rosa"]], ["raincoat",["gelb","navy","grün"]],
   ["denimjacket",["denim","schwarz"]], ["puffer",["schwarz","grün","beige"]], ["loafer",["schwarz","braun"]],
   ["joggers",["grau","schwarz"]], ["tank",["weiß","schwarz"]], ["shorts",["beige","denim","schwarz"]],
   ["shortshirt",["weiß","hellblau","navy"]], ["halfzip",["navy","grau","creme"]], ["pinstripe",["navy","anthrazit","schwarz"]],
@@ -64,8 +67,9 @@ const DECK = [
 ];
 // Für wen: Herren ohne Kleid und Rock, Damen mit beidem weiter vorn. Leer = alles.
 const GENDERS = {alle:"Alles", w:"Damen", m:"Herren"};
-const forGender = (type, g) => g !== "m" || type !== "dress" && type !== "skirt";
-const deckFor = g => { const l = DECK.filter(c => forGender(c[0], g)); return g === "w" ? [...l.slice(0, 2), ...l.filter(c => c[0] === "dress" || c[0] === "skirt"), ...l.slice(2).filter(c => c[0] !== "dress" && c[0] !== "skirt")] : l; };
+const ROCK = ["skirt", "denimskirt", "cordskirt"], damen = type => type === "dress" || ROCK.includes(type);
+const forGender = (type, g) => g !== "m" || !damen(type);
+const deckFor = g => { const l = DECK.filter(c => forGender(c[0], g)); return g === "w" ? [...l.slice(0, 2), ...l.filter(c => damen(c[0])), ...l.slice(2).filter(c => !damen(c[0]))] : l; };
 const cardName = (type, g) => type === "shirt" && g === "m" ? "Hemd" : type === "shirt" && g === "w" ? "Bluse / Hemd" : TYPES[type].n;
 // Demo-Produktpässe (Marken und Angaben sind erfunden)
 const DPP = {
