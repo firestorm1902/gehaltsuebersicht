@@ -3,7 +3,7 @@
 const BAU = ["top", "bottom", "dress", "layer", "outer", "shoes", "acc"], OBEN = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"];
 let bau = null; // {day, date, ids:Set, ctx, zug}
 // Das T-Shirt drunter läuft als Haken mit, damit ein Oberteil weiterhin das andere ersetzt
-const bauShirt = p => { if (!bau.drunter || !pulliIn(p)) return null; const s = byId(bau.shirt); return s && !p.includes(s) ? s : shirtFuer(p, bau.date, S.items.filter(i => bau.left(i) > 0)); };
+const bauShirt = p => { if (!bau.drunter || drunterNicht(p, bau.date, bau.left)) return null; const s = byId(bau.shirt); return s && shirtIn([...p, s]) === s ? s : shirtFuer(p, bau.date, S.items.filter(i => bau.left(i) > 0)); };
 const mitShirt = p => { const s = bauShirt(p); return s ? [...p, s] : p; };
 const bauTeile = () => [...bau.ids].map(byId).filter(Boolean).sort((a, b) => OBEN.indexOf(TYPES[a.type].c) - OBEN.indexOf(TYPES[b.type].c));
 // Tippt man ein Teil an, ersetzt es das an derselben Stelle. Kleid und Ober-/Unterteil schließen sich aus, Extras zählen je Art.
@@ -37,7 +37,7 @@ function gesternNehmen() {
 }
 // alt = Teile von gestern, sonst geht es um den gewählten Tag
 function bauSheet(alt) {
-  const date = addDays(today(), U.day), heute = lookFor(date), {ctx} = heute, p = alt || heute.p, left = alt ? () => 1 : heute.left, me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && pulliIn(p) ? !!shirtIn(p) : S.drunter, zug:0, alt:!!alt};
+  const date = addDays(today(), U.day), heute = lookFor(date), {ctx} = heute, p = alt || heute.p, left = alt ? () => 1 : heute.left, me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && drunterNicht(p, date, left) === "" ? !!shirtIn(p) : S.drunter, zug:0, alt:!!alt};
   const tag = U.day ? new Date(date + "T12:00").toLocaleDateString("de-DE", {weekday:"long"}) : "heute", art = Object.keys(TYPES), col = Object.keys(COLORS);
   // Gewähltes zuerst, dann Sauberes, dann nach Art und Farbe
   const rang = i => (me.ids.has(i.id) ? 0 : left(i) > 0 ? 1 : 2) * 1e6 + art.indexOf(i.type) * 1000 + col.indexOf(i.color);
@@ -49,7 +49,7 @@ async function bauZeigen() {
   const me = bau, r = $("#bau"); if (!me || !r) return; const p = bauTeile(), nr = ++me.zug, los = bauFehlt(p);
   r.querySelectorAll("[data-a=bauset]").forEach(b => b.setAttribute("aria-pressed", me.ids.has(b.dataset.id)));
   r.querySelector(".tipps>div").innerHTML = (me.alt ? [los ? los + "." : "Wird für gestern als getragen vermerkt."] : bauTipps(mitShirt(p), me.ctx, me.left)).map(t => `<p>${esc(t)}</p>`).join("");
-  const h = r.querySelector(".drunter"), sh = bauShirt(p); h.hidden = !pulliIn(p) || !S.items.some(i => UNTER.includes(i.type)); h.querySelector("small").textContent = !me.drunter ? "" : sh ? itemName(sh) : "Gerade ist keins sauber";
+  const h = r.querySelector(".drunter"), sh = bauShirt(p), nicht = drunterNicht(p, me.date, me.left), box = h.querySelector("input"); h.hidden = nicht === null; box.disabled = !!nicht; box.checked = !nicht && me.drunter; h.querySelector("small").textContent = nicht || (sh ? itemName(sh) : "");
   r.querySelector("[data-a=bauok]").disabled = !!los; r.querySelector("[data-a=bauleer]").hidden = !p.length;
   // Eigene Fotos zuerst vermessen, dann zeichnen. Wer schneller weitertippt, sieht nur den letzten Stand.
   await Promise.all(p.filter(i => i.photo && !FLAECHE.has(i.photo)).map(i => messen(i.photo, TYPES[i.type].c)));
@@ -58,7 +58,7 @@ async function bauZeigen() {
 }
 function bauNehmen() {
   const me = bau, p = me && bauTeile(); if (!me || bauFehlt(p)) return;
-  const l = mitShirt(p); if (pulliIn(p)) S.drunter = me.drunter;
+  const l = mitShirt(p); if (!drunterNicht(p, me.date, me.left) && oberIn(p)) S.drunter = me.drunter;
   if (me.alt) {
     const g = gesternTag(), h = planFor(today()); change("Für gestern vermerkt und heute wieder dran", () => { for (const i of l) if (!i.last || i.last < g) { i.wears++; i.used = Math.min(999, (i.used || 0) + 1); i.last = g; } S.plans[g] = {occ:S.plans[g]?.occ || S.occ, idx:0, ids:l.map(i => i.id), worn:true}; S.plans[today()] = {occ:h.occ, idx:h.idx, ids:l.map(i => i.id)}; });
     closeSheet(); U.unfold = true; return render();

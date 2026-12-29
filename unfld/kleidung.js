@@ -44,6 +44,8 @@ const TYPES = {
 };
 // Passt unter einen Pulli, das Naheliegendste zuerst. PULLI = Oberteile, unter denen noch ein T-Shirt Platz hat.
 const UNTER = ["tee", "longsleeve", "tank"], PULLI = ["sweater", "halfzip", "sweatshirt", "hoodie", "teddy"];
+// Was unter ein Oberteil passt: unter Pullis alles aus UNTER, unter Hemden, Polos und Longsleeves nur T-Shirt oder Top
+const drunterArten = t => TYPES[t].c !== "top" || t === "tee" || t === "tank" ? [] : PULLI.includes(t) ? UNTER : ["tee", "tank"];
 const CATS = {top:"Oberteile", bottom:"Unterteile", dress:"Kleider", layer:"Darüber", outer:"Jacken", shoes:"Schuhe", acc:"Extras"};
 // h Farbton, null = neutral. s = Farbfamilie für die Suche. Neue Farbe: auch Fotos bilder/<typ>-<farbe>.webp für alle Typen anlegen.
 const COLORS = {

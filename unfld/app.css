@@ -168,7 +168,7 @@ img.gar,.pic.hell{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2
 button.li{width:100%;text-align:left}button.li>svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--mut);stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}
 .wx.alt{margin:0 0 8px}.pdel{color:var(--err)}.link.pdel{display:block;margin:0 0 20px}
 .chk small{display:block;color:var(--mut);font-size:14px}
-.chk.drunter{border:0;min-height:44px}.chk.drunter[hidden]{display:none}.chk.drunter input:checked~span,form .chk input[name=drunter]:checked~span{color:inherit;text-decoration:none}.chk input:disabled~span{color:var(--mut)}
+.chk.drunter{border:0;min-height:44px}.chk.drunter[hidden]{display:none}.chk.drunter input:checked~span,form .chk input[name=drunter]:checked~span{color:inherit;text-decoration:none}.chk input:disabled~span{color:var(--mut)}.look .chk input:disabled~span,.look .chk input:disabled~span small{color:var(--ink);opacity:.86}
 .chk .pt{width:36px;height:36px;margin:4px 0;flex:none}
 
 /* Überlagerungen */
@@ -351,6 +351,8 @@ input[type=range]{width:100%;accent-color:var(--fir);height:32px}
 .kopfz{flex:none;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:12px 16px;border-radius:var(--r-look);background:var(--paper)}[data-dark] .kopfz{background:oklch(47% .022 166)}
 .kopfz .bild{height:min(300px,36vh);aspect-ratio:200/470;pointer-events:none}.kopfz .fig{height:100%;min-height:0;margin:0}.kopfz .figt{display:none}
 .tipps{min-width:0;font-size:15px}.tipps p{margin:0 0 7px}.tipps .link{margin-top:4px}
+@media (max-height:640px){#bau{gap:7px}.kopfz{padding:8px 14px}.kopfz .bild{height:30vh}}
+#bau .chk{line-height:1.25}#bau .chk small{display:inline;margin-left:8px}
 .wahl{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;margin:0 -20px;padding:0 20px}.wahl h3{margin:10px 0 6px;font-size:14px;color:var(--mut)}
 .reihe{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -20px;padding:3px 20px 8px}.reihe::-webkit-scrollbar{display:none}
 .reihe button{position:relative;flex:0 0 84px;text-align:center}.reihe .th{display:grid;width:84px;height:84px}.reihe small{display:block;margin-top:5px;font-size:12.500px;line-height:1.25;overflow-wrap:anywhere}

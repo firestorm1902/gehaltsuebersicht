@@ -26,20 +26,21 @@ const washMax = i => i.max ?? washType(i.type);
 const wearsLeft = i => i.dirty ? 0 : washMax(i) ? Math.max(0, washMax(i) - (i.used || 0)) : Infinity;
 const warmthTarget = t => Math.min(12, Math.max(1.5, 11 - t * .36));
 
-// Das T-Shirt unter dem Pulli, falls eins im Outfit ist. Es zählt nicht als Kombination: Farben, Figur und Bewertung sehen es nicht.
-const pulliIn = p => p.find(i => PULLI.includes(i.type));
-const shirtIn = p => pulliIn(p) && p.find(i => UNTER.includes(i.type));
+// Das T-Shirt unter dem Oberteil, falls eins im Outfit ist. Es zählt nicht als Kombination: Farben, Figur und Bewertung sehen es nicht.
+// Bei zwei Oberteilen liegt das dickere außen: Pulli oder Hemd vor Longsleeve, T-Shirt und Top.
+const AUSSEN = {longsleeve:2, tee:1, tank:0}, oberIn = p => p.reduce((o, i) => TYPES[i.type].c === "top" && (!o || (AUSSEN[i.type] ?? 3) > (AUSSEN[o.type] ?? 3)) ? i : o, null);
+const shirtIn = p => { const o = oberIn(p); return o ? p.find(i => i !== o && drunterArten(o.type).includes(i.type)) : undefined; };
 const ohneShirt = p => { const s = shirtIn(p); return s ? p.filter(i => i !== s) : p; };
-// Sucht zum Pulli das passende Teil für drunter: T-Shirt vor Longsleeve und Top, eher schlicht, lange nicht getragen
+// Sucht zum Oberteil das passende Teil für drunter: T-Shirt vor Longsleeve und Top, eher schlicht, lange nicht getragen
 function shirtDazu(p, items, today, bias = () => 0) {
-  if (!pulliIn(p) || shirtIn(p)) return null;
-  const v = i => -UNTER.indexOf(i.type) * 1.2 + (COLORS[i.color].h === null ? .4 : 0) + harmony(pulliIn(p).color, i.color) * .6 + Math.min(idle(i, today) / 30, 1) * .5 + bias(i);
-  return items.filter(i => UNTER.includes(i.type)).map(i => [v(i), i]).sort((a, b) => b[0] - a[0] || (a[1].id < b[1].id ? -1 : 1)).map(x => x[1])[0] || null;
+  const o = oberIn(p), arten = o ? drunterArten(o.type) : []; if (!arten.length || shirtIn(p)) return null;
+  const v = i => -UNTER.indexOf(i.type) * 1.2 + (COLORS[i.color].h === null ? .4 : 0) + harmony(o.color, i.color) * .6 + Math.min(idle(i, today) / 30, 1) * .5 + bias(i);
+  return items.filter(i => arten.includes(i.type) && !p.includes(i)).map(i => [v(i), i]).sort((a, b) => b[0] - a[0] || (a[1].id < b[1].id ? -1 : 1)).map(x => x[1])[0] || null;
 }
 
 // Bewertet alle Kombinationen und liefert die besten n, die sich voneinander unterscheiden
 function buildLooks(items, ctx) {
-  const {temp, wet = false, occ = "freizeit", style = "minimal", today, seed = "", must = null, drunter = false, bias = () => 0, votes, n = 8} = ctx, dazu = drunter && items.some(i => UNTER.includes(i.type)) ? 1 : 0, lern = lernen(votes);
+  const {temp, wet = false, occ = "freizeit", style = "minimal", today, seed = "", must = null, drunter = false, bias = () => 0, votes, n = 8} = ctx, dazu = t => drunter && items.some(i => drunterArten(t).includes(i.type)) ? 1 : 0, dazuW = {}, lern = lernen(votes);
   const want = OCCS[occ][1] + STYLES[style][1], target = warmthTarget(temp);
   const val = new Map(items.map(i => {
     const t = TYPES[i.type], id = idle(i, today), neutral = COLORS[i.color].h === null;
@@ -70,7 +71,7 @@ function buildLooks(items, ctx) {
   const sum = (p, i) => { if (!i) return p; const t = T(i); let h = p.h; for (const x of p.p) h += H(x, i); return {m:p.m | GRUPPE[i.color], p:[...p.p, i], w:p.w + t.w, v:p.v + val.get(i), lo:Math.min(p.lo, t.f), hi:Math.max(p.hi, t.f), h}; };
   const shs = shoes.length ? shoes : [null], outs = outers.map(o => o && {i:o, w:T(o).w, v:val.get(o), f:T(o).f, m:GRUPPE[o.color]}), parts = [], score = [];
   for (const base of bases) {
-    const knit = PULLI.includes(base[0].type), b0 = base.reduce(sum, {m:0, p:[], w:knit ? dazu : 0, v:0, lo:9, hi:0, h:0});
+    const knit = PULLI.includes(base[0].type), b0 = base.reduce(sum, {m:0, p:[], w:dazuW[base[0].type] ??= dazu(base[0].type), v:0, lo:9, hi:0, h:0});
     for (const sh of shs) { const b1 = sum(b0, sh), zurTasche = sh && bags & GRUPPE[sh.color] ? .35 : 0; for (const la of layers) {
       const b2 = sum(b1, la); parts.push(b2.p);
       for (const o of outs) {
@@ -211,7 +212,7 @@ function packTrip(alle, trip, ctx) {
 function packTausch(pack, get, from, to, day = null) {
   const looks = pack.looks.map((l, d) => {
     if (day !== null && d !== day || !l.includes(from)) return l; const p = [...new Set(l.map(x => x === from ? to : x))].filter(Boolean).map(get).filter(Boolean), sh = shirtIn(l.map(get).filter(Boolean));
-    return p.filter(i => i !== sh || pulliIn(p) || i.id === to).map(i => i.id);
+    return p.filter(i => i !== sh || shirtIn(p) === sh || i.id === to).map(i => i.id);
   });
   return packRechnen(pack, get, looks);
 }
