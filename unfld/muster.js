@@ -16,7 +16,7 @@ const mitMuster = i => i.muster || i.print || tascheVon(i);
 // Braucht dieses Teil ein gerechnetes Bild? Zeichnungen ohne Foto entstehen sofort als SVG.
 const rechnen = i => alsGez(i) ? !!i.photo && !i.vorlage : !i.photo && !!mitMuster(i);
 const abFertig = i => FERTIG.has(bildKey(i));
-const zeichnung = (i, back) => { const pr = back ? i.printb : i.print, tasche = back ? undefined : tascheVon(i); return drawnSvg(i.type, i.color, i.muster || pr || back || tasche ? {muster:i.muster, print:pr, tasche, back:!!back} : undefined); };
+const zeichnung = (i, back) => { const pr = back ? i.printb : i.print, tasche = back ? undefined : tascheVon(i); return drawnSvg(i.type, i.color, i.muster || pr || back || tasche || i.entwurf ? {entwurf:i.entwurf, muster:i.muster, print:pr, tasche, back:!!back} : undefined); };
 // Was gerade gezeigt werden kann. Leer heißt: ließ sich nicht abzeichnen.
 const bildJetzt = (i, back) => back || alsGez(i) && !rechnen(i) ? zeichnung(i, back) : rechnen(i) ? FERTIG.get(bildKey(i)) || "" : i.photo || photoUrl(i.type, i.color);
 function bild(i, back) {
@@ -153,7 +153,7 @@ const musterFeld = () => ph.mu.art === "muster" ? "muster" : "print" + (ph.mu.se
 let muNr = 0;
 async function musterBild() {
   const im = $("#muimg"), i = byId(ph.target), t = {...i, photo:null, [musterFeld()]:musterWert() || undefined}, nr = ++muNr, hinten = musterFeld() === "printb"; im.className = "gar" + (isLight(i.color) ? " hell" : "");
-  if (gezeichnet() || i.photo || hinten) { im.src = zeichnung(t, hinten); return; }
+  if (alsGez(i) || i.photo || hinten) { im.src = zeichnung(t, hinten); return; }
   const c = await belegt(t); if (nr === muNr && im.isConnected) im.src = webp(c);
 }
 function musterInput(el) {

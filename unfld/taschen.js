@@ -2,7 +2,7 @@
 "use strict";
 // Feld am Teil: tasche {s:"l" | "r" | "b", x:Abstand zur Knopfleiste, y:Höhe, g:Größe}. Maße in Einheiten der Zeichnung (100 × 100).
 const HEMD = ["shirt", "shortshirt", "wovenshirt"], TASCHEN = {"":"Keine", l:"Links", r:"Rechts", b:"Beide"}, TGRENZE = {x:[8, 19], y:[-12, 26], g:[.7, 1.4]};
-const tascheVon = i => HEMD.includes(i.type) && i.tasche || undefined;
+const tascheVon = i => HEMD.includes(i.type) && !i.entwurf && i.tasche || undefined;
 function taschePruefen(t) {
   if (!t || typeof t !== "object" || !["l", "r", "b"].includes(t.s)) return null;
   for (const k in TGRENZE) if (typeof t[k] !== "number" || !(t[k] >= TGRENZE[k][0] && t[k] <= TGRENZE[k][1])) return null;

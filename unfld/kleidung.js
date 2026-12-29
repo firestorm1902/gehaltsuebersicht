@@ -102,8 +102,8 @@ const photoUrl = (type, color, men = forMen()) => { const c = COLORS[color] ? co
 const isLight = c => { const n = parseInt((COLORS[c] || COLORS.grau).x.slice(1), 16), v = s => ((n >> s & 255) / 255) ** 2.2; return .2126 * v(16) + .7152 * v(8) + .0722 * v(0) > .58; };
 // Im Profil wählbar: Beispielfotos oder gezeichnete Kleidung (zeichnen.js)
 const gezeichnet = () => typeof S === "object" && !!S && S.bild === "gez";
-// Zeichnung statt Foto: für die ganze App oder nur für dieses Teil (i.gez, beim Aufnehmen gewählt)
-const alsGez = i => gezeichnet() || !!i.gez;
+// Zeichnung statt Foto: für die ganze App, nur für dieses Teil (i.gez, beim Aufnehmen gewählt) oder selbst gestaltet
+const alsGez = i => gezeichnet() || !!i.gez || !!i.entwurf && !i.photo;
 const bildUrl = (type, color) => gezeichnet() ? drawnSvg(type, color) : photoUrl(type, color);
 const garment = (type, color) => `<img class="gar${isLight(color) ? " hell" : ""}" src="${bildUrl(type, color)}" data-t="${type}" data-c="${COLORS[color] ? color : "grau"}" width="440" height="440" alt="" decoding="async" draggable="false">`;
 // Alles, was Stapel, Beispielschränke und Demo-Pässe zeigen, liegt offline bereit

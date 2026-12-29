@@ -22,6 +22,7 @@ function readBackup(text, blank) {
     if (o.photo && i.vorlage === true) o.vorlage = true;
     if (o.photo && i.gez === true) o.gez = true;
     for (const k of ["muster", "print", "printb"]) { const m = musterPruefen(k, i[k]); if (m) o[k] = m; }
+    const ent = ["top", "layer", "outer"].includes(TYPES[o.type].c) && entwurfPruefen(i.entwurf); if (ent) o.entwurf = ent;
     const ta = taschePruefen(i.tasche); if (ta) o.tasche = ta;
     ids.add(o.id); S.items.push(o);
   }

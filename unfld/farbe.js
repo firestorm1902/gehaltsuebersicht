@@ -26,7 +26,7 @@ function wayStart() {
 // Neue freie Farbe: Text sofort, Vorschau höchstens einmal je Bild
 function setHex(hex) {
   tn.hex = hex; tn.col = nameOf(hex); $("#tnnow").innerHTML = nowHtml(); $("#tn [data-a=tnsave]").disabled = false; tintNo++;
-  if (!tn.foto) { const i = byId(tn.id), im = $("#tn .hero .pic"), src = bildUrl(i.type, tn.col); if (!i.photo && im.getAttribute("src") !== src) { im.src = src; im.classList.toggle("hell", isLight(tn.col)); } return; }
+  if (!tn.foto) { const i = byId(tn.id), im = $("#tn .hero .pic"), src = farbBild(i, tn.col); if (!i.photo && im.getAttribute("src") !== src) { im.src = src; im.classList.toggle("hell", isLight(tn.col)); } return; }
   if (tn.wait) return; const me = tn; me.wait = true; requestAnimationFrame(async () => { try { await liveShow(me); } catch (e) {} me.wait = false; if (tn === me && me.hex && me.shown !== me.hex) setHex(me.hex); });
 }
 // Kleine Fassung des Fotos, damit das Einfärben beim Ziehen mitkommt
@@ -48,7 +48,7 @@ function mixStart() {
   box.onkeydown = e => { const d = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, 1], ArrowDown:[0, -1]}[e.key]; if (!d) return; e.preventDefault(); c[1] = lim(c[1] + d[0] * .03); c[2] = lim(c[2] + d[1] * .03); set(); };
 }
 async function pipStart(file) {
-  const me = tn, img = new Image(), url = file ? URL.createObjectURL(file) : byId(tn.id).photo || bildUrl(byId(tn.id).type, byId(tn.id).color), er = $("#piperr"); er.hidden = true;
+  const me = tn, img = new Image(), url = file ? URL.createObjectURL(file) : byId(tn.id).photo || farbBild(byId(tn.id), byId(tn.id).color), er = $("#piperr"); er.hidden = true;
   try { img.src = url; await img.decode(); } catch (e) { if (er.isConnected) { er.textContent = "Dieses Bild lässt sich nicht öffnen. Versuche ein anderes Foto."; er.hidden = false; } return; } finally { if (file) URL.revokeObjectURL(url); }
   const box = $("#pip"); if (tn !== me || !box) return; const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas"), x = c.getContext("2d", {willReadFrequently:true}), w = c.width = Math.max(1, Math.round(img.naturalWidth * k)), h = c.height = Math.max(1, Math.round(img.naturalHeight * k)); x.drawImage(img, 0, 0, w, h);
   const old = box.querySelector(":scope>canvas"); if (old) old.remove(); box.prepend(c); const l = box.querySelector(".lupe"), lc = l.firstChild.getContext("2d"), pos = [w / 2, h / 2]; let id = null;

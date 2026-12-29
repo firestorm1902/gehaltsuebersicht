@@ -346,7 +346,7 @@ function loadDemo(k) {
 // ---------- Teile hinzufügen ----------
 const addItem = o => { const i = {id:uid(), added:today(), last:null, wears:0, ...o}; S.items.push(i); return i; };
 function addSheet() {
-  sheet("Teile hinzufügen", `<div>${[["swipe","tee","weiß","Basics wischen","Schnellster Weg, ganz ohne Fotos"],["scan","blazer","navy","Produktpass scannen","QR-Code am Etikett, alle Infos sofort da"],["photo","dress","terrakotta","Foto aufnehmen","Für Einzelstücke, Hintergrund wird entfernt"]].map(([a, t, c, n, d]) => `<button class="li" data-a="${a}"><span class="th">${garment(t, c)}</span><span class="tx"><h3>${n}</h3><span class="mut sm">${d}</span></span></button>`).join("")}</div>`);
+  sheet("Teile hinzufügen", `<div>${[["swipe","tee","weiß","Basics wischen","Schnellster Weg, ganz ohne Fotos"],["scan","blazer","navy","Produktpass scannen","QR-Code am Etikett, alle Infos sofort da"],["photo","dress","terrakotta","Foto aufnehmen","Für Einzelstücke, Hintergrund wird entfernt"],["entwurf","sweatshirt","navy","Selbst gestalten","Ärmel, Kragen, Struktur und Farben wählen"]].map(([a, t, c, n, d]) => `<button class="li" data-a="${a}"><span class="th">${a === "entwurf" ? `<img class="gar" src="${entwurfSvg(EWBEISPIEL, c)}" alt="">` : garment(t, c)}</span><span class="tx"><h3>${n}</h3><span class="mut sm">${d}</span></span></button>`).join("")}</div>`);
 }
 let sw = null;
 const allCols = first => [...new Set([...first, ...Object.keys(COLORS)])];
@@ -682,7 +682,8 @@ function itemSheet(id, from, side) {
   ${oldItems().includes(i) ? `<div class="note">Seit über 6 Monaten nicht getragen.</div><button class="btn" data-a="keep" data-id="${i.id}">Trotzdem behalten</button>` : ""}
   <div class="field"><span id="artl">Art ändern</span><button type="button" class="artb" data-a="typen" data-id="${i.id}" aria-labelledby="artl artv"><span id="artv">${TYPES[i.type].n}</span>${ico("lupe")}</button></div>
   <div class="field"><span id="farl">Farbe ändern</span><button type="button" class="artb" data-a="farbe" data-id="${i.id}" aria-labelledby="farl farv"><span id="farv" class="fa"><i style="background:${COLORS[i.color].x}"></i>${i.color[0].toUpperCase() + i.color.slice(1)}</span>${ico("farbe")}</button></div>
-  ${HEMD.includes(i.type) ? `<div class="field"><span id="tasl">Brusttaschen</span><button type="button" class="artb" data-a="taschen" data-id="${i.id}" aria-labelledby="tasl tasv"><span id="tasv">${taschenTxt(i)}</span>${ico("tasche")}</button></div>` : ""}
+  ${i.entwurf ? `<button class="btn" data-a="entwurf" data-id="${i.id}">Entwurf ändern</button>` : ""}
+  ${HEMD.includes(i.type) && !i.entwurf ? `<div class="field"><span id="tasl">Brusttaschen</span><button type="button" class="artb" data-a="taschen" data-id="${i.id}" aria-labelledby="tasl tasv"><span id="tasv">${taschenTxt(i)}</span>${ico("tasche")}</button></div>` : ""}
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
   <label class="field">Tragen bis zur Wäsche<select data-c="washmax" data-id="${i.id}">${washOpts(washMax(i), washType(i.type), "wie die Art")}</select></label>
   <button class="link" style="justify-self:start;margin-top:-12px" data-a="washtypes" data-v="${i.type}">Für alle ändern: ${TYPES[i.type].n}</button>
@@ -728,11 +729,13 @@ function typSheet(id) {
 // Aus Jeans wird Cordhose. Offene Pläne mit dem Teil werden nur neu gemischt, wenn es an eine andere Stelle im Outfit rückt.
 function setType(id, t) {
   const i = byId(id); if (!i || !TYPES[t] || t === i.type) return; const old = JSON.stringify(S), lage = x => PULLI.includes(x) ? "p" : UNTER.includes(x) ? "u" : TYPES[x].c, moved = lage(t) !== lage(i.type);
-  i.type = t; if (i.max === washType(t)) delete i.max;
+  i.type = t; if (!["top", "layer", "outer"].includes(TYPES[t].c)) delete i.entwurf; if (i.max === washType(t)) delete i.max;
   if (moved) for (const d in S.plans) { const p = S.plans[d]; if (!p.worn && p.ids && p.ids.includes(id)) p.ids = null; }
   if (!save()) { S = JSON.parse(old); return itemSheet(id); }
   render(); itemSheet(id); $("[data-a=typen]").focus({preventScroll:true}); toast(`Art ist jetzt ${TYPES[t].n}`, () => { S = JSON.parse(old); save(); flip(render); });
 }
+// Vorschau in einer anderen Farbe. Selbst Gestaltetes behält seinen Entwurf.
+const farbBild = (i, color) => i.entwurf ? entwurfSvg(i.entwurf, color) : bildUrl(i.type, color);
 // ---------- Wäsche ----------
 // Waschmaschine: bis zu 7 Teile taumeln in der Trommel, beim Waschen dreht sie schnell
 // neu: nur diese Teile fallen hinein, und zwar erst, wenn sie angeflogen sind
@@ -780,7 +783,7 @@ function tintSheet(id, foto = true) {
   sheet(foto ? "Foto einfärben" : "Farbe ändern", `<div class="stack" id="tn" style="gap:16px"></div>`, {onClose:tintEnd}); tn = {id, foto, col:foto ? null : i.color, hex:null, mode:"farben"}; drawTint();
 }
 function drawTint() {
-  const i = byId(tn.id), old = $("#tn .hero .pic"), keep = old && tn.foto, hell = keep ? old.classList.contains("hell") : isLight(i.photo ? i.color : tn.col), src = keep ? old.src : i.photo || bildUrl(i.type, tn.col);
+  const i = byId(tn.id), old = $("#tn .hero .pic"), keep = old && tn.foto, hell = keep ? old.classList.contains("hell") : isLight(i.photo ? i.color : tn.col), src = keep ? old.src : i.photo || farbBild(i, tn.col);
   $("#tn").innerHTML = `<div class="hero"><img class="pic${hell ? " hell" : ""}" src="${esc(src)}" alt="Vorschau"><canvas class="pic" id="tnlive" role="img" aria-label="Vorschau" hidden></canvas></div>${TINT_FULL}${chips(WAYS, tn.mode, "tnway")}${wayHtml()}
   <p class="sm now" id="tnnow">${nowHtml()}</p>${i.photo ? `<div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="tnfoto"${tn.foto ? " checked" : ""}><span>Mein Foto mit einfärben</span></label><p class="sm mut">${tn.foto ? TINT_TIP : "Dein Foto bleibt, wie es ist. Nur die gespeicherte Farbe ändert sich."}</p></div>` : `<p class="sm mut">Beispielbilder gibt es in ${Object.keys(COLORS).length} Farben. unfld nimmt die ähnlichste.</p>`}
   <button class="btn main" data-a="tnsave"${tn.col ? "" : " disabled"}>Übernehmen</button><button class="btn" data-a="more" data-id="${i.id}">Lieber als weiteres Teil hinzufügen</button>`;
@@ -794,7 +797,7 @@ function moreSheet(id) {
 }
 function drawMore() {
   const i = byId(mc.id), same = x => x.type === i.type && (x.name || "") === (i.name || ""), have = new Set(S.items.filter(same).map(x => x.color)), n = mc.cols.length, dup = mc.cols.filter(c => have.has(c)), old = $("#mc .hero .pic");
-  $("#mc").innerHTML = `<div class="hero">${mc.foto ? `<img class="pic${(old ? old.classList.contains("hell") : isLight(i.color)) ? " hell" : ""}" src="${esc(old ? old.src : i.photo)}" alt="">` : garment(i.type, mc.cols[n - 1] || i.color)}</div><p>${esc(i.name || TYPES[i.type].n)} hast du schon in: ${[...have].join(", ")}.</p>
+  $("#mc").innerHTML = `<div class="hero">${mc.foto ? `<img class="pic${(old ? old.classList.contains("hell") : isLight(i.color)) ? " hell" : ""}" src="${esc(old ? old.src : i.photo)}" alt="">` : `<img class="gar${isLight(mc.cols[n - 1] || i.color) ? " hell" : ""}" src="${farbBild(i, mc.cols[n - 1] || i.color)}" alt="">`}</div><p>${esc(i.name || TYPES[i.type].n)} hast du schon in: ${[...have].join(", ")}.</p>
   ${swatches("mccol", Object.keys(COLORS), mc.cols)}<p class="sm mut" role="status">${n ? `Gewählt: ${mc.cols.join(", ")}` : "Tippe alle Farben an, die du noch hast."}${dup.length ? `. Doppelt hast du dann: ${dup.join(", ")}` : ""}</p>
   ${i.photo ? `<div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="mcfoto"${mc.foto ? " checked" : ""}><span>Mein Foto einfärben</span></label><p class="sm mut">${mc.foto ? TINT_TIP : "Die neuen Teile zeigen ein Beispielbild."}</p></div>${mc.foto ? TINT_FULL : ""}` : ""}
   <button class="btn main" data-a="mcadd"${n ? "" : ` aria-disabled="true"`}>${n > 1 ? `${n} Teile hinzufügen` : "Hinzufügen"}</button><p class="err" id="mcerr" role="alert" hidden></p>`;
@@ -1003,7 +1006,7 @@ const A = {
   more:b => moreSheet(b.dataset.id),
   tint:b => tintSheet(b.dataset.id), farbe:b => tintSheet(b.dataset.id, false),
   bild(b) { S.bild = b.dataset.v; save(); render(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
-  ...MUSTER, ...TASCHEN_A,
+  ...MUSTER, ...TASCHEN_A, ...ENTWURF,
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
@@ -1054,7 +1057,7 @@ const A = {
     const i = byId(mc.id), cols = mc.cols, base = {type:i.type};
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (i[k]) base[k] = i[k];
     if (i.max !== undefined) base.max = i.max;
-    for (const k of ["muster", "print", "printb", "tasche"]) if (i[k]) base[k] = i[k];
+    for (const k of ["muster", "print", "printb", "tasche", "entwurf"]) if (i[k]) base[k] = i[k];
     // Erst einfärben, dann in einem Schritt speichern. Reicht der Platz nicht, bleibt alles beim Alten.
     let ph = {}; const me = mc;
     if (mc.foto) { mc.busy = true; b.disabled = true; b.textContent = "Wird eingefärbt"; try { for (const c of cols) { await new Promise(r => setTimeout(r)); if (mc !== me) return; ph[c] = await tintBoth(i, c); } } catch (e) { if (mc !== me) return; mc.busy = false; drawMore(); return toast("Dein Foto lässt sich nicht einfärben. Schalte „Mein Foto einfärben“ aus, dann klappt es ohne."); } if (mc !== me) return; mc.busy = false; const all = S.items; S.items = [...all, ...cols.map(color => ({...base, id:uid(), type:i.type, color, ...ph[color]}))]; const fits = save(); S.items = all; if (!fits) { save(); drawMore(); return; } }
