@@ -109,7 +109,7 @@ function sheetDrag(sh, full, get, set, release) {
 
 // Zeile nach links wischen: Dahinter liegen Aktionen. Tempo zählt, Loslassen federt, ein Tipp daneben schließt.
 {
-  const W = 184; let g = null, open = null, eat = false;
+  const breit = r => +r.el.dataset.w || 184; let g = null, open = null, eat = false;
   const put = (r, x) => { r.x = x; r.li.style.transform = x ? `translateX(${x}px)` : ""; r.el.classList.toggle("on", x < -1); };
   const to = (r, x, v = 0) => { if (r.sp) r.sp.stop(); if (x) open = r; else if (open === r) open = null; if (calm()) put(r, x); else r.sp = spring(r.x, x, v, y => put(r, y), null, 380, 34); };
   const row = el => el._r ||= {el, li:el.querySelector(".li"), x:0, sp:null};
@@ -125,18 +125,18 @@ function sheetDrag(sh, full, get, set, release) {
       if (Math.abs(dx) < 8 && dy < 8) return; if (dy > Math.abs(dx) || !g.was && !g.r.x && dx > 0) { g = null; return; }
       g.on = true; if (g.r.sp) g.r.sp.stop(); g.b = g.r.x; g.x = e.clientX; try { g.r.li.setPointerCapture(e.pointerId); } catch (x) {}
     }
-    const x = g.b + e.clientX - g.x; g.sp.add(x); put(g.r, x > 0 ? rubber(x, 24) : x < -W ? -W - rubber(-W - x, 50) : x);
+    const x = g.b + e.clientX - g.x; g.sp.add(x); put(g.r, x > 0 ? rubber(x, 24) : g.r.el.dataset.w ? x : x < -breit(g.r) ? -breit(g.r) - rubber(-breit(g.r) - x, 50) : x);
   });
   const end = e => {
     if (!g) return; const {r, on, was, sp} = g; g = null;
-    if (on) { eat = e.type === "pointerup"; const v = sp.get(); to(r, e.type === "pointerup" && r.x + v * .18 < -W / 2 ? -W : 0, v); }
+    if (on) { eat = e.type === "pointerup"; const v = sp.get(), W = breit(r); if (r.el.dataset.w && e.type === "pointerup" && r.x < -r.el.offsetWidth * .5) { const k = r.el.querySelector(".acts button"); to(r, -W); setTimeout(() => { eat = false; k.click(); }, 40); return; } to(r, e.type === "pointerup" && r.x + v * .18 < -W / 2 ? -W : 0, v); }
     else if (was && e.type === "pointerup") { eat = true; to(r, 0); }
   };
   document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
   document.addEventListener("click", e => { if (eat) { eat = false; if (e.target.closest(".swr")) { e.preventDefault(); e.stopImmediatePropagation(); } } }, true);
   document.addEventListener("dragstart", e => { if (e.target.closest && e.target.closest(".swr")) e.preventDefault(); });
   // Tastatur: Fokus auf eine Aktion öffnet die Zeile
-  document.addEventListener("focusin", e => { const el = e.target.closest && e.target.closest(".swr"), a = el && e.target.closest(".acts"); if (a) { el.scrollLeft = 0; if (open && open.el !== el) to(open, 0); to(row(el), -W); } else if (open && !g && e.target.matches(":focus-visible")) to(open, 0); });
+  document.addEventListener("focusin", e => { const el = e.target.closest && e.target.closest(".swr"), a = el && e.target.closest(".acts"); if (a) { el.scrollLeft = 0; if (open && open.el !== el) to(open, 0); to(row(el), -breit(row(el))); } else if (open && !g && e.target.matches(":focus-visible")) to(open, 0); });
 }
 
 // Teile fliegen im Bogen von A nach B. lift() merkt sich Bild und Ort, bevor sich die Seite ändert, fly() schickt sie danach los.

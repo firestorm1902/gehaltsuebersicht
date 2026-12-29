@@ -142,11 +142,13 @@ function hits() {
   return teilChips(U.cat, fach) + say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${picSchrank(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${i.park ? "Lüftet " + ort().auf : wearsLeft(i) ? lastTxt(i) : "In der Wäsche"}</small></span></button>`).join("")}</div>`;
 }
 // Teile des Outfits einzeln mit Details, von oben nach unten
-function teileListe(p, left, worn) {
+// Nach links wischen legt ein Teil zurück in den Schrank. tag = Reisetag, sonst gilt es für den gewählten Tag unter Heute.
+function teileListe(p, left, worn, tag) {
   const order = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"], gross = c => c[0].toUpperCase() + c.slice(1), sh = shirtIn(p);
-  return `<div class="sec teile"><h2>Die Teile im Detail</h2>${[...p].sort((a, b) => order.indexOf(TYPES[a.type].c) - order.indexOf(TYPES[b.type].c)).map(i => {
+  return `<div class="sec teile"><h2>Die Teile im Detail</h2>${worn ? "" : `<p class="mut sm wischt">Nach links wischen legt ein Teil zurück in den Schrank.</p>`}${[...p].sort((a, b) => order.indexOf(TYPES[a.type].c) - order.indexOf(TYPES[b.type].c)).map(i => {
     const n = worn ? wearsLeft(i) : left(i), wo = [i === sh && (PULLI.includes(oberIn(p).type) ? "Unter dem Pulli" : "Unter dem Oberteil"), i.name && TYPES[i.type].n, i.brand, i.material].filter(Boolean).join(", ");
-    return `<button class="li" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="tx"><h3>${esc(i.name || TYPES[i.type].n)}</h3><span class="sm fa"><i style="background:${teilX(i)}"></i>${gross(i.color)}</span>${wo ? `<span class="mut sm">${esc(wo)}</span>` : ""}<span class="mut sm">${lastTxt(i)}${i.wears ? `, insgesamt ${i.wears}&#8209;mal` : ""}</span>${n === Infinity ? "" : `<span class="mut sm">${n > 0 ? `Noch ${n}&#8209;mal bis zur Wäsche` : worn ? "In der Wäsche" : "Vorher waschen"}</span>`}</span></button>`;
+    const li = `<button class="li" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="tx"><h3>${esc(i.name || TYPES[i.type].n)}</h3><span class="sm fa"><i style="background:${teilX(i)}"></i>${gross(i.color)}</span>${wo ? `<span class="mut sm">${esc(wo)}</span>` : ""}<span class="mut sm">${lastTxt(i)}${i.wears ? `, insgesamt ${i.wears}&#8209;mal` : ""}</span>${n === Infinity ? "" : `<span class="mut sm">${n > 0 ? `Noch ${n}&#8209;mal bis zur Wäsche` : worn ? "In der Wäsche" : "Vorher waschen"}</span>`}</span></button>`;
+    return worn ? li : `<div class="swr eins" data-w="132" data-k="${i.id}">${li}<div class="acts"><button data-a="raus" data-id="${i.id}"${tag === undefined ? "" : ` data-day="${tag}"`} aria-label="${esc(itemName(i))} zurück in den Schrank">${ico("schrank")}In den Schrank</button></div></div>`;
   }).join("")}</div>`;
 }
 // Haken „T-Shirt drunter“: steht bei jedem Oberteil. Geht es gerade nicht, sagt er warum. null = kein Oberteil, "" = geht.
@@ -176,7 +178,7 @@ const V = {
     ${calRow(date, pl.occ)}
     ${chips(OCCS, pl.occ, "occ")}
     ${p ? `${wash.length ? washNote(wash, U.day) : ""}<section class="look" aria-label="Outfit-Vorschlag"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, t]) => `<button data-a="lookas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${t}</button>`).join("")}</div>${(S.look ? figure : layout)(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p>${drunterHaken(p, pl.worn, date, left)}${urteil(p)}</section>
-    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div><button class="btn selbst" data-a="bauen">${ico("schrank")}Selbst zusammenstellen</button>${U.day ? "" : gesternKnopf()}`}${teileListe(p, left, pl.worn)}`
+    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length === 1 ? "1 Teil ist" : p.length + " Teile sind"} als getragen vermerkt.</div><button class="btn selbst" data-a="tagnull">${ico("undo")}Heute zurücksetzen</button>` : `${bauFehlt(p) ? `<div class="note" role="status" style="margin-bottom:12px">${bauFehlt(p)}.</div>` : ""}<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div><button class="btn selbst" data-a="bauen">${ico("schrank")}Selbst zusammenstellen</button>${U.day ? "" : gesternKnopf()}`}${teileListe(p, left, pl.worn)}`
     : has("dress") || has("top") && has("bottom") ? `<div class="look stack" style="padding:24px 20px"><h2>Zu viel in der Wäsche</h2><p>Für ein Outfit fehlt ein sauberes Oberteil, Unterteil oder Kleid.</p><button class="btn main" data-a="wash">Wäsche ansehen</button><button class="btn" data-a="bauen">Selbst zusammenstellen</button>${U.day ? "" : `<button class="btn" data-a="gestern">Outfit von gestern</button>`}</div>`
     : `<div class="look stack" style="padding:24px 20px"><h2>Noch kein Outfit möglich</h2><p>Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</p><button class="btn main" data-a="add">Teile hinzufügen</button></div>`}
     ${old && !U.day ? `<div class="sec"><h2>Lange nicht gesehen</h2><button class="li" data-a="item" data-id="${old.id}"><span class="th">${pic(old)}</span><span class="tx"><h3>${esc(itemName(old))}</h3><span class="mut sm">${lastTxt(old)}</span></span></button></div>` : ""}`;
@@ -957,7 +959,7 @@ function packEnde(txt) { change(txt, () => { S.packAlt = S.pack; S.pack = null; 
 function packTag(n) {
   const t = S.pack, p = t?.looks[n]?.map(byId).filter(Boolean); if (!p?.length) return; const occ = t.occs?.[n] || t.occ, fehlt = schickFehlt(p, imSchrank(S.items), occ);
   const dat = t.start ? new Date(addDays(t.start, n) + "T12:00").toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"}) : "", w = (t.wash?.[n] || []).map(byId).filter(Boolean);
-  sheet(`Tag ${n + 1}`, `<div id="ptag" data-day="${n}">${dat ? `<p class="mut" style="margin:-6px 0 14px">${dat}</p>` : ""}${w.length ? `<div class="note" style="margin:0 0 12px">Davor waschen: ${w.map(i => esc(itemName(i))).join(", ")}</div>` : ""}<div role="group" aria-label="Anlass an diesem Tag">${chips(OCCS, occ, "ptagocc")}</div>${fehlt.length ? `<p class="sm mut" style="margin:10px 0 0">Für „${OCCS[occ][0]}“ fehlt im Schrank noch: ${fehlt.join(", ")}.</p>` : ""}<section class="look" aria-label="Outfit"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, x]) => `<button type="button" data-a="ptagas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${x}</button>`).join("")}</div><div class="pbild">${(S.look ? figure : layout)(p, "")}</div><p class="sm mut" style="text-align:center;margin-top:10px">Tippe auf ein Teil, um es für diesen Tag zu tauschen.</p></section><button class="btn" data-a="ptagneu" style="width:100%;margin:12px 0 4px">${ico("kreislauf")}Anderes Outfit</button>${teileListe(p, () => Infinity)}</div>`);
+  sheet(`Tag ${n + 1}`, `<div id="ptag" data-day="${n}">${dat ? `<p class="mut" style="margin:-6px 0 14px">${dat}</p>` : ""}${w.length ? `<div class="note" style="margin:0 0 12px">Davor waschen: ${w.map(i => esc(itemName(i))).join(", ")}</div>` : ""}<div role="group" aria-label="Anlass an diesem Tag">${chips(OCCS, occ, "ptagocc")}</div>${fehlt.length ? `<p class="sm mut" style="margin:10px 0 0">Für „${OCCS[occ][0]}“ fehlt im Schrank noch: ${fehlt.join(", ")}.</p>` : ""}<section class="look" aria-label="Outfit"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, x]) => `<button type="button" data-a="ptagas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${x}</button>`).join("")}</div><div class="pbild">${(S.look ? figure : layout)(p, "")}</div><p class="sm mut" style="text-align:center;margin-top:10px">Tippe auf ein Teil, um es für diesen Tag zu tauschen.</p></section><button class="btn" data-a="ptagneu" style="width:100%;margin:12px 0 4px">${ico("kreislauf")}Anderes Outfit</button>${teileListe(p, () => Infinity, false, n)}</div>`);
   const an = $("#ptag .chips [aria-pressed=true]"), c = an.parentNode; c.scrollLeft = an.offsetLeft - c.offsetLeft - (c.clientWidth - an.offsetWidth) / 2;
 }
 // Ältere Packlisten kennen das Wetter je Tag noch nicht, dann gilt der Mittelwert aus dem Text
@@ -1001,7 +1003,7 @@ const A = {
     U.unfold = weg; render(); const f = !weg && document.querySelector(`.urt [data-v="${v}"]`); if (f) f.focus({preventScroll:true});
   },
   unvote() { change("Bewertungen gelöscht", () => { S.votes = []; }); closeSheet(); render(); },
-  wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(wornNow); parken(p); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
+  wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { const vor = Object.fromEntries(p.filter(i => i.last !== d).map(i => [i.id, i.last || ""])); p.forEach(wornNow); parken(p); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true, vor}; }); render(); },
   ptag:b => packTag(+b.dataset.v), ptausch:b => packTauschSheet(b.dataset.id, tagVon(b)),
   packneu() {
     const t = S.pack, neu = packNeu(t, byId, S.items, {today:today(), style:S.profile.style, weather:n => packWx(t, n), nr:U.neuNr = (U.neuNr || 0) + 1}); if (!neu) return toast("Mit den sauberen Teilen geht gerade kein anderes Outfit.");
@@ -1027,6 +1029,21 @@ const A = {
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
+  // Teil aus dem Outfit nehmen. Am letzten Teil einer Reise ist Schluss, unter Heute kommt dann ein neuer Vorschlag.
+  raus(b) {
+    const id = b.dataset.id, i = byId(id), day = tagVon(b), up = lift(b.closest(".swr").querySelectorAll(".th img")); if (!i) return; buzz(8);
+    if (day !== null) {
+      const l = S.pack.looks[day]; if (l.length < 2) return toast("Das letzte Teil bleibt. Wähle „Anderes Outfit“ für einen neuen Look."); const alt = JSON.stringify(S), hoch = $("#over .sheet").scrollTop, zeig = () => { save(); render(); packTag(day); $("#over .sheet").scrollTop = hoch; };
+      S.pack = packTausch(S.pack, byId, id, "", day); zeig(); return toast(`${itemName(i)} bleibt an Tag ${day + 1} im Schrank`, () => { S = JSON.parse(alt); zeig(); });
+    }
+    const d = addDays(today(), U.day), {p, pl} = lookFor(d); if (!p || pl.worn) return; const ids = p.filter(x => x !== i).map(x => x.id), top = $("#view").scrollTop;
+    change(`${itemName(i)} ist wieder im Schrank`, () => { const n = {...pl, ids:ids.length ? ids : null}; if (n.must === id) delete n.must; S.plans[d] = n; }); flip(render); $("#view").scrollTop = top; flyTab(up, "schrank");
+  },
+  // Heutiges Outfit austragen: Zähler zurück, „Zuletzt getragen“ wie davor. Was inzwischen selbst zurückgesetzt wurde, bleibt so.
+  tagnull() {
+    const d = today(), pl = S.plans[d]; if (!pl?.worn) return; const p = pl.ids.map(byId).filter(Boolean), da = i => Object.entries(S.plans).filter(([x, q]) => x < d && q.worn && q.ids?.includes(i.id) && !(i.ab && x <= i.ab)).map(([x]) => x).sort().pop() || null; buzz(8);
+    change("Heute ist zurückgesetzt, nichts gilt als getragen", () => { for (const i of p) { if (i.park === d) delete i.park; if (i.last !== d || pl.vor && !(i.id in pl.vor)) continue; i.wears = Math.max(0, i.wears - 1); i.used = Math.max(0, (i.used || 0) - 1); i.last = pl.vor ? pl.vor[i.id] || null : da(i); } const {worn, vor, ...rest} = pl; S.plans[d] = rest; }); render();
+  },
   // Tragezähler eines Teils löschen. ab = Tag des Zurücksetzens, davor zählt es auch im Rückblick nicht mehr.
   nullfrage(b) {
     const i = byId(b.dataset.id); if (!i) return;
