@@ -5,7 +5,7 @@ function musterPruefen(k, m) {
   if (!m || typeof m !== "object" || typeof m.src !== "string" || m.src.length > 400000 || !/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/.test(m.src)) return null;
   const z = (v, a, b) => typeof v === "number" && v >= a && v <= b, ok = z(m.a, .02, 50); if (!ok) return null;
   if (k === "muster") return z(m.g, 3, 100) ? {src:m.src, k:m.k === "f" ? "f" : "s", g:m.g, a:m.a} : null;
-  return z(m.x, 0, 100) && z(m.y, 0, 100) && z(m.w, 3, 100) ? {src:m.src, x:m.x, y:m.y, w:m.w, a:m.a} : null;
+  return z(m.x, 0, 100) && z(m.y, 0, 100) && z(m.w, 3, 100) ? {src:m.src, x:m.x, y:m.y, w:m.w, a:m.a, ...(m.e === true ? {e:true} : {})} : null;
 }
 // ---------- Fertige Bilder: abgezeichnete Fotos und Beispielfotos mit Muster ----------
 const FERTIG = new Map(), LAUFEND = new Map(), ABLAGE = "abgezeichnet-unfld-1";
@@ -127,17 +127,20 @@ const MUART = {muster:["Muster", "Stoff oder Muster"], print:["Aufdruck vorne", 
 function musterSheet(id) {
   const i = byId(id); if (!i) return; const da = Object.keys(MUART).filter(k => i[k]), knopf = (art, t, sub) => `<section class="stack" style="gap:10px"><div><h3>${t}</h3><p class="sm mut">${sub}</p></div><div class="row"><label class="btn">Kamera<input type="file" accept="image/*" capture="environment" data-c="file" data-mu="${art}" style="position:absolute;opacity:0;width:1px;height:1px"></label><label class="btn">Aus Fotos<input type="file" accept="image/*" data-c="file" data-mu="${art}" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section>`;
   const me = {target:id, mu:{art:"muster"}, picks:[], rubs:[], hist:[]};
-  sheet("Muster oder Aufdruck", `<div class="stack" id="ph" style="gap:22px">${da.map(k => `<div class="li"><span class="th">${`<img class="gar" src="${zeichnung(i, k === "printb")}" alt="">`}</span><span class="tx"><h3>${MUART[k][0]}</h3><span class="sm mut">Liegt auf diesem Teil</span></span><button class="btn" data-a="muweg" data-id="${id}" data-v="${k}">Entfernen</button></div>`).join("")}
+  sheet("Muster oder Aufdruck", `<div class="stack" id="ph" style="gap:22px">${da.map(k => `<div class="li"><span class="th">${`<img class="gar" src="${zeichnung(i, k === "printb")}" alt="">`}</span><span class="tx"><h3>${MUART[k][0]}</h3><span class="sm mut">Liegt auf diesem Teil</span></span><button class="btn" style="width:auto;flex:none;padding-inline:14px" data-a="muweg" data-id="${id}" data-v="${k}">Entfernen</button></div>${k === "print" && hatAufnaeher(i) ? ersHaken(i.print.e, id) : ""}`).join("")}
   ${knopf("muster", "Stoff oder Muster", "Fotografiere den Stoff von Nahem. unfld legt ihn nahtlos über das ganze Teil.")}${knopf("print", "Aufdruck", "Fotografiere den Print. unfld löst ihn vom Stoff und du setzt ihn an die richtige Stelle.")}
   ${i.photo ? `<p class="sm mut">Bei „Fotos“ zeigt dieses Teil weiter dein eigenes Foto. Muster und Aufdruck siehst du bei „Gezeichnet“.</p>` : ""}<p class="err" role="alert" hidden></p></div>`, {onClose() { ph = pf = null; }}); ph = me;
 }
+// Wo ein neuer Aufdruck zuerst liegt: auf dem Cap genau dort, wo der Aufnäher sitzt
+const druckStart = i => i.entwurf?.was === "cap" ? [...capMitte(i.entwurf), hatAufnaeher(i) ? i.entwurf.vorn === "patch" ? 17 : 19 : 20] : i.type === "cap" ? [57.5, 44, 20] : [50, 46, 34];
+const ersHaken = (an, id) => `<label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="muers"${id ? ` data-id="${id}"` : ""}${an ? " checked" : ""}><span>Aufnäher ersetzen<small>Aus: Der Aufdruck liegt auf dem Aufnäher</small></span></label>`;
 function musterStep() {
   const u = ph.mu, i = byId(ph.target); if (!i) return;
   if (u.art === "muster") { const k = u.k = kachel(ausschnitt(230)); u.f = k.farbig ? "f" : "s"; u.g = u.g || 20; }
-  else { u.roh = ausschnitt(600); u.st = u.st || 45; u.weg = u.weg ?? true; Object.assign(u, {x:u.x ?? 50, y:u.y ?? 46, w:u.w || 34}); }
+  else { u.roh = ausschnitt(600); u.st = u.st || 45; u.weg = u.weg ?? true; const [x, y, w] = druckStart(i); u.e = u.e ?? hatAufnaeher(i); Object.assign(u, {x:u.x ?? x, y:u.y ?? y, w:u.w || w}); }
   const seg = (l, v, a, t) => `<div class="seg breit" role="group" aria-label="${t}">${l.map(([k, n]) => `<button type="button" data-a="${a}" data-v="${k}" aria-pressed="${v === k}">${n}</button>`).join("")}</div>`;
   $("#ph").innerHTML = `${u.art === "muster" ? "" : DREHBAR(i) ? seg([["", "Vorne"], ["b", "Hinten"]], u.seite || "", "museite", "Seite") : ""}<div class="hero muv${u.art === "muster" ? "" : " zieh"}"><img id="muimg" alt="Vorschau" draggable="false"></div>
-  ${u.art === "muster" ? seg([["s", "Nur Struktur"], ["f", "Mit Farben"]], u.f, "muart", "Übernehmen") + `<label class="field">Größe des Musters<input type="range" min="5" max="70" value="${u.g}" data-c="mug"></label>` : `<p class="sm mut">Zieh den Aufdruck an die richtige Stelle.</p><label class="field">Größe<input type="range" min="6" max="80" value="${u.w}" data-c="muw"></label><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="muweg"${u.weg ? " checked" : ""}><span>Stoff um den Aufdruck entfernen</span></label><label class="field" id="mustf"${u.weg ? "" : " hidden"}>Stärke<input type="range" min="12" max="130" value="${u.st}" data-c="must"></label>`}
+  ${u.art === "muster" ? seg([["s", "Nur Struktur"], ["f", "Mit Farben"]], u.f, "muart", "Übernehmen") + `<label class="field">Größe des Musters<input type="range" min="5" max="70" value="${u.g}" data-c="mug"></label>` : `<p class="sm mut">Zieh den Aufdruck an die richtige Stelle.</p><label class="field">Größe<input type="range" min="6" max="80" value="${u.w}" data-c="muw"></label>${hatAufnaeher(i) ? ersHaken(u.e) : ""}<label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="muweg"${u.weg ? " checked" : ""}><span>Stoff um den Aufdruck entfernen</span></label><label class="field" id="mustf"${u.weg ? "" : " hidden"}>Stärke<input type="range" min="12" max="130" value="${u.st}" data-c="must"></label>`}
   <p class="err" id="muerr" role="alert" hidden></p><button class="btn main" data-a="musave">Übernehmen</button><button class="link" style="justify-self:center" data-a="phcrop">Ausschnitt ändern</button>`;
   if (u.art !== "muster") {
     druckNeu(); const box = $("#ph .muv"); let g = null;
@@ -149,7 +152,7 @@ function musterStep() {
 }
 const druckNeu = () => { const u = ph.mu; u.d = druck(u.roh, u.weg ? u.st : 0); $("#muerr").hidden = !!u.d; if (!u.d) $("#muerr").textContent = "Hier ist kein Aufdruck zu erkennen. Verringere die Stärke oder wähle einen anderen Ausschnitt."; };
 const rund = v => Math.round(v * 10) / 10;
-const musterWert = () => { const u = ph.mu; return u.art === "muster" ? {src:u.k[u.f].src, k:u.f, g:u.g, a:+u.k[u.f].a.toFixed(4)} : u.d && {src:u.d.src, x:rund(u.x), y:rund(u.y), w:u.w, a:+u.d.a.toFixed(4)}; };
+const musterWert = () => { const u = ph.mu; return u.art === "muster" ? {src:u.k[u.f].src, k:u.f, g:u.g, a:+u.k[u.f].a.toFixed(4)} : u.d && {src:u.d.src, x:rund(u.x), y:rund(u.y), w:u.w, a:+u.d.a.toFixed(4), ...(u.e && !u.seite && hatAufnaeher(byId(ph.target)) ? {e:true} : {})}; };
 const musterFeld = () => ph.mu.art === "muster" ? "muster" : "print" + (ph.mu.seite || "");
 let muNr = 0;
 async function musterBild() {
@@ -161,7 +164,8 @@ function musterInput(el) {
   const c = el.dataset.c, u = ph?.mu; if (!u || !/^mu(g|w|st)$/.test(c || "")) return false;
   if (c === "mug") u.g = +el.value; if (c === "muw") u.w = +el.value; if (c === "must") { u.st = +el.value; druckNeu(); } musterBild(); return true;
 }
-document.addEventListener("change", e => { const c = e.target.dataset.c, u = ph?.mu; if (c === "muweg" && u) { u.weg = e.target.checked; $("#mustf").hidden = !u.weg; druckNeu(); musterBild(); } });
+document.addEventListener("change", e => { const c = e.target.dataset.c, u = ph?.mu; if (c === "muweg" && u) { u.weg = e.target.checked; $("#mustf").hidden = !u.weg; druckNeu(); musterBild(); }
+  if (c === "muers") { const id = e.target.dataset.id, an = e.target.checked; if (id) { const i = byId(id); if (an) i.print.e = true; else delete i.print.e; save(); render(); e.target.closest(".chk").previousElementSibling.querySelector("img").src = zeichnung(i); } else if (u) { u.e = an; musterBild(); } } });
 document.addEventListener("change", e => { if (e.target.dataset.mu && ph?.mu) ph.mu = {art:e.target.dataset.mu}; }, true);
 const muSeg = b => b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
 const MUSTER = {

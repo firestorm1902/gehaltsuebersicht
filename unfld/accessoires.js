@@ -111,6 +111,10 @@ const EWCA = {
   muster:["Muster", {ohne:"Keins", karo:"Karo", punkte:"Punkte", laengs:"Längsstreifen"}]
 };
 const EWCASTART = {was:"cap", form:"base", vorn:"ohne", stoff:"glatt", muster:"ohne"};
+// Mitte der Vorderseite, dort sitzt der Aufnäher
+const capMitte = e => e.form === "bucket" ? [50, 41] : [e.form === "snap" ? 57 : e.form === "trucker" ? 52 : 57.5, 44];
+// Aufnäher, den ein eigener Aufdruck ersetzen kann
+const hatAufnaeher = i => i.entwurf?.was === "cap" && /^(patch|schild)$/.test(i.entwurf.vorn);
 function capTeile(e, farbe) {
   const o = {...accGrund(e, farbe), h:""}, S = accArt(e, "fk"), sf = accArt(e, "fk", "fein"), zart = sf === "fein" ? "" : sf, snap = e.form === "snap";
   if (e.form === "bucket") {
@@ -130,7 +134,7 @@ function capTeile(e, farbe) {
     o.z.push(snap ? ["M27 58.500C42 65.500 57 68 73 67C73 73 65 76.500 50 77.500L8 79.500C3 79.500 1.500 75 5.500 72.500C12 67.500 19 62 27 58.500Z", S] : ["M27 59C40 66 56 68 73 67C71 77 58 80 42 80C24 80 9 86 5 82C2 77 13 64 27 59Z", S]);
     o.z.push([snap ? "M22 63C38 69 54 71.500 70 70.500M16 67C33 72 50 74.500 65 73.500M10.500 71C27 75 42 76.500 56 76" : "M22 63.500C38 70 54 72 70 71M16.500 68C32 73 48 76 65 75M11 73C26 75 42 78 56 78", zart]);
   }
-  const X = e.form === "bucket" ? 50 : snap ? 57 : e.form === "trucker" ? 52 : 57.5, Y = e.form === "bucket" ? 41 : 44, A = accArt(e, "ft");
+  const [X, Y] = capMitte(e), A = accArt(e, "ft");
   if (e.vorn === "patch") o.z.push([`M${X - 8} ${Y}a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z`, A], [`M${X - 6} ${Y}a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z`, e.ft ? "fein:" + farbX(e.ft) : ""]);
   if (e.vorn === "schild") o.z.push([`M${X - 9} ${Y - 5.5}H${X + 9}V${Y + 5.5}H${X - 9}Z`, A], [`M${X - 7.4} ${Y - 4}H${X + 7.4}V${Y + 4}H${X - 7.4}Z`, e.ft ? "fein:" + farbX(e.ft) : ""]);
   if (e.vorn === "streifen") o.fl.push([e.form === "bucket" ? "M20 40Q50 47 80 40V46Q50 53 20 46Z" : "M20 47Q58 57 100 47V53Q58 63 20 53Z", e.ft ? farbX(e.ft) : accFm({}, farbe)]);

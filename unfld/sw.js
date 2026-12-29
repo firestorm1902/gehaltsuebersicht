@@ -1,6 +1,6 @@
 // Netz zuerst (Updates sofort), offline aus dem Cache. Fotos: Cache zuerst. Version auch in verlauf.js erhöhen.
 importScripts("kleidung.js");
-const CACHE = "unfld-0.75.0";
+const CACHE = "unfld-0.76.0";
 // Fotos überleben Updates, sonst lädt jede neue Version alle neu. Nummer nur erhöhen, wenn sich Fotos ändern.
 const FOTOS = "unfld-fotos-4";
 const ASSETS = ["./", "index.html", "app.css", "kleidung.js", "zeichnen.js", "abzeichnen.js", "entwurf.js", "latzrock.js", "accessoires.js", "taschen.js", "muster.js", "zoom.js", "geschmack.js", "logik.js", "kalender.js", "verlauf.js", "sicherung.js", "bewegung.js", "einraeumen.js", "figur.js", "regal.js", "stuhl.js", "koffer.js", "reisewetter.js", "reisetag.js", "video.js", "rueckblick.js", "bauen.js", "farbe.js", "app.js", "vendor/jsQR.js", "etiketten.html", "bilder/quellen.html", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png",

@@ -1,6 +1,7 @@
 // Versionsverlauf, neueste zuerst. Der oberste Eintrag ist die App-Version. Dieselbe Nummer gehört in sw.js (CACHE).
 "use strict";
 const VERLAUF = [
+  {v:"0.76.0", d:"2026-12-29", t:["Eigener Aufdruck ersetzt den Aufnäher auf dem Cap oder liegt darauf", "Bei Taschen und Mützen liegt der Aufdruck jetzt über Klappe und Umschlag"]},
   {v:"0.75.0", d:"2026-12-29", t:["Reisetage stehen auch unter „Heute“: mit dem Outfit aus der Packliste, dem Wetter am Ziel und dem Stand im Koffer", "Änderungen dort gelten auch in der Packliste und umgekehrt"]},
   {v:"0.74.0", d:"2026-12-29", t:["Selbst gestalten: Taschen, Mützen, Caps und Schals", "Neue Art Cap, auch zum Wischen, Fotografieren und für Outfits an warmen, trockenen Tagen"]},
   {v:"0.73.0", d:"2026-12-29", t:["Packliste: Wettervorhersage für jeden Reisetag zum Ausklappen"]},
