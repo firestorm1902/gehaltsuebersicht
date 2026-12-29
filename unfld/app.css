@@ -415,6 +415,10 @@ input[type=range]{width:100%;accent-color:var(--fir);height:32px}
 .iaz{display:flex;align-items:center;gap:10px;margin:6px 12% 8px;font-size:12.500px}.iaz i{flex:1;height:1px;background:currentColor;opacity:.5;position:relative}.iaz i::after{content:"";position:absolute;right:0;top:-3px;width:6px;height:6px;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg)}
 .unt2{display:flex;justify-content:center;align-items:center;gap:2%}.unt2 button{flex:0 1 32%;min-width:0;aspect-ratio:1}.unt2 button:first-child{flex-basis:44%}
 .zwi.unf button{animation:anz .45s var(--ease) both;animation-delay:calc(var(--i)*110ms + 80ms)}
+/* Zeile gedrückt halten */
+.teile .swr,.tagz{-webkit-touch-callout:none}.tagz{position:relative;isolation:isolate;user-select:none;-webkit-user-select:none;touch-action:manipulation}.tagz .tx>span{display:block}.tagz .tick{width:15px;height:15px;margin-right:4px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round}.teile .schub::before,.tagz::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--sage);transform:scaleX(0);transform-origin:left;transition:transform .2s ease-out}
+.teile .haelt .schub::before,.tagz.haelt::before{transform:none;transition:transform .56s linear}.teile .schub .th{transition:scale .2s var(--ease)}.teile .haelt .th{scale:.92}.haelt :is(.mut,.auch,.schloss:not([aria-pressed=true])){color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.teile .haelt .schub::before,.tagz.haelt::before{transition:transform .56s linear!important}.teile .haelt .th{scale:1}}
 /* Koffer */
 .kof{width:min(100%,360px);margin:26px auto 0;color:oklch(25% .02 70);--leder:oklch(52% .085 48);--kante:oklch(41% .075 45);--futter:oklch(86% .035 80)}[data-dark] .kof{filter:brightness(.8)}
 .kdeckel,.kboden{position:relative;border:10px solid var(--leder);background:repeating-linear-gradient(45deg,transparent 0 11px,oklch(80% .045 78) 11px 12px,transparent 12px 22px),var(--futter);box-shadow:0 0 0 2px var(--kante),inset 0 0 0 2px var(--kante)}

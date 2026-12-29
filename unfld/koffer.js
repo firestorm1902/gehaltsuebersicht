@@ -9,6 +9,14 @@ const kofferTage = i => { const d = S.pack.looks.flatMap((l, n) => l.includes(i.
 // Bis zum Abreisetag ist Eingepacktes für die Tagesoutfits weg, ab dann trägst du es ja unterwegs
 const kofferWeg = d => new Set(S.pack && d < S.pack.start ? S.pack.done : []);
 // Wer ein eingepacktes Teil trotzdem auswählt, nimmt es damit wieder heraus
+// Stand eines Reisetags und der ganze Tag auf einmal (Tag gedrückt halten). Ist er schon komplett, kommt alles wieder heraus.
+const tagTeile = n => (S.pack.looks[n] || []).filter(byId), tagVoll = n => { const l = tagTeile(n); return l.length > 0 && l.every(x => S.pack.done.includes(x)); };
+const tagStand = n => { const l = tagTeile(n), d = l.filter(x => S.pack.done.includes(x)).length; return !d ? "" : d === l.length ? "Komplett gepackt" : `${d} von ${l.length} gepackt`; };
+function tagPacken(n) {
+  const l = tagTeile(n), voll = tagVoll(n), nass = voll ? 0 : l.filter(x => vorherWaschen(S.pack, byId(x))).length, y = $("#view").scrollTop; if (!l.length) return;
+  change(voll ? `Tag ${n + 1} ist wieder ausgepackt` : `Tag ${n + 1} ist komplett gepackt${nass ? `, ${nass} ${nass === 1 ? "Teil sollte" : "Teile sollten"} vorher in die Wäsche` : ""}`, () => { S.pack.done = voll ? S.pack.done.filter(x => !l.includes(x)) : [...new Set([...S.pack.done, ...l])]; });
+  render(); $("#view").scrollTop = y; const z = $(`.tagz[data-v="${n}"]`); if (z && !voll && !calm()) z.querySelectorAll(".mini span").forEach((e, i) => e.animate([{transform:"none"}, {transform:"translateY(-7px) scale(1.12)", offset:.4}, {transform:"none"}], {duration:380, delay:i * 55, easing:"ease-out"}));
+}
 function ausKoffer(l, d) { const weg = kofferWeg(d), raus = l.filter(i => weg.has(i.id)); if (raus.length) S.pack.done = S.pack.done.filter(x => !raus.some(i => i.id === x)); return raus.length ? `${raus.map(itemName).join(", ")} ${raus.length === 1 ? "ist" : "sind"} wieder aus dem Koffer` : ""; }
 function kofferHtml() {
   const t = S.pack, l = kofferTeile(), da = imKoffer(), weg = l.filter(i => !da.includes(i)), x = t ? t.extra.length : 0, xd = t ? t.extra.filter(e => t.done.includes(e)).length : 0;

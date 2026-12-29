@@ -135,6 +135,21 @@ function sheetDrag(sh, full, get, set, release) {
   document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
   document.addEventListener("click", e => { if (eat) { eat = false; if (e.target.closest(".swr")) { e.preventDefault(); e.stopImmediatePropagation(); } } }, true);
   document.addEventListener("dragstart", e => { if (e.target.closest && e.target.closest(".swr")) e.preventDefault(); });
+  // Gedrückt halten füllt die Zeile. Ist sie voll: ein Teil im Detail öffnet das Tauschen, ein Reisetag gilt als gepackt. Wischen, Rollen und Loslassen brechen ab.
+  let h = null, satt = false; const lass = () => { if (!h) return; clearTimeout(h.t); h.el.classList.remove("haelt"); h = null; };
+  document.addEventListener("pointerdown", e => {
+    lass(); if (e.isPrimary) satt = false; const el = e.target.closest(".teile .swr,.tagz"); if (!el || !e.isPrimary || e.button || g?.was || e.target.closest(".acts,.ein,.schloss")) return;
+    const o = h = {el, s:e.timeStamp, x:e.clientX, y:e.clientY, t:setTimeout(() => {
+      el.classList.add("haelt");
+      o.t = setTimeout(() => { lass(); g = null; satt = true; if (!el.isConnected) return; buzz(30); if (el.matches(".tagz")) return tagPacken(+el.dataset.v); const t = el.closest("#ptag"); if (t) packTauschSheet(el.dataset.k, +t.dataset.day); else pieceSheet(el.dataset.k); }, 560);
+    }, 140)};
+  });
+  document.addEventListener("pointermove", e => { if (h && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 8) lass(); });
+  for (const n of ["pointerup", "pointercancel"]) document.addEventListener(n, e => { if (h && e.timeStamp - h.s > 350) satt = true; lass(); if (satt) setTimeout(() => { satt = false; }, 400); });
+  document.addEventListener("scroll", lass, true); addEventListener("blur", lass);
+  // Nach dem Tauschen oder nach abgebrochenem Halten tippt das Loslassen nichts an, und das Handy-Menü für Bilder bleibt zu
+  document.addEventListener("click", e => { if (satt) { satt = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  document.addEventListener("contextmenu", e => { if (h || satt) e.preventDefault(); });
   // Tastatur: Fokus auf eine Aktion öffnet die Zeile
   document.addEventListener("focusin", e => { const el = e.target.closest && e.target.closest(".swr"), a = el && e.target.closest(".acts"); if (a) { el.scrollLeft = 0; if (open && open.el !== el) to(open, 0); to(row(el), -breit(row(el))); } else if (open && !g && e.target.matches(":focus-visible")) to(open, 0); });
 }
