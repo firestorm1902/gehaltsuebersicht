@@ -110,7 +110,7 @@ function entwurfArt(e) {
   if (voll) return e.kragen === "kapuze" || e.zu === "zip" ? "ziphoodie" : hemd && !dick ? kurz ? "shortshirt" : "shirt" : dick || e.kragen === "v" ? "cardigan" : kurz ? "shortshirt" : "shirt";
   if (e.kragen === "kapuze") return "hoodie";
   if (e.aermel === "ohne") return dick ? "sweater" : "tank";
-  if (e.aermel === "kurz") return hemd ? "shortshirt" : "tee";
+  if (e.aermel === "kurz") return hemd ? "polo" : "tee";
   if (/strick|zopf/.test(e.stoff)) return e.kragen === "steh" && e.zu === "halbzip" ? "halfzip" : "sweater";
   return dick ? "sweatshirt" : "longsleeve";
 }

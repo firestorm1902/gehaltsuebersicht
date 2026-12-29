@@ -2,7 +2,7 @@
 // und die sauberen Teile sortieren sich zwischen die anderen.
 // Reine Zierde, gespeichert ist da schon alles. Jeder Tipp und jede Taste beendet sie sofort.
 const FACH = {acc:0, top:1, layer:1, outer:1, dress:1, bottom:2, shoes:3}, PLATZ = [4, 7, 5, 4];
-const GLATT = ["shirt", "shortshirt", "wovenshirt", "blazer", "dress", "chinos", "pinstripe", "skirt", "denimskirt", "cordskirt", "tee", "longsleeve", "cords", "tank", "shorts", "jeans", "dungarees"]; // bügelbar, Wichtigstes zuerst
+const GLATT = ["shirt", "polo", "shortshirt", "wovenshirt", "blazer", "dress", "chinos", "pinstripe", "skirt", "denimskirt", "cordskirt", "tee", "longsleeve", "cords", "tank", "shorts", "jeans", "dungarees"]; // bügelbar, Wichtigstes zuerst
 const KORB = `<path d="M22 40C22 14 58 14 60 36M170 36C172 14 208 14 208 40" fill="none" stroke="#a5805a" stroke-width="7"/>`;
 const KORBV = `<path d="M10 40H220L202 138Q200 146 190 146H40Q30 146 28 138Z" fill="#c9a679"/><g stroke="#a98458" stroke-width="2.500" fill="none"><path d="M16 66H214M20 88H210M24 110H206M28 130H202"/><path d="M42 46L54 144M70 46L78 144M98 46L102 144M132 46L128 144M160 46L152 144M188 46L176 144" stroke-width="4" opacity=".65"/></g><rect x="4" y="34" width="222" height="15" rx="7.500" fill="#b58d61"/>`;
 const BRETT = `<path d="M96 112L214 196M214 112L96 196" stroke="#8d9995" stroke-width="6" stroke-linecap="round"/><path d="M6 72C30 32 70 18 120 18H288Q312 18 312 42V102Q312 126 288 126H120C70 126 30 112 6 72Z" fill="#dfe9e0" stroke="#9dbfa4" stroke-width="5"/><path d="M60 40V104M110 24V120M160 22V122M210 22V122M260 22V122" stroke="#c4d8c8" stroke-width="3"/>`;

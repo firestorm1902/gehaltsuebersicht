@@ -21,6 +21,7 @@ const ZEICH = {
   tank:{b:"M33 12C33 38 67 38 67 12L75 12C74 30 77 37 81 41V87Q50 89.500 19 87V41C23 37 26 30 25 12Z", h:"M33 12C36 24 64 24 67 12C67 38 33 38 33 12Z", s:"M70 44C74 60 70 74 81 88V41Z", f:"M30 48C28 60 32 70 28 82M68 50C70 62 66 70 70 82M44 74C48 77 52 77 55 75", n:"M30.500 12.500C30.500 41 69.500 41 69.500 12.500M19 84Q50 86.500 81 84"},
   longsleeve:{b:LS, h:NACK, s:LSCH + "M66 46C70 60 67 74 74 87V46Z", f:FALT, l:ARM, n:"M26 84H74M7.500 73.500L19.800 76.500M92.500 73.500L80.200 76.500", k:RUND},
   shirt:{b:LS, h:NACK, s:LSCH + "M66 46C70 60 67 74 74 87V46Z", f:"M33 50C31 60 34 70 31 80M67 58C69 66 65 72 69 80", l:ARM + "M47.500 25V87M52.500 25V87M8.500 70L20.800 73M91.500 70L79.200 73", n:"M26 84.500H47M53 84.500H74", k:"M36 14L50 24L41.500 34L32 16.500ZM64 14L50 24L58.500 34L68 16.500Z", t:[[50, 33], [50, 44], [50, 55], [50, 66], [50, 77]]},
+  polo:{b:KURZ, h:KURZN, s:KURZS, f:FALT, l:"M22 22C27 30 27 38 26 45M78 22C73 30 73 38 74 45M46.500 28V52.500H53.500V28M9 38.500L21.500 47.500M91 38.500L78.500 47.500", n:"M26 84.500H74", k:HKRAGEN, t:[[50, 33], [50, 39.500], [50, 46]]},
   shortshirt:{b:KURZ, h:KURZN, s:KURZS, f:FALT, l:KURZL, n:"M26 84.500H47M53 84.500H74M8.500 40L20.500 48.500M91.500 40L79.500 48.500", k:HKRAGEN, t:KNOEPFE},
   wovenshirt:{b:KURZ, h:KURZN, s:KURZS, l:KURZL, n:"M26 84.500H47M53 84.500H74M8.500 40L20.500 48.500M91.500 40L79.500 48.500", k:HKRAGEN, t:KNOEPFE},
   halfzip:{b:LS, s:LSCH + "M66 46C70 60 67 74 74 87V46Z", l:ARM + "M26 78.500H74M8 69L20.700 72M92 69L79.300 72", x:BUND(79, 26, 74) + MASCHE + "M10 70L8.500 77M13 70.800L12 78M16 71.500L15.500 79M90 70L91.500 77M87 70.800L88 78M84 71.500L84.500 79", z:[...STEH, ["M50 27V54", "zip"]]},
@@ -78,7 +79,7 @@ function hinten(type) {
   const v = ZEICH[type], kap = /hoodie|raincoat/.test(type), tief = type === "raincoat" ? -2.5 : type === "coat" ? -4.5 : 0, o = {b:v.b, s:v.s, f:v.f, bausch:v.bausch, l:v.l && "M" + v.l.split("M").slice(1, 3).join("M"), naht:v.naht};
   if (v.z && v.z.includes(STEH[0])) { o.x = v.x; o.z = [...v.z.slice(0, 1).filter(x => x[1] === "besatz"), [STEHH, "stoff"]]; return o; }
   if (type === "wintercoat") { o.z = [[KAPH, "stoff", -2.5], ["M34 13C38 1 62 1 66 13", "pelz"]]; return o; }
-  if (/tee|longsleeve|dress|shortshirt|wovenshirt/.test(type)) o.n = type === "wovenshirt" ? "M8.500 40L20.500 48.500M91.500 40L79.500 48.500" : v.n;
+  if (/tee|longsleeve|dress|polo|shortshirt|wovenshirt/.test(type)) o.n = type === "wovenshirt" ? "M8.500 40L20.500 48.500M91.500 40L79.500 48.500" : v.n;
   if (/tee|longsleeve|dress/.test(type)) o.n = v.n; if (/sweater|sweatshirt|hoodie/.test(type)) o.x = type === "sweater" ? v.x : BUND(81, 26, 74);
   if (type === "tank" || type === "dress") o.h = v.h; else if (!kap) o.z = [[v.b === KURZ || type === "tee" ? KURZN : NACKH, "stoff", v.b === KURZ || type === "tee" ? 0 : tief]];
   if (kap) o.z = [[KAPH, "stoff", tief], ["M38 13C42 8 58 8 62 13C58 19 42 19 38 13Z", "dunkel", tief], ["M36 21C40 32 45 37 50 37C55 37 60 32 64 21", "", tief]];

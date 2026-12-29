@@ -1,6 +1,7 @@
 // Versionsverlauf, neueste zuerst. Der oberste Eintrag ist die App-Version. Dieselbe Nummer gehört in sw.js (CACHE).
 "use strict";
 const VERLAUF = [
+  {v:"0.53.0", d:"2026-12-29", t:["Neu im Schrank: Polo"]},
   {v:"0.52.0", d:"2026-12-29", t:["Schrank: Fächer unterteilen, zum Beispiel in Kurz, Lang, Schick, Shirts und Pullis"]},
   {v:"0.51.0", d:"2026-12-29", t:["Selbst gestalten: jede Farbe frei mischen, mit der Pipette aus einem Foto holen oder mit der Kamera messen"]},
   {v:"0.50.0", d:"2026-12-29", t:["Neu im Schrank: Latzhose, Jeansrock und Cordrock"]},

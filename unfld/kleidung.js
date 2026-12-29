@@ -6,6 +6,7 @@ const TYPES = {
   tank:      {n:"Top",            c:"top",    w:.5,  f:1.9, p:7},
   longsleeve:{n:"Longsleeve",     c:"top",    w:1.6, f:2.1, p:10},
   shirt:     {n:"Hemd / Bluse",   c:"top",    w:1.5, f:3.3, p:15},
+  polo:      {n:"Polo",           c:"top",    w:1.1, f:2.6, p:14},
   shortshirt:{n:"Kurzarmhemd",    c:"top",    w:1.1, f:2.8, p:14},
   wovenshirt:{n:"Kurzarmhemd Stoff", c:"top", w:1.1, f:2.5, p:16},
   sweater:   {n:"Strickpullover", c:"top",    w:3,   f:2.7, p:20},
@@ -61,7 +62,7 @@ const DECK = [
   ["skirt",["schwarz","beige","denim"]], ["denimskirt",["denim","navy","schwarz"]], ["cordskirt",["braun","bordeaux","camel"]], ["dungarees",["denim","navy","schwarz"]], ["cardigan",["beige","grau","rosa"]], ["raincoat",["gelb","navy","grün"]],
   ["denimjacket",["denim","schwarz"]], ["puffer",["schwarz","grün","beige"]], ["loafer",["schwarz","braun"]],
   ["joggers",["grau","schwarz"]], ["tank",["weiß","schwarz"]], ["shorts",["beige","denim","schwarz"]],
-  ["shortshirt",["weiß","hellblau","navy"]], ["halfzip",["navy","grau","creme"]], ["pinstripe",["navy","anthrazit","schwarz"]],
+  ["polo",["navy","weiß","dunkelgrün"]], ["shortshirt",["weiß","hellblau","navy"]], ["halfzip",["navy","grau","creme"]], ["pinstripe",["navy","anthrazit","schwarz"]],
   ["teddyjacket",["creme","braun","schwarz"]], ["wintercoat",["schwarz","oliv","navy"]], ["teddy",["creme","grau","salbei"]], ["wovenshirt",["creme","salbei","beige"]],
   ["sandal",["braun","schwarz"]], ["scarf",["grau","beige","rot"]], ["beanie",["schwarz","grau","grün"]], ["bag",["schwarz","braun","beige"]]
 ];

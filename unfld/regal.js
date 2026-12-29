@@ -11,8 +11,8 @@ const jackenTeilung = [
 ];
 const TEILUNG = {
   top:[
-    ["Länge", LAENGE, i => [i.entwurf ? /^(kurz|ohne)$/.test(i.entwurf.aermel) ? "kurz" : "lang" : /^(tee|tank|shortshirt|wovenshirt)$/.test(i.type) ? "kurz" : "lang"]],
-    ["Art", {schick:"Schick", shirt:"Shirts", pulli:"Pullis"}, i => [HEMD.includes(i.type) || /^(spitz|bubi)$/.test(i.entwurf?.kragen) || hemdName(i.name || "") ? "schick" : PULLI.includes(i.type) ? "pulli" : "shirt"]]
+    ["Länge", LAENGE, i => [i.entwurf ? /^(kurz|ohne)$/.test(i.entwurf.aermel) ? "kurz" : "lang" : /^(tee|tank|polo|shortshirt|wovenshirt)$/.test(i.type) ? "kurz" : "lang"]],
+    ["Art", {schick:"Schick", shirt:"Shirts", pulli:"Pullis"}, i => [HEMD.includes(i.type) || i.type === "polo" || /^(spitz|bubi)$/.test(i.entwurf?.kragen) || hemdName(i.name || "") ? "schick" : PULLI.includes(i.type) ? "pulli" : "shirt"]]
   ],
   bottom:[
     ["Länge", LAENGE, i => [!ROCK.includes(i.type) && (i.type === "shorts" ? "kurz" : "lang")]],
