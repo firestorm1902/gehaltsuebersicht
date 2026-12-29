@@ -38,7 +38,8 @@ const LSG = [.5, .17, 100, 80, 176, 186, all(0)], KURZG = [.5, .19, 100, 80, 172
 const eck = (l, t, r, b) => [[[l, t], [r, t], [r, b], [l, b]]];
 const SCHUHG = {sneaker:{p:eck(.05, .29, .96, .85), r:0, w:50, flip:true}, boots:{p:eck(.22, .07, .94, .88), r:0, w:46, flip:true}, loafer:{p:eck(.05, .39, .95, .85), r:0, w:50, flip:true}, sandal:{p:eck(.05, .35, .95, .83), r:0, w:46, flip:true}};
 // Selbst gestaltet: eine Form für alle, Durchgeknöpftes steht offen
-const ewSitz = i => /^(zip|knoepfe)$/.test(i.entwurf.zu) ? [.5, .17, 100, 79, 182, 192, halves(.5, 7)] : LSG;
+const ewSitz = i => ewHose(i.entwurf) ? [.5, .07, 100, 186, 186, 284, all(0)] : /^(zip|knoepfe)$/.test(i.entwurf.zu) ? [.5, .17, 100, 79, 182, 192, halves(.5, 7)] : LSG;
+const ewNur = i => ewHose(i.entwurf) && !i.photo;
 const SAUMG = {jeans:[67, 133], cords:[67, 133], chinos:[67, 132], pinstripe:[67, 132], joggers:[70, 130]};
 const HAUT = "#ddd0bf", SCHATTEN = "#cbbba6";
 const RUMPF = `<path d="M91 62V79C88 84 72 85 66 90C58 95 56 106 54 124L44 186C42 204 40 222 39 240C38 250 38 262 43 264C49 265 51 254 52 243L62 186L70 142C71 166 70 186 68 206L66 232C78 246 92 250 100 254C108 250 122 246 134 232L132 206C130 186 129 166 130 142L138 186L148 243C149 254 151 265 157 264C162 262 162 250 161 240C160 222 158 204 156 186L146 124C144 106 142 95 134 90C128 85 112 84 109 79V62Z" fill="${HAUT}"/>`;
@@ -116,9 +117,9 @@ function figure(p, cls) {
   const eigen = i => i.photo && !(alsGez(i) && i.vorlage), offen = p.filter(i => alsGez(i) && eigen(i) && !abFertig(i));
   const l = p.map(i => eigen(i) && !offen.includes(i) && !(alsGez(i) && !bildJetzt(i)) ? i : {...i, photo:null}).sort((a, b) => LAGE[TYPES[a.type].c] - LAGE[TYPES[b.type].c]), wait = offen.length > 0 || l.some(i => i.photo && !FLAECHE.has(i.photo));
   if (wait) Promise.all(p.filter(eigen).flatMap(i => [messen(i.photo, TYPES[i.type].c), alsGez(i) ? abHolen(i) : 0])).then(() => { const e = document.querySelector(".fig.wait"); if (e) e.outerHTML = figure(p, cls); });
-  const has = c => l.some(i => TYPES[i.type].c === c), kurz = !l.some(i => TYPES[i.type].c === "bottom" && i.type !== "shorts" && i.type !== "skirt"), sh = has("shoes");
+  const has = c => l.some(i => TYPES[i.type].c === c), kurz = !l.some(i => TYPES[i.type].c === "bottom" && i.type !== "shorts" && i.type !== "skirt" && !(ewNur(i) && i.entwurf.laenge !== "lang")), sh = has("shoes");
   const beine = kurz || !sh ? `<svg viewBox="0 0 200 470" aria-hidden="true" style="clip-path:inset(${kurz ? 0 : 91}% 0 ${sh ? 8 : 0}% 0)">${BEINE}</svg>` : "", unter = i => { const z = LAGE[TYPES[i.type].c]; return z >= 3 && z <= 5 && l.some(x => { const y = LAGE[TYPES[x.type].c]; return y > z && y < 7; }); };
-  const hose = l.find(i => TYPES[i.type].c === "bottom"), hf = hose && hose.photo && FLAECHE.get(hose.photo); let fuss = !kurz && (alsGez(hose) ? SAUMG : SAUM)[hose.type] || [85, 115];
+  const hose = l.find(i => TYPES[i.type].c === "bottom"), hf = hose && hose.photo && FLAECHE.get(hose.photo); let fuss = !kurz && ewNur(hose) ? hosenFuss(hose.entwurf) : !kurz && (alsGez(hose) ? SAUMG : SAUM)[hose.type] || [85, 115];
   if (!kurz && hf && hf.saum) { const [x, , w] = ownBox(hose, hf), q = hf.saum.map(v => x + v * w); fuss = q[1] - q[0] > 24 ? q : [82, 118]; }
   const raw = l.some(i => i.photo && FLAECHE.get(i.photo) === null);
   return `<div class="fig ${cls}${wait ? " wait" : ""}" role="group" aria-label="Outfit an einer Figur"><svg viewBox="0 0 200 470" aria-hidden="true">${RUMPF}</svg>${beine}${l.map((i, n) => { const f = i.photo && FLAECHE.get(i.photo); return f ? figOwn(i, n, f, unter(i), fuss) : figStock(i, n, unter(i), fuss); }).join("")}<svg class="kopf" viewBox="0 0 200 470" aria-hidden="true">${KOPF}</svg></div>${raw ? `<p class="sm mut figt">Fotos mit Hintergrund zeigen hier ein Beispielbild.</p>` : ""}`;

@@ -1,6 +1,7 @@
 // Versionsverlauf, neueste zuerst. Der oberste Eintrag ist die App-Version. Dieselbe Nummer gehört in sw.js (CACHE).
 "use strict";
 const VERLAUF = [
+  {v:"0.48.0", d:"2026-12-29", t:["Selbst gestalten kann jetzt auch Hosen: Länge, Schnitt, Bund, Struktur, Muster, Taschen und eigene Farben","Farbe direkt bei jeder Auswahl ändern, neu auch für Knopfleiste, Zip, Knöpfe, Kordeln, Taschen und Nähte"]},
   {v:"0.47.0", d:"2026-12-29", t:["Neu beim Hinzufügen: Selbst gestalten. Ärmel, Schnitt, Kragen, Verschluss, Struktur, Muster, Bund und Taschen wählen","Kragen, Ärmel, Ärmelbund und Saum können eine eigene Farbe haben"]},
   {v:"0.46.0", d:"2026-12-29", t:["Foto aufnehmen: Aus deinem Teil wird auf Wunsch gleich eine Zeichnung, mit Vorschau vor dem Speichern"]},
   {v:"0.45.0", d:"2026-12-29", t:["Pack-Assistent nimmt nur noch Teile, die sauber im Schrank hängen"]},

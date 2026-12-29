@@ -346,7 +346,7 @@ function loadDemo(k) {
 // ---------- Teile hinzufügen ----------
 const addItem = o => { const i = {id:uid(), added:today(), last:null, wears:0, ...o}; S.items.push(i); return i; };
 function addSheet() {
-  sheet("Teile hinzufügen", `<div>${[["swipe","tee","weiß","Basics wischen","Schnellster Weg, ganz ohne Fotos"],["scan","blazer","navy","Produktpass scannen","QR-Code am Etikett, alle Infos sofort da"],["photo","dress","terrakotta","Foto aufnehmen","Für Einzelstücke, Hintergrund wird entfernt"],["entwurf","sweatshirt","navy","Selbst gestalten","Ärmel, Kragen, Struktur und Farben wählen"]].map(([a, t, c, n, d]) => `<button class="li" data-a="${a}"><span class="th">${a === "entwurf" ? `<img class="gar" src="${entwurfSvg(EWBEISPIEL, c)}" alt="">` : garment(t, c)}</span><span class="tx"><h3>${n}</h3><span class="mut sm">${d}</span></span></button>`).join("")}</div>`);
+  sheet("Teile hinzufügen", `<div>${[["swipe","tee","weiß","Basics wischen","Schnellster Weg, ganz ohne Fotos"],["scan","blazer","navy","Produktpass scannen","QR-Code am Etikett, alle Infos sofort da"],["photo","dress","terrakotta","Foto aufnehmen","Für Einzelstücke, Hintergrund wird entfernt"],["entwurf","sweatshirt","navy","Selbst gestalten","Oberteile und Hosen: Schnitt, Struktur und Farben"]].map(([a, t, c, n, d]) => `<button class="li" data-a="${a}"><span class="th">${a === "entwurf" ? `<img class="gar" src="${entwurfSvg(EWBEISPIEL, c)}" alt="">` : garment(t, c)}</span><span class="tx"><h3>${n}</h3><span class="mut sm">${d}</span></span></button>`).join("")}</div>`);
 }
 let sw = null;
 const allCols = first => [...new Set([...first, ...Object.keys(COLORS)])];
@@ -729,7 +729,7 @@ function typSheet(id) {
 // Aus Jeans wird Cordhose. Offene Pläne mit dem Teil werden nur neu gemischt, wenn es an eine andere Stelle im Outfit rückt.
 function setType(id, t) {
   const i = byId(id); if (!i || !TYPES[t] || t === i.type) return; const old = JSON.stringify(S), lage = x => PULLI.includes(x) ? "p" : UNTER.includes(x) ? "u" : TYPES[x].c, moved = lage(t) !== lage(i.type);
-  i.type = t; if (!["top", "layer", "outer"].includes(TYPES[t].c)) delete i.entwurf; if (i.max === washType(t)) delete i.max;
+  i.type = t; if (i.entwurf && !ewPasst(i.entwurf, t)) delete i.entwurf; if (i.max === washType(t)) delete i.max;
   if (moved) for (const d in S.plans) { const p = S.plans[d]; if (!p.worn && p.ids && p.ids.includes(id)) p.ids = null; }
   if (!save()) { S = JSON.parse(old); return itemSheet(id); }
   render(); itemSheet(id); $("[data-a=typen]").focus({preventScroll:true}); toast(`Art ist jetzt ${TYPES[t].n}`, () => { S = JSON.parse(old); save(); flip(render); });
