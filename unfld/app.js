@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), KEY = "unfld-v1";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => iso(new Date());
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, packAlt:null, cal:null, sound:true, drunter:false, wash:{}, votes:[], look:"", regal:"", bild:"foto", theme:"auto", fotoGez:true});
+const fresh = () => ({ready:false, profile:{name:"",city:"",lat:null,lon:null,style:"minimal",gender:""}, occ:"freizeit", items:[], plans:{}, sold:[], pack:null, packAlt:null, cal:null, sound:true, drunter:false, wash:{}, votes:[], look:"", regal:"", bild:"foto", theme:"auto", stuhl:"", fotoGez:true});
 let S = fresh();
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.items)) S = {...S, ...r}; } catch (e) {}
 function save() {
@@ -121,8 +121,8 @@ function lookFor(date) {
   }
   return {...r, left};
 }
-const inWash = () => S.items.filter(i => wearsLeft(i) <= 0);
-const clean = i => { i.used = 0; delete i.dirty; };
+const inWash = () => S.items.filter(i => wearsLeft(i) <= 0 && !i.park); // Geparktes liegt noch auf dem Stuhl
+const clean = i => { delete i.park; i.used = 0; delete i.dirty; };
 const wornNow = i => { if (i.last !== today()) { i.wears++; i.used = Math.min(999, (i.used || 0) + 1); } i.last = today(); };
 const washNote = (l, day) => `<div class="note" style="margin:10px 0 12px">${day ? "Bis dahin waschen" : "Vorher waschen"}: ${l.map(i => esc(itemName(i))).join(", ")}</div>`;
 function layout(p, cls) {
@@ -138,7 +138,7 @@ function hits() {
   l.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
   const say = q ? `<p class="mut sm" role="status" style="margin-top:14px">${l.length} ${l.length === 1 ? "Teil" : "Teile"} gefunden</p>` : "";
   if (!l.length && q) return `<div class="note" role="status" style="margin-top:16px">Nichts gefunden für „${esc(q)}“${U.cat === "alle" ? ". Such nach Art, Farbe, Name oder Marke." : ` bei ${CATS[U.cat]}.`}</div>${all.length ? `<button class="btn" data-a="findall" style="margin-top:12px">Im ganzen Schrank suchen (${all.length})</button>` : ""}`;
-  return teilChips(U.cat, fach) + say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${picSchrank(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${wearsLeft(i) ? lastTxt(i) : "In der Wäsche"}</small></span></button>`).join("")}</div>`;
+  return teilChips(U.cat, fach) + say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${picSchrank(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${i.park ? "Lüftet " + ort().auf : wearsLeft(i) ? lastTxt(i) : "In der Wäsche"}</small></span></button>`).join("")}</div>`;
 }
 // Teile des Outfits einzeln mit Details, von oben nach unten
 function teileListe(p, left, worn) {
@@ -184,8 +184,8 @@ const V = {
     return head() + `<div class="find${open ? " open" : ""}"><h1>Dein Schrank</h1>${open ? `<form class="fbar" data-f="find" role="search">${ico("lupe")}<input type="search" data-c="find" value="${esc(U.q)}" placeholder="Zum Beispiel schwarze Hose" aria-label="Schrank durchsuchen" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button type="button" class="icon" data-a="unfind" aria-label="Suche schließen">${ico("x")}</button></form>` : S.items.length ? `<button class="icon lens" data-a="find" aria-label="Schrank durchsuchen">${ico("lupe")}</button>` : ""}</div>
     ${open ? "" : `<p class="mut" style="margin:4px 0 16px">${S.items.length} ${S.items.length === 1 ? "Teil" : "Teile"}, ${countCombos(S.items)} stimmige Kombinationen</p>
     <div class="row" style="margin-bottom:18px;flex-wrap:wrap"><button class="btn main" data-a="add">Teile hinzufügen</button>${S.items.length ? `<button class="btn" data-a="washpick">In die Wäsche</button>` : ""}</div>`}
-    ${S.items.length && !open ? `<div class="seg" role="group" aria-label="Ansicht">${[["", "Liste"], ["an", "Stöbern"]].map(([k, t]) => `<button data-a="regalan" data-v="${k}" aria-pressed="${(S.regal || "") === k}">${t}</button>`).join("")}</div>` : ""}
-    ${S.items.length && !open && S.regal ? regalHtml(S.items) : S.items.length ? chips(cats, U.cat, "cat") + `<div id="hits">${hits()}</div>` : `<p>Hier hängt noch nichts. Am schnellsten geht es mit Wischen: rechts heißt „hab ich“, links heißt „hab ich nicht“.</p>`}`;
+    ${S.items.length && !open ? `<div class="seg" role="group" aria-label="Ansicht">${[["", "Liste"], ["an", "Stöbern"], ...(S.stuhl ? [["stuhl", ort().kurz + (geparkt().length ? ` (${geparkt().length})` : "")]] : [])].map(([k, t]) => `<button data-a="regalan" data-v="${k}" aria-pressed="${(S.regal || "") === k}">${t}</button>`).join("")}</div>` : ""}
+    ${S.items.length && !open && S.stuhl && S.regal === "stuhl" ? stuhlHtml() : S.items.length && !open && S.regal === "an" ? regalHtml(S.items) : S.items.length ? chips(cats, U.cat, "cat") + `<div id="hits">${hits()}</div>` : `<p>Hier hängt noch nichts. Am schnellsten geht es mit Wischen: rechts heißt „hab ich“, links heißt „hab ich nicht“.</p>`}`;
   },
   wash() {
     const l = inWash(), neu = U.neu, drop = (U.unfold || neu) && !calm(); U.unfold = false; U.neu = null;
@@ -193,7 +193,7 @@ const V = {
     ${machine(neu ? [...l.filter(i => neu.has(i.id)), ...l.filter(i => !neu.has(i.id))] : l, drop, neu)}
     <div class="stack">${l.length ? `<button class="btn main" data-a="washall">${l.length > 1 ? "Alles gewaschen" : "Gewaschen"}</button>` : ""}<button class="btn${l.length || !S.items.length ? "" : " main"}" data-a="${S.items.length ? "washpick" : "add"}">${S.items.length ? "Teile hineinlegen" : "Teile hinzufügen"}</button></div>
     ${l.length ? `<div class="sec"><h2>In der Trommel</h2>${l.map(i => `<div class="li" data-k="${i.id}"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${i.used ? i.used + "-mal getragen" : "Von dir hineingelegt"}</span></div><button class="btn out" data-a="washed" data-id="${i.id}" aria-label="${esc(itemName(i))} zurück in den Schrank">In den Schrank</button></div>`).join("")}</div>` : ""}
-    <button class="link" style="margin-top:24px" data-a="washtypes">Tragezahl je Kleidungsart</button>`;
+    <button class="link" style="margin-top:24px" data-a="washtypes">Tragezahl je Kleidungsart</button>${S.items.length ? `<br><button class="link" style="margin-top:14px" data-a="${S.stuhl ? "stuhlzeigen" : "stuhlwahl"}">${S.stuhl ? `${STUHL[S.stuhl]} ansehen${geparkt().length ? ` (${geparkt().length})` : ""}` : "Getragenes erst lüften: Kleiderstuhl oder Puppe einrichten"}</button>` : ""}`;
   },
   packen() {
     const t = S.pack;
@@ -340,7 +340,7 @@ const profileForm = first => `<form data-f="profile" class="stack" style="gap:18
   <p class="err" role="alert" hidden></p><button class="btn main">${first ? "Weiter zum Wischen" : "Speichern"}</button></form>`;
 function loadDemo(k) {
   const d = DEMOS[k], t = today();
-  S = {...fresh(), sound:S.sound, drunter:S.drunter, wash:S.wash, look:S.look, regal:S.regal, bild:S.bild, theme:S.theme, fotoGez:S.fotoGez, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
+  S = {...fresh(), sound:S.sound, drunter:S.drunter, wash:S.wash, look:S.look, regal:S.regal, bild:S.bild, theme:S.theme, fotoGez:S.fotoGez, stuhl:S.stuhl, cal:S.cal && !S.cal.demo ? S.cal : {demo:true, events:DEMO_CAL[k].map(([n, time, title]) => ({date:addDays(t, n), time, title}))}, ready:true, profile:{...d.profile}, occ:d.occ, items:d.items.map(([type, color, ago, wears], i) => ({id:"d" + i, type, color, wears, used:ago < 30 && WASH[type] ? wears % (WASH[type] + 1) : 0, last:addDays(t, -ago), added:addDays(t, -400)}))};
   U.sim = null; U.day = 0; U.cat = "alle"; save(); loadWeather(); go("heute");
 }
 
@@ -677,8 +677,8 @@ function itemSheet(id, from, side) {
   const i = byId(id); if (!i) return; side ??= vonHinten(i) ? "back" : "photo";
   sheet(itemName(i), `<div class="stack" style="gap:18px"><div class="hero"${hatRueck(i) ? ` data-a="wenden"` : ""}>${side === "back" && hatRueck(i) ? i.back ? foto({photo:i.back, color:i.color}) : bild(i, true) : foto(i)}${i.photo ? `<button type="button" class="icon turn"${side === "back" && !i.back ? " hidden" : ""} data-a="imgturn" data-id="${i.id}" aria-label="Foto drehen">${ico("turn")}</button>` : ""}<button type="button" class="icon lp" data-a="gross" data-id="${i.id}" aria-label="Groß ansehen">${ico("lupe")}</button></div>
   ${hatRueck(i) ? `<div class="tools" id="sides" role="group" aria-label="Ansicht"><button type="button" class="chip" data-a="side" data-v="photo" data-id="${i.id}" aria-pressed="${side !== "back"}">Vorderseite</button><button type="button" class="chip" data-a="side" data-v="back" data-id="${i.id}" aria-pressed="${side === "back"}">Rückseite</button></div><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="rueck" data-id="${i.id}"${vonHinten(i) ? " checked" : ""}><span>Im Schrank von hinten zeigen</span></label>` : ""}
-  <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) || i.dirty ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : "In der Wäsche"}</dd>` : ""}</dl>
-  ${wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
+  <dl class="facts"><dt>Art</dt><dd>${TYPES[i.type].n}, ${i.color}</dd><dt>Zuletzt</dt><dd>${i.last ? months(idle(i, today())) : "noch nicht vermerkt"}</dd><dt>Getragen</dt><dd>${i.wears}-mal</dd>${washMax(i) || i.dirty ? `<dt>Wäsche</dt><dd>${wearsLeft(i) ? `Noch ${wearsLeft(i)}-mal tragen` : i.park ? "Reif für die Wäsche" : "In der Wäsche"}</dd>` : ""}${i.park ? `<dt>Liegt</dt><dd>${ort().auf}</dd>` : ""}</dl>
+  ${i.park ? `<div class="row"><button class="btn" data-a="stuhlrein" data-id="${i.id}">${wearsLeft(i) ? "In den Schrank" : "Nochmal tragen"}</button><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button></div>` : wearsLeft(i) ? `<div class="row"><button class="btn" data-a="washput" data-id="${i.id}">In die Wäsche</button>${i.used && washMax(i) ? `<button class="btn" data-a="washed" data-id="${i.id}">Gewaschen</button>` : ""}</div>${S.stuhl ? `<button class="btn" data-a="stuhlhin" data-id="${i.id}">${ort().hin}</button>` : ""}` : `<button class="btn main" data-a="washed" data-id="${i.id}">Zurück in den Schrank</button>`}
   ${i.material ? factsHtml(i) : ""}
   ${oldItems().includes(i) ? `<div class="note">Seit über 6 Monaten nicht getragen.</div><button class="btn" data-a="keep" data-id="${i.id}">Trotzdem behalten</button>` : ""}
   <div class="field"><span id="artl">Art ändern</span><button type="button" class="artb" data-a="typen" data-id="${i.id}" aria-labelledby="artl artv"><span id="artv">${TYPES[i.type].n}</span>${ico("lupe")}</button></div>
@@ -744,9 +744,9 @@ const farbBild = (i, color) => i.entwurf ? entwurfSvg(i.entwurf, color) : bildUr
 const machine = (l, drop, neu) => `<div class="wm${l.length ? "" : " idle"}${drop ? " drop" : ""}" id="wm" role="img" aria-label="Waschmaschine, ${l.length ? `${l.length} ${l.length === 1 ? "Teil" : "Teile"} in der Trommel` : "leer"}"><i class="fach"></i><i class="knob"></i><i class="led"></i><div class="door"><div class="glass"><div class="spin">${l.slice(0, 7).map((i, n, a) => `<span class="wp${drop && (!neu || neu.has(i.id)) ? " fall" : ""}" style="${neu ? `--w:${FLY.ms - 120}ms;--g:${FLY.gap}ms;` : ""}--a:${Math.round(360 / a.length * n)}deg;--r:${a.length < 2 ? 12 : a.length < 4 ? 24 : 32}%;--n:${n}"><span>${pic(i)}</span></span>`).join("")}</div><i class="water"></i>${[0,1,2,3,4].map(n => `<i class="bub" style="--n:${n}"></i>`).join("")}</div></div></div>`;
 // Teile aus dem Schrank zum Waschen auswählen
 let wp = null;
-function washPick() {
-  const l = S.items.filter(i => wearsLeft(i) > 0).sort((a, b) => (b.used || 0) - (a.used || 0)); wp = new Set();
-  sheet("In die Wäsche", l.length ? `<p class="mut sm" style="margin-bottom:14px">Tippe alles an, was gewaschen werden soll.</p><div class="grid" style="margin:0">${l.map(i => `<button class="it pickw" data-a="wptog" data-id="${i.id}" aria-pressed="false"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${i.used ? i.used + "-mal getragen" : "Sauber"}</small></span></button>`).join("")}</div><div class="foot"><button class="btn main" id="wpgo" data-a="wpgo" disabled>Teile auswählen</button></div>` : `<p>Alle deine Teile sind schon in der Wäsche.</p>`);
+function washPick(stuhl) {
+  const l = S.items.filter(i => stuhl ? wearsLeft(i) > 0 && !i.park : wearsLeft(i) > 0 || i.park).sort((a, b) => (stuhl ? (b.last || "").localeCompare(a.last || "") : 0) || (b.used || 0) - (a.used || 0)); wp = new Set(); wp.stuhl = !!stuhl;
+  sheet(stuhl ? ort().hin : "In die Wäsche", l.length ? `<p class="mut sm" style="margin-bottom:14px">Tippe alles an, was ${stuhl ? "lüften" : "gewaschen werden"} soll.</p><div class="grid" style="margin:0">${l.map(i => `<button class="it pickw" data-a="wptog" data-id="${i.id}" aria-pressed="false"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${i.used ? i.used + "-mal getragen" : "Sauber"}</small></span></button>`).join("")}</div><div class="foot"><button class="btn main" id="wpgo" data-a="wpgo" disabled>Teile auswählen</button></div>` : `<p>${stuhl ? "Gerade ist nichts Tragbares im Schrank." : "Alle deine Teile sind schon in der Wäsche."}</p>`);
 }
 let washing = 0;
 const washOpts = (now, std, word) => [...new Set([1,2,3,4,5,6,7,8,9,10,15,20,30,0,now,std])].sort((a, b) => (a || 1e3) - (b || 1e3)).map(n => `<option value="${n}"${n === now ? " selected" : ""}>${n ? n + "-mal" : "Ohne Grenze"}${word && n === std ? ` (${word})` : ""}</option>`).join("");
@@ -972,7 +972,7 @@ const tagVon = b => b.dataset.day === undefined ? null : +b.dataset.day;
 const A = {
   tab(b) { if (b.dataset.v === U.tab) $("#view").scrollTo({top:0, behavior:calm() ? "auto" : "smooth"}); else go(b.dataset.v); }, close:() => closeSheet(), camon:() => camOn(), undo() { const f = undoFn; $("#toast").innerHTML = ""; if (f) { closeSheet(); f(); } },
   start() { sheet("Kurz zu dir", profileForm(true)); }, demos() { sheet("Beispielschrank", demoBtns()); }, demo:b => loadDemo(b.dataset.v),
-  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Dein Geschmack</h2><p class="sm mut">${esc(geschmackTxt())}</p>${S.votes.length ? `<button class="btn" data-a="unvote">Bewertungen löschen</button>` : ""}</div><div class="sec stack"><h2>Wäsche</h2><p class="sm mut">Wie oft du T-Shirts, Pullis oder Jeans trägst, bevor sie gewaschen werden.</p><button class="btn" data-a="washtypes">Je Kleidungsart einstellen</button></div><div class="sec stack"><h2>Darstellung</h2><div class="seg breit" role="group" aria-label="Darstellung">${Object.entries(THEMES).map(([k, t]) => `<button data-a="theme" data-v="${k}" aria-pressed="${S.theme === k}">${t}</button>`).join("")}</div><h3>Kleidung</h3><div class="seg breit bilder" role="group" aria-label="Kleidung anzeigen als">${[["foto", "Fotos"], ["gez", "Gezeichnet"]].map(([k, t]) => `<button data-a="bild" data-v="${k}" aria-pressed="${S.bild === k}"><img src="${k === "gez" ? drawnSvg("sweatshirt", "dunkelgrün") : photoUrl("sweatshirt", "dunkelgrün")}" alt="">${t}</button>`).join("")}</div><p class="sm mut">Gezeichnet gilt überall. Eigene Fotos zeichnet unfld auf deinem Gerät ab, das Original bleibt in den Details.</p></div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="sound"${S.sound ? " checked" : ""}><span>Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe, Tragehistorie und deinen Bewertungen, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
+  profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Dein Geschmack</h2><p class="sm mut">${esc(geschmackTxt())}</p>${S.votes.length ? `<button class="btn" data-a="unvote">Bewertungen löschen</button>` : ""}</div><div class="sec stack"><h2>Wäsche</h2><p class="sm mut">Wie oft du T-Shirts, Pullis oder Jeans trägst, bevor sie gewaschen werden.</p><button class="btn" data-a="washtypes">Je Kleidungsart einstellen</button><h3>Ablage für Getragenes</h3>${stuhlWahl()}</div><div class="sec stack"><h2>Darstellung</h2><div class="seg breit" role="group" aria-label="Darstellung">${Object.entries(THEMES).map(([k, t]) => `<button data-a="theme" data-v="${k}" aria-pressed="${S.theme === k}">${t}</button>`).join("")}</div><h3>Kleidung</h3><div class="seg breit bilder" role="group" aria-label="Kleidung anzeigen als">${[["foto", "Fotos"], ["gez", "Gezeichnet"]].map(([k, t]) => `<button data-a="bild" data-v="${k}" aria-pressed="${S.bild === k}"><img src="${k === "gez" ? drawnSvg("sweatshirt", "dunkelgrün") : photoUrl("sweatshirt", "dunkelgrün")}" alt="">${t}</button>`).join("")}</div><p class="sm mut">Gezeichnet gilt überall. Eigene Fotos zeichnet unfld auf deinem Gerät ab, das Original bleibt in den Details.</p></div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="sound"${S.sound ? " checked" : ""}><span>Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe, Tragehistorie und deinen Bewertungen, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
   holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
   occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
@@ -995,7 +995,7 @@ const A = {
     U.unfold = weg; render(); const f = !weg && document.querySelector(`.urt [data-v="${v}"]`); if (f) f.focus({preventScroll:true});
   },
   unvote() { change("Bewertungen gelöscht", () => { S.votes = []; }); closeSheet(); render(); },
-  wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(wornNow); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
+  wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { p.forEach(wornNow); parken(p); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true}; }); render(); },
   ptag:b => packTag(+b.dataset.v), ptausch:b => packTauschSheet(b.dataset.id, tagVon(b)),
   packneu() {
     const t = S.pack, neu = packNeu(t, byId, S.items, {today:today(), style:S.profile.style, weather:n => packWx(t, n), nr:U.neuNr = (U.neuNr || 0) + 1}); if (!neu) return toast("Mit den sauberen Teilen geht gerade kein anderes Outfit.");
@@ -1012,7 +1012,7 @@ const A = {
   },
   ptagas(b) { S.look = b.dataset.v; save(); render(); packTag(+$("#ptag").dataset.day); $(`#ptag [data-a=ptagas][data-v="${S.look}"]`).focus({preventScroll:true}); },
   ptauschok(b) { const {id, to} = b.dataset, day = tagVon(b), top = $("#view").scrollTop; change(to ? `${itemName(byId(to))} kommt mit` : `${itemName(byId(id))} bleibt zu Hause${day === null ? "" : `, Tag ${day + 1}`}`, () => { S.pack = packTausch(S.pack, byId, id, to, day); }); closeSheet(); render(); $("#view").scrollTop = top; },
-  piece(b) { const t = b.closest("#ptag"); if (t) packTauschSheet(b.dataset.id, +t.dataset.day); else pieceSheet(b.dataset.id); }, item:b => itemSheet(b.dataset.id, b.querySelector(".gar,.pic")),
+  piece(b) { const t = b.closest("#ptag"); if (t) packTauschSheet(b.dataset.id, +t.dataset.day); else if (b.closest("#stuhl")) A.item(b); else pieceSheet(b.dataset.id); }, item:b => itemSheet(b.dataset.id, b.querySelector(".gar,.pic")),
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d), sh = shirtIn(p); let n = p.map(i => i.id === b.dataset.id ? byId(b.dataset.to) : i).filter(Boolean); if (sh && !pulliIn(n)) n = n.filter(i => i !== sh); S.plans[d] = {...pl, ids:n.map(i => i.id)}; save(); closeSheet(); render(); },
   more:b => moreSheet(b.dataset.id),
   tint:b => tintSheet(b.dataset.id), farbe:b => tintSheet(b.dataset.id, false),
@@ -1021,7 +1021,7 @@ const A = {
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
-  unter:unterWahl,
+  unter:unterWahl, ...STUHLA, stuhlzeigen() { S.regal = "stuhl"; save(); go("schrank"); },
   regal(b) { if (regalVor(b)) A.item(b); },
   lookas(b) { if ((S.look || "") === b.dataset.v) return; S.look = b.dataset.v; save(); U.unfold = true; render(); $(`#view [data-a=lookas][data-v="${S.look}"]`).focus({preventScroll:true}); if (S.look) $("#view .look").scrollIntoView({block:"start", behavior:calm() ? "auto" : "smooth"}); },
   tnway(b) { if (tn.mode === b.dataset.v) return; stopCam(); tn.mode = b.dataset.v; drawTint(); $(`#tn [data-a=tnway][data-v="${tn.mode}"]`).focus({preventScroll:true}); },
@@ -1048,11 +1048,11 @@ const A = {
     if (sh) render(); else { flip(render); ($("#view .out") || $("#view [data-a=washpick]")).focus({preventScroll:true}); }
     flyTab(up, "schrank");
   },
-  washput(b) { const i = byId(b.dataset.id), up = lift($("#over").querySelectorAll(".hero img")); closeSheet(); change(`${itemName(i)} liegt in der Wäsche`, () => { i.dirty = true; }); render(); flyTab(up, "wash"); },
+  washput(b) { const i = byId(b.dataset.id), up = lift($("#over").querySelectorAll(".hero img")); closeSheet(); change(`${itemName(i)} liegt in der Wäsche`, () => insWaschen(i)); render(); flyTab(up, "wash"); },
   washpick:() => washPick(),
-  wptog(b) { const id = b.dataset.id, on = !wp.has(id), n = (on ? wp.add(id) : wp.delete(id), wp.size), g = $("#wpgo"); b.setAttribute("aria-pressed", on); g.disabled = !n; g.textContent = n ? `${n} ${n === 1 ? "Teil" : "Teile"} in die Wäsche` : "Teile auswählen"; },
+  wptog(b) { const id = b.dataset.id, on = !wp.has(id), n = (on ? wp.add(id) : wp.delete(id), wp.size), g = $("#wpgo"); b.setAttribute("aria-pressed", on); g.disabled = !n; g.textContent = n ? `${n} ${n === 1 ? "Teil" : "Teile"} ${wp.stuhl ? "ablegen" : "in die Wäsche"}` : "Teile auswählen"; },
   wpgo() {
-    const n = wp.size; if (!n) return; const ids = new Set(S.items.filter(i => wp.has(i.id)).map(i => i.id)), up = lift([...ids].map(id => $(`#over .pickw[data-id="${id}"] img`)).filter(Boolean)); closeSheet(); change(n === 1 ? "1 Teil liegt in der Wäsche" : `${n} Teile liegen in der Wäsche`, () => { for (const i of S.items) if (wp.has(i.id)) i.dirty = true; }); U.neu = calm() ? null : ids;
+    const n = wp.size; if (!n) return; if (wp.stuhl) { closeSheet(); change(`${n} ${n === 1 ? "Teil lüftet" : "Teile lüften"} jetzt ${ort().auf}`, () => { for (const i of S.items) if (wp.has(i.id)) i.park = today(); }); return flip(render); } const ids = new Set(S.items.filter(i => wp.has(i.id)).map(i => i.id)), up = lift([...ids].map(id => $(`#over .pickw[data-id="${id}"] img`)).filter(Boolean)); closeSheet(); change(n === 1 ? "1 Teil liegt in der Wäsche" : `${n} Teile liegen in der Wäsche`, () => { for (const i of S.items) if (wp.has(i.id)) insWaschen(i); }); U.neu = calm() ? null : ids;
     if (U.tab === "wash") { render(); $("#view").scrollTop = 0; } else go("wash"); fly(up, $("#wm .glass"), 60);
   },
   washtypes(b) { typesSheet(b.dataset.v); },

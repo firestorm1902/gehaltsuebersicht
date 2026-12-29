@@ -381,6 +381,11 @@ input[type=range]{width:100%;accent-color:var(--fir);height:32px}
 [data-dark] .regal{filter:brightness(.74)}
 .unt{margin-top:10px;align-items:center}.unt>i{flex:none;width:1px;height:22px;background:var(--field)}.unt .chip{position:relative;min-height:36px;padding:3px 13px;font-size:13.500px;border-radius:18px}.unt .chip::after{content:"";position:absolute;inset:-5px -4px}
 .rf .unt{position:relative;z-index:60;margin:0;padding:5px 10px;-webkit-mask:none;mask:none;background:oklch(83% .045 80);border-bottom:1px solid oklch(66% .045 74)}.rf .unt .chip:not([aria-pressed=true]){background:oklch(93% .025 82);border-color:oklch(72% .04 76);color:inherit}.rf .unt>i{background:oklch(58% .04 72)}[data-dark] .rf .unt [aria-pressed=true]{background:#1d4634;border-color:#1d4634;color:#fff}.rf.mitunt h3{top:54px}.rf.mitunt::before{top:85px}
+/* Kleiderstuhl und Kleiderpuppe */
+.stb{position:relative;width:min(100%,320px);aspect-ratio:320/340;margin:18px auto 0;isolation:isolate}.stb>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.stb>button{position:absolute;transform-origin:50% 12%}.stb>button>span,.stb>button>span>*{display:block;width:100%;height:100%;object-fit:contain}.stb>button>span{filter:drop-shadow(0 2px 3px rgb(31 40 38 / .3))}
+.stb.puppe{aspect-ratio:auto;width:max-content;padding:0 60px}.stb.puppe .fig{margin-bottom:0;position:relative;z-index:1}.fussplatte{position:absolute;left:50%;bottom:-7px;width:170px;height:20px;margin-left:-85px;border-radius:50%;background:oklch(64% .075 62);box-shadow:0 4px 0 oklch(50% .065 58)}
+.stb>.luft{z-index:20;fill:none;stroke:var(--sage);stroke-width:4;stroke-linecap:round}.luft path{opacity:.55;animation:luft 2.6s ease-in-out calc(var(--n) * .3s) 3 both}@keyframes luft{0%{opacity:0;transform:translateY(16px)}50%{opacity:.9}100%{opacity:.55;transform:none}}
+.stw{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}@media (prefers-reduced-motion:reduce){.luft path{animation:none}}
 /* Wäschekorb und Bügelbrett */
 @keyframes kas{from{transform:translateY(24px) scale(.94);opacity:0}}
 .stg{position:absolute;inset:0;z-index:12;transform-origin:100% calc(100% - 92px);transition:transform .5s var(--ease),opacity .3s}.stg.klein{transform:scale(.44)}.stg.leer{opacity:0}

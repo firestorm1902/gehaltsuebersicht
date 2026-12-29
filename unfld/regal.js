@@ -29,7 +29,7 @@ function teilChips(k, l) {
   const w = teilWahl(k, l), reihen = (TEILUNG[k] || []).map(([name, o, f], n) => Object.entries(o).filter(([v]) => { const z = l.filter(i => f(i).includes(v)).length; return z && z < l.length || w[n] === v; }).map(([v, t]) => `<button type="button" class="chip" data-a="unter" data-k="${k}" data-n="${n}" data-v="${v}" aria-pressed="${w[n] === v}">${t}</button>`).join("")).filter(Boolean);
   return reihen.length ? `<div class="chips unt" role="group" aria-label="Unterteilen"><button type="button" class="chip" data-a="unter" data-k="${k}" data-v="" aria-pressed="${!Object.values(w).some(Boolean)}">Alle</button>${reihen.join("<i></i>")}</div>` : "";
 }
-const regalTeile = k => { const [, , cats] = REGAL.find(f => f[0] === k), art = Object.keys(TYPES), col = Object.keys(COLORS); return S.items.filter(i => wearsLeft(i) > 0 && cats.split(" ").includes(TYPES[i.type].c)).sort((a, b) => art.indexOf(a.type) - art.indexOf(b.type) || col.indexOf(a.color) - col.indexOf(b.color)); };
+const regalTeile = k => { const [, , cats] = REGAL.find(f => f[0] === k), art = Object.keys(TYPES), col = Object.keys(COLORS); return S.items.filter(i => wearsLeft(i) > 0 && !i.park && cats.split(" ").includes(TYPES[i.type].c)).sort((a, b) => art.indexOf(a.type) - art.indexOf(b.type) || col.indexOf(a.color) - col.indexOf(b.color)); };
 function unterWahl(b) {
   const {k, n, v} = b.dataset, da = b.closest(".rf"), alle = da ? regalTeile(k) : S.items.filter(i => TYPES[i.type].c === k), alt = teilWahl(k, alle); let w = !v ? {} : {...alt, [n]:alt[n] === v ? "" : v};
   // Gibt es beides zusammen nicht, zählt der letzte Tipp
@@ -45,8 +45,8 @@ function regalFach(k) {
   return `<section class="rf${HAENGT[k] ? " stange" : ""}${t ? " mitunt" : ""}" data-f="${k}" aria-label="${name}">${t}<h3>${name}</h3><div class="bahn">${l.map(i => `<button data-a="regal" data-id="${i.id}" aria-label="${esc(itemName(i))}"><span>${picSchrank(i)}</span></button>`).join("")}</div><p class="schild"><b></b><button type="button" class="um" data-a="regalum" aria-label="Umdrehen">${ico("um")}</button><span></span></p></section>`;
 }
 function regalHtml(items) {
-  const weg = items.filter(i => wearsLeft(i) <= 0).length, f = REGAL.map(([k]) => regalFach(k)).join("");
-  return `${f ? `<p class="mut sm" style="margin:14px 0 10px">Wische durch die Fächer. Ein Tipp auf das vordere Teil zeigt die Details, die Pfeile drehen es um.</p><div class="regal"><div class="rin">${f}</div></div>` : ""}${weg ? `<button class="link" style="margin-top:22px" data-a="wash">${weg} ${weg === 1 ? "Teil ist" : "Teile sind"} gerade in der Wäsche</button>` : ""}`;
+  const weg = inWash().length, stuhl = geparkt().length, f = REGAL.map(([k]) => regalFach(k)).join("");
+  return `${f ? `<p class="mut sm" style="margin:14px 0 10px">Wische durch die Fächer. Ein Tipp auf das vordere Teil zeigt die Details, die Pfeile drehen es um.</p><div class="regal"><div class="rin">${f}</div></div>` : ""}${weg ? `<button class="link" style="margin-top:22px" data-a="wash">${weg} ${weg === 1 ? "Teil ist" : "Teile sind"} gerade in der Wäsche</button>` : ""}${stuhl ? `<br><button class="link" style="margin-top:14px" data-a="regalan" data-v="stuhl">${stuhl} ${stuhl === 1 ? "Teil lüftet" : "Teile lüften"} ${ort().auf}</button>` : ""}`;
 }
 // Rückt die Teile eines Fachs je nach Abstand zur Mitte zurecht
 function regalLegen(b) {
