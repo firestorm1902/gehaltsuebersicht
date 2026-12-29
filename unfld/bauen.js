@@ -1,7 +1,7 @@
 // Outfit selbst zusammenstellen: oben die Figur, darunter je Bereich eine Reihe mit deinen Teilen.
 "use strict";
 const BAU = ["top", "bottom", "dress", "layer", "outer", "shoes", "acc"], OBEN = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"];
-let bau = null; // {day, date, ids:Set, ctx, zug}
+let bau = null; // {day, date, ids:Set, ctx}
 // Das T-Shirt drunter läuft als Haken mit, damit ein Oberteil weiterhin das andere ersetzt
 const bauShirt = p => { if (!bau.drunter || drunterNicht(p, bau.date, bau.left)) return null; const s = byId(bau.shirt); return s && shirtIn([...p, s]) === s ? s : shirtFuer(p, bau.date, S.items.filter(i => bau.left(i) > 0)); };
 const mitShirt = p => { const s = bauShirt(p); return s ? [...p, s] : p; };
@@ -37,7 +37,7 @@ function gesternNehmen() {
 }
 // alt = Teile von gestern, sonst geht es um den gewählten Tag
 function bauSheet(alt) {
-  const date = addDays(today(), U.day), heute = lookFor(date), {ctx} = heute, p = alt || heute.p, left = alt ? () => 1 : heute.left, me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && drunterNicht(p, date, left) === "" ? !!shirtIn(p) : S.drunter, zug:0, alt:!!alt};
+  const date = addDays(today(), U.day), heute = lookFor(date), {ctx} = heute, p = alt || heute.p, left = alt ? () => 1 : heute.left, me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && drunterNicht(p, date, left) === "" ? !!shirtIn(p) : S.drunter, alt:!!alt};
   const tag = U.day ? new Date(date + "T12:00").toLocaleDateString("de-DE", {weekday:"long"}) : "heute", art = Object.keys(TYPES), col = Object.keys(COLORS), weg = alt ? new Set() : kofferWeg(date);
   // Gewähltes zuerst, dann Sauberes, dann nach Art und Farbe
   const rang = i => (me.ids.has(i.id) ? 0 : left(i) > 0 && !weg.has(i.id) ? 1 : 2) * 1e6 + art.indexOf(i.type) * 1000 + col.indexOf(i.color);
@@ -45,16 +45,13 @@ function bauSheet(alt) {
   sheet(alt ? "Was hattest du gestern an?" : `Outfit für ${tag}`, `<div id="bau"><div class="kopfz"><div class="bild" inert></div><div class="tipps"><div role="status"></div><button class="link" data-a="bauleer">Alles ablegen</button></div></div><label class="chk drunter" hidden><input type="checkbox" data-c="baushirt"${me.drunter ? " checked" : ""}><span>T-Shirt drunter<small></small></span></label><div class="wahl">${rows}</div><button class="btn main" data-a="bauok">${alt ? "Merken und heute wieder nehmen" : U.day ? "Einplanen" : "Für heute nehmen"}</button></div>`, {full:true, onClose() { if (bau === me) bau = null; }});
   bauZeigen();
 }
-async function bauZeigen() {
-  const me = bau, r = $("#bau"); if (!me || !r) return; const p = bauTeile(), nr = ++me.zug, los = bauFehlt(p);
+function bauZeigen() {
+  const me = bau, r = $("#bau"); if (!me || !r) return; const p = bauTeile(), los = bauFehlt(p);
   r.querySelectorAll("[data-a=bauset]").forEach(b => b.setAttribute("aria-pressed", me.ids.has(b.dataset.id)));
   r.querySelector(".tipps>div").innerHTML = (me.alt ? [los ? los + "." : "Wird für gestern als getragen vermerkt."] : bauTipps(mitShirt(p), me.ctx, me.left)).map(t => `<p>${esc(t)}</p>`).join("");
   const h = r.querySelector(".drunter"), sh = bauShirt(p), nicht = drunterNicht(p, me.date, me.left), box = h.querySelector("input"); h.hidden = nicht === null; box.disabled = !!nicht; box.checked = !nicht && me.drunter; h.querySelector("small").textContent = nicht || (sh ? itemName(sh) : "");
   r.querySelector("[data-a=bauok]").disabled = !!los; r.querySelector("[data-a=bauleer]").hidden = !p.length;
-  // Eigene Fotos zuerst vermessen, dann zeichnen. Wer schneller weitertippt, sieht nur den letzten Stand.
-  await Promise.all(p.filter(i => i.photo && !FLAECHE.has(i.photo)).map(i => messen(i.photo, TYPES[i.type].c)));
-  await Promise.all(p.filter(i => i.photo && alsGez(i) && !i.vorlage).map(abHolen));
-  if (bau === me && me.zug === nr && r.isConnected) r.querySelector(".bild").innerHTML = figure(p, "");
+  r.querySelector(".bild").innerHTML = p.length ? zwiebel(mitShirt(p), "") : `<p class="mut sm">Tippe unten Teile an.</p>`;
 }
 function bauNehmen() {
   const me = bau, p = me && bauTeile(); if (!me || bauFehlt(p)) return;

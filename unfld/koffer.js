@@ -5,7 +5,7 @@ const kofferTeile = () => (S.pack ? S.pack.ids.map(byId).filter(Boolean) : []).s
 const imKoffer = () => kofferTeile().filter(i => S.pack.done.includes(i.id));
 // Reicht das Teil nicht mehr bis zum ersten Waschen unterwegs, muss es vor der Reise in die Wäsche
 const vorherWaschen = (t, i) => { let n = 0; if (t.done.includes(i.id)) return false; if (wearsLeft(i) <= 0) return true; for (const [d, l] of t.looks.entries()) { if (t.wash?.[d]?.includes(i.id)) break; if (l.includes(i.id)) n++; } return n > wearsLeft(i); };
-const kofferTage = i => { const d = S.pack.looks.flatMap((l, n) => l.includes(i.id) ? [n + 1] : []); return d.length ? `Für Tag ${d.length > 1 ? d.slice(0, -1).join(", ") + " und " + d.at(-1) : d[0]}` : ""; };
+const kofferTage = i => { const d = S.pack.looks.flatMap((l, n) => l.includes(i.id) ? [n + 1] : []); return d.length ? `Für Tag ${undListe(d)}` : ""; };
 // Bis zum Abreisetag ist Eingepacktes für die Tagesoutfits weg, ab dann trägst du es ja unterwegs
 const kofferWeg = d => new Set(S.pack && d < S.pack.start ? S.pack.done : []);
 // Wer ein eingepacktes Teil trotzdem auswählt, nimmt es damit wieder heraus

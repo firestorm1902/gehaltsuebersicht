@@ -114,6 +114,14 @@ function figOwn(i, n, f, unter, fuss) {
   const [x, y, w, h] = ownBox(i, f, fuss);
   const poly = [[f.l, f.t], [f.r, f.t], [f.r, f.b], [f.l, f.b]]; return figBtn(i, n, x, y, w, h, unter ? schmal(i, poly, x, y, w, h) : poly, `<img class="pic" src="${esc(alsGez(i) ? bildJetzt(i) : i.photo)}" alt="">`, "", i.type === "beanie" ? 10 : i.type === "scarf" ? 9 : undefined);
 }
+// Zwiebelansicht: alle Schichten gestaffelt von innen nach außen, damit jede zu sehen ist. Darunter Unterteil, Schuhe und Extras.
+const ZWIEBEL = [[60, 0, 0], [58, 38, 4], [47, 26, 5], [40, 20, 5]]; // je Anzahl: Breite, Schritt zur Seite, Schritt nach unten (in % der Breite)
+function zwiebel(p, cls) {
+  const sh = shirtIn(p), tief = i => i === sh ? 0 : {dress:1, top:1, layer:2, outer:3}[TYPES[i.type].c], oben = p.filter(i => tief(i) !== undefined).sort((x, y) => tief(x) - tief(y)), art = {bottom:0, shoes:1, acc:2}, rest = p.filter(i => tief(i) === undefined).sort((x, y) => art[TYPES[x.type].c] - art[TYPES[y.type].c]);
+  const n = oben.length, [w, dx, dy] = ZWIEBEL[Math.min(n, 4) - 1] || ZWIEBEL[0], hoch = w + dy * (n - 1), rand = (100 - w - dx * (n - 1)) / 2; let k = 0;
+  const knopf = (i, st, nr = "") => `<button data-a="piece" data-id="${i.id}" style="--i:${k++};${st}" aria-label="${esc(itemName(i))}${nr ? `, Schicht ${nr} von ${n}` : ""}, tauschen oder ansehen">${pic(i)}${nr ? `<b aria-hidden="true">${nr}</b>` : ""}</button>`;
+  return `<div class="zwi ${cls}" role="group" aria-label="Outfit in Schichten">${n ? `<div class="schi" style="aspect-ratio:100/${hoch}">${oben.map((i, q) => knopf(i, `left:${rand + dx * q}%;top:${dy * q / hoch * 100}%;width:${w}%;z-index:${q + 1}`, n > 1 ? q + 1 : "")).join("")}</div>${n > 1 ? `<p class="iaz mut" aria-hidden="true"><span>innen</span><i></i><span>außen</span></p>` : ""}` : ""}${rest.length ? `<div class="unt2">${rest.map(i => knopf(i, "")).join("")}</div>` : ""}</div>`;
+}
 function figure(p, cls) {
   p = ohneShirt(p); // steckt unsichtbar unter dem Pulli
   // Gezeichnet: abgezeichnete Fotos behalten Lage und Maße des Fotos. Bis sie fertig sind, steht die Standardzeichnung da.
