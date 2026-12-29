@@ -14,6 +14,7 @@ function readBackup(text, blank) {
     if (typeof i.used === "number") o.used = int(i.used, 0, 999, 0);
     if (i.dirty === true) o.dirty = true;
     if (day(i.park) && /^(stuhl|puppe)$/.test(r.stuhl)) o.park = i.park;
+    if (day(i.ab)) o.ab = i.ab;
     if (typeof i.max === "number") o.max = int(i.max, 0, 99, 0);
     if (day(i.keep)) o.keep = i.keep;
     for (const k of ["name", "brand", "material", "origin", "care", "impact"]) if (str(i[k])) o[k] = str(i[k]);

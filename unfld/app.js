@@ -30,6 +30,7 @@ const I = {
   um:'<path d="M12 4v16M8.500 8l-4 4 4 4M15.500 8l4 4-4 4"/>',
   blitz:'<path d="M13 3L5.500 13.500H11L10 21l8-11h-5.500z"/>',
   farbe:'<path d="M12 3.500s-6 6.600-6 10.700a6 6 0 0 0 12 0C18 10.100 12 3.500 12 3.500zM9.300 14.500a2.800 2.800 0 0 0 2.700 2.700"/>',
+  film:'<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M10 9.200v5.600l4.800-2.800z"/>',
   chev:'<path d="M9.500 6l6 6-6 6"/>',
   tausch:'<path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4"/>',
   undo:'<path d="M9 5L4.500 9.500 9 14M5 9.500h9.500a5 5 0 0 1 0 10H9"/>',
@@ -219,6 +220,7 @@ const V = {
     const old = oldItems(), g = findGaps(S.items, 3, S.profile.gender), sum = S.sold.reduce((a, b) => a + b.price, 0);
     return head() + `<h1>Kreislauf</h1>
     <div style="margin-top:16px"><span class="big">${digits("pc", pc)} %</span>${meter("pcm", pc, pc + " Prozent")}<p class="mut sm">deines Schranks hast du in den letzten 30 Tagen getragen (${act} von ${n} Teilen).</p></div>
+    ${rbKnopf()}
     <div class="sec"><h2>Bereit für Neues</h2><p class="mut sm">Seit über 6 Monaten nicht getragen${old.length ? ". Wische ein Teil nach links für Verkaufen oder Behalten." : ""}</p>
     ${old.length ? old.map(i => `<div class="swr" data-k="${i.id}" data-row="${i.id}"><div class="li" style="flex-wrap:wrap"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${lastTxt(i)}</span></div><div class="row" style="width:100%"><button class="btn main" data-a="sell" data-id="${i.id}">Inserat erstellen</button><button class="btn" data-a="restyle" data-id="${i.id}">Neu stylen</button></div></div><div class="acts"><button data-a="sell" data-id="${i.id}" aria-label="${esc(itemName(i))} verkaufen">Verkaufen</button><button data-a="keep" data-id="${i.id}" aria-label="${esc(itemName(i))} behalten">Behalten</button></div></div>`).join("") : `<div class="note">Kein Schrankhüter in Sicht. Sobald ein Teil ein halbes Jahr hängt, taucht es hier auf.</div>`}
     ${S.sold.length ? `<p style="margin-top:14px"><b>${S.sold.length} ${S.sold.length === 1 ? "Teil" : "Teile"} weitergegeben</b>, ${sum} € eingenommen</p>` : ""}</div>
@@ -689,6 +691,7 @@ function itemSheet(id, from, side) {
   ${i.entwurf ? `<button class="btn" data-a="entwurf" data-id="${i.id}">Entwurf ändern</button>` : ""}
   ${HEMD.includes(i.type) && !i.entwurf ? `<div class="field"><span id="tasl">Brusttaschen</span><button type="button" class="artb" data-a="taschen" data-id="${i.id}" aria-labelledby="tasl tasv"><span id="tasv">${taschenTxt(i)}</span>${ico("tasche")}</button></div>` : ""}
   <label class="field">Zuletzt getragen ändern<select data-c="last" data-id="${i.id}"><option value="">Auswählen</option><option value="0">Heute</option><option value="14">Vor etwa 2 Wochen</option><option value="90">Vor etwa 3 Monaten</option><option value="200">Vor mehr als 6 Monaten</option></select></label>
+  ${i.wears || i.last ? `<button class="link pdel" style="justify-self:start;margin:-12px 0 0" data-a="nullfrage" data-id="${i.id}">Getragen zurücksetzen</button>` : ""}
   <label class="field">Tragen bis zur Wäsche<select data-c="washmax" data-id="${i.id}">${washOpts(washMax(i), washType(i.type), "wie die Art")}</select></label>
   <button class="link" style="justify-self:start;margin-top:-12px" data-a="washtypes" data-v="${i.type}">Für alle ändern: ${TYPES[i.type].n}</button>
   <button class="btn main" data-a="restyle" data-id="${i.id}">Outfit damit zeigen</button>
@@ -1024,7 +1027,13 @@ const A = {
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
-  gestern:() => gesternNehmen(), unter:unterWahl, ...STUHLA, stuhlzeigen() { S.regal = "stuhl"; save(); go("schrank"); },
+  // Tragezähler eines Teils löschen. ab = Tag des Zurücksetzens, davor zählt es auch im Rückblick nicht mehr.
+  nullfrage(b) {
+    const i = byId(b.dataset.id); if (!i) return;
+    sheet("Getragen zurücksetzen?", `<div class="stack"><div class="hero" style="height:170px">${foto(i)}</div><div class="note warn" role="alert"><b>${esc(itemName(i))}</b> steht danach wieder auf „0-mal getragen“${i.wears ? `. Bisher waren es ${i.wears}-mal` : ""}. Auch „Zuletzt getragen“ und die Zählung im Rückblick werden gelöscht.</div><p class="sm mut">Ob es sauber oder in der Wäsche ist, bleibt unverändert.</p><button class="btn weg" data-a="nullen" data-id="${i.id}">Ja, zurücksetzen</button><button class="btn" data-a="item" data-id="${i.id}">Abbrechen</button></div>`);
+  },
+  nullen(b) { const i = byId(b.dataset.id); buzz(8); closeSheet(); change(`${itemName(i)}: Getragen zurückgesetzt`, () => { i.wears = 0; i.last = null; i.ab = today(); }); render(); },
+  ...RUECKBLICK, gestern:() => gesternNehmen(), unter:unterWahl, ...STUHLA, stuhlzeigen() { S.regal = "stuhl"; save(); go("schrank"); },
   regal(b) { if (regalVor(b)) A.item(b); },
   lookas(b) { if ((S.look || "") === b.dataset.v) return; S.look = b.dataset.v; save(); U.unfold = true; render(); $(`#view [data-a=lookas][data-v="${S.look}"]`).focus({preventScroll:true}); if (S.look) $("#view .look").scrollIntoView({block:"start", behavior:calm() ? "auto" : "smooth"}); },
   tnway(b) { if (tn.mode === b.dataset.v) return; stopCam(); tn.mode = b.dataset.v; drawTint(); $(`#tn [data-a=tnway][data-v="${tn.mode}"]`).focus({preventScroll:true}); },
