@@ -112,7 +112,7 @@ function sheetDrag(sh, full, get, set, release) {
   const breit = r => +r.el.dataset.w || 184; let g = null, open = null, eat = false;
   const put = (r, x) => { r.x = x; r.li.style.transform = x ? `translateX(${x}px)` : ""; r.el.classList.toggle("on", x < -1); };
   const to = (r, x, v = 0) => { if (r.sp) r.sp.stop(); if (x) open = r; else if (open === r) open = null; if (calm()) put(r, x); else r.sp = spring(r.x, x, v, y => put(r, y), null, 380, 34); };
-  const row = el => el._r ||= {el, li:el.querySelector(".li"), x:0, sp:null};
+  const row = el => el._r ||= {el, li:el.querySelector(".schub") || el.querySelector(".li"), x:0, sp:null};
   document.addEventListener("pointerdown", e => {
     eat = false; const el = e.target.closest(".swr");
     if (open && open.el !== el) to(open, 0);

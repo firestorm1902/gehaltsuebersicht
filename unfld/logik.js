@@ -40,7 +40,7 @@ function shirtDazu(p, items, today, bias = () => 0) {
 
 // Bewertet alle Kombinationen und liefert die besten n, die sich voneinander unterscheiden
 function buildLooks(items, ctx) {
-  const {temp, wet = false, occ = "freizeit", style = "minimal", today, seed = "", must = null, drunter = false, bias = () => 0, votes, n = 8} = ctx, dazu = t => drunter && items.some(i => drunterArten(t).includes(i.type)) ? 1 : 0, dazuW = {}, lern = lernen(votes);
+  const {temp, wet = false, occ = "freizeit", style = "minimal", today, seed = "", must = null, fest = [], unter = null, drunter = false, bias = () => 0, votes, n = 8} = ctx, dazu = t => drunter && items.some(i => drunterArten(t).includes(i.type)) ? 1 : 0, dazuW = {}, lern = lernen(votes);
   const want = OCCS[occ][1] + STYLES[style][1], target = warmthTarget(temp);
   const val = new Map(items.map(i => {
     const t = TYPES[i.type], id = idle(i, today), neutral = COLORS[i.color].h === null;
@@ -52,20 +52,21 @@ function buildLooks(items, ctx) {
     if (wet && i.type === "raincoat") s += 1.2;
     return [i, s];
   }));
-  const mustCat = must && TYPES[must.type].c;
-  const pool = (c, k) => mustCat === c ? [must] : items.filter(i => TYPES[i.type].c === c).sort((a, b) => val.get(b) - val.get(a)).slice(0, k);
+  // Festgehaltene Teile: je Bereich höchstens eins, Extras je Art. unter = festgehaltenes T-Shirt drunter, dann muss das Oberteil dazu passen.
+  const alleFest = must ? [must, ...fest.filter(i => i !== must)] : fest, halt = {}, haltExtra = {}; for (const i of alleFest) { const c = TYPES[i.type].c; if (c === "acc") haltExtra[i.type] ??= i; else halt[c] ??= i; }
+  const pool = (c, k) => halt[c] ? [halt[c]] : items.filter(i => TYPES[i.type].c === c && i !== unter && !(unter && c === "top" && !drunterArten(i.type).includes(unter.type))).sort((a, b) => val.get(b) - val.get(a)).slice(0, k);
   // Je Typ-Gruppe begrenzen, Wärme aber mischen: warme und leichte Teile sollen beide im Topf sein
   const tops = pool("top", 14), bottoms = pool("bottom", 10), dresses = pool("dress", 6), shoes = pool("shoes", 6);
-  const opt = (c, k) => mustCat === c ? [must] : [null, ...pool(c, k)];
+  const opt = (c, k) => halt[c] ? [halt[c]] : [null, ...pool(c, k)];
   const layers = opt("layer", 5), outers = opt("outer", 5);
   let bases = [];
-  if (mustCat !== "dress") for (const t of tops) for (const b of bottoms) bases.push([t, b]);
-  if (mustCat !== "top" && mustCat !== "bottom") for (const d of dresses) bases.push([d]);
+  if (!halt.dress) for (const t of tops) for (const b of bottoms) bases.push([t, b]);
+  if (!halt.top && !halt.bottom && !unter) for (const d of dresses) bases.push([d]);
   // Bis zu 30.000 Kombinationen: Zwischensummen je Ebene statt Listen, sortiert werden nur die Nummern
   const T = i => TYPES[i.type], har = new Map(), H = (a, b) => { let m = har.get(a); if (!m) har.set(a, m = new Map()); let v = m.get(b); if (v === undefined) m.set(b, v = harmony(a.color, b.color) + lern.paar(a, b)); return v; };
   // Extras: je Art das beste Teil pro Farbe. Schon beim Bewerten zählt mit, ob es dazu ein Extra ohne vierte Farbe gibt.
-  const acc = [temp < 8 && "scarf", temp < 3 && "beanie", occ !== "sport" && "bag"].filter(Boolean); if (mustCat === "acc" && !acc.includes(must.type)) acc.push(must.type);
-  const extras = acc.map(t => must && must.type === t ? [must] : items.filter(i => i.type === t).sort((a, b) => val.get(b) - val.get(a)).filter((i, k, l) => l.findIndex(x => x.color === i.color) === k).slice(0, 6)).filter(l => l.length);
+  const acc = [temp < 8 && "scarf", temp < 3 && "beanie", occ !== "sport" && "bag"].filter(Boolean); for (const t in haltExtra) if (!acc.includes(t)) acc.push(t);
+  const extras = acc.map(t => haltExtra[t] ? [haltExtra[t]] : items.filter(i => i.type === t).sort((a, b) => val.get(b) - val.get(a)).filter((i, k, l) => l.findIndex(x => x.color === i.color) === k).slice(0, 6)).filter(l => l.length);
   const sets = extras.reduce((l, e) => l.flatMap(s => e.map(i => [...s, i])), [[]]), setBits = [...new Set(sets.map(s => s.reduce((m, i) => m | GRUPPE[i.color], 0)))], bags = (extras.find(l => l[0].type === "bag") || []).reduce((m, i) => m | GRUPPE[i.color], 0);
   const over = new Map(), bunt = m => { let v = over.get(m); if (v === undefined) over.set(m, v = Math.min(...setBits.map(s => zuviel(m | s)))); return v; };
   const sum = (p, i) => { if (!i) return p; const t = T(i); let h = p.h; for (const x of p.p) h += H(x, i); return {m:p.m | GRUPPE[i.color], p:[...p.p, i], w:p.w + t.w, v:p.v + val.get(i), lo:Math.min(p.lo, t.f), hi:Math.max(p.hi, t.f), h}; };
@@ -219,8 +220,8 @@ function packTausch(pack, get, from, to, day = null) {
 // Neues Outfit für einen Tag mit anderem Anlass. Schuhe und Jacken, die schon dabei sind, haben Vorrang. day = {temp, wet}
 function packAnlass(pack, get, alle, d, occ, day, ctx) {
   const items = imSchrank(alle), n = i => pack.looks.reduce((s, l, x) => s + (x !== d && l.includes(i.id) ? 1 : 0), 0), bias = i => { const u = n(i), c = TYPES[i.type].c; return !u ? 0 : washMax(i) && u >= washMax(i) ? -3 : c === "shoes" || c === "outer" ? .6 : -.3; }, wert = occ === pack.occ ? bias : i => bias(i) - zuLeger(i, occ);
-  let [p] = buildLooks(items, {...day, occ, style:ctx.style, today:ctx.today, seed:"t" + d, drunter:pack.drunter, bias:wert, n:ctx.k === undefined ? 1 : 8}).slice(ctx.k || 0); if (!p) return null;
-  if (pack.drunter) { const s = shirtDazu(p, items, ctx.today, bias); if (s) p = [...p, s]; }
+  let [p] = buildLooks(items, {...day, occ, style:ctx.style, today:ctx.today, seed:"t" + d, drunter:pack.drunter, bias:wert, fest:ctx.fest, unter:ctx.unter, n:ctx.k === undefined ? 1 : 8}).slice(ctx.k || 0); if (!p) return null;
+  if (ctx.unter) p = [...p, ctx.unter]; else if (pack.drunter) { const s = shirtDazu(p, items, ctx.today, bias); if (s) p = [...p, s]; }
   const occs = {...pack.occs}; if (occ === pack.occ) delete occs[d]; else occs[d] = occ;
   return packRechnen({...pack, occs}, get, pack.looks.map((l, x) => x === d ? p.map(i => i.id) : l));
 }

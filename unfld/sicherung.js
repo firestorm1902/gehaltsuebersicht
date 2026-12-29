@@ -38,7 +38,7 @@ function readBackup(text, blank) {
     if (!day(d)) continue; const l = obj(x);
     S.plans[d] = {occ:occ(l.occ), idx:int(l.idx, 0, 9999, 0), ids:Array.isArray(l.ids) ? own(l.ids) : null};
     if (l.ids && S.plans[d].ids.length < l.ids.length) S.plans[d].ids = null;
-    if (ids.has(l.must)) S.plans[d].must = l.must; if (l.worn) S.plans[d].worn = true; if (l.worn && l.vor && typeof l.vor === "object") S.plans[d].vor = Object.fromEntries(Object.entries(l.vor).filter(([k]) => ids.has(k)).map(([k, x]) => [k, day(x) || ""]));
+    if (ids.has(l.must)) S.plans[d].must = l.must; if (ids.has(l.unter)) S.plans[d].unter = l.unter; if (own(l.fest).length) S.plans[d].fest = own(l.fest).slice(0, 12); if (l.worn) S.plans[d].worn = true; if (l.worn && l.vor && typeof l.vor === "object") S.plans[d].vor = Object.fromEntries(Object.entries(l.vor).filter(([k]) => ids.has(k)).map(([k, x]) => [k, day(x) || ""]));
   }
   S.sold = arr(r.sold).slice(0, 5000).map(obj).map(x => ({name:str(x.name, 80), price:int(x.price, 0, 99999, 0), date:day(x.date)}));
   if (r.cal && Array.isArray(r.cal.events)) {

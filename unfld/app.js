@@ -31,6 +31,7 @@ const I = {
   blitz:'<path d="M13 3L5.500 13.500H11L10 21l8-11h-5.500z"/>',
   farbe:'<path d="M12 3.500s-6 6.600-6 10.700a6 6 0 0 0 12 0C18 10.100 12 3.500 12 3.500zM9.300 14.500a2.800 2.800 0 0 0 2.700 2.700"/>',
   film:'<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M10 9.200v5.600l4.800-2.800z"/>',
+  schloss:'<rect x="5.500" y="10.500" width="13" height="9.500" rx="2.200"/><path class="zu" d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/><path class="auf" d="M8.500 10.500V7a3.500 3.500 0 0 1 6.800-1.200"/>',
   chev:'<path d="M9.500 6l6 6-6 6"/>',
   tausch:'<path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4"/>',
   undo:'<path d="M9 5L4.500 9.500 9 14M5 9.500h9.500a5 5 0 0 1 0 10H9"/>',
@@ -92,12 +93,22 @@ function calRow(date, occ) {
 // Gleiche Eingaben, gleiche Looks: die Wochenrechnung fragt dieselben Tage immer wieder ab
 const memo = new Map();
 function looks(items, ctx, minus = new Set()) {
-  const k = JSON.stringify([ctx, [...minus], items.map(i => [i.id, i.type, i.color, i.last, i.added]), lernen(S.votes).nr]);
+  const k = JSON.stringify([{...ctx, must:0, fest:0, unter:0}, [ctx.must, ctx.unter, ...ctx.fest || []].map(i => i && [i.id, i.type, i.color]), [...minus], items.map(i => [i.id, i.type, i.color, i.last, i.added]), lernen(S.votes).nr]);
   if (!memo.has(k)) { if (memo.size > 60) memo.clear(); memo.set(k, buildLooks(items, {...ctx, votes:S.votes, bias:i => minus.has(i.id) ? -4 : 0}).map(p => p.map(i => i.id))); }
   return memo.get(k).map(p => p.map(byId));
 }
 // T-Shirt drunter: am besten eins, das später nicht eingeplant ist. Heute muss es sauber sein, bis zu einem späteren Tag kann gewaschen werden.
 const shirtFuer = (p, d, ...l) => { for (const x of d > today() ? [...l, S.items] : l) { const s = shirtDazu(p, x, today()); if (s) return s; } return null; };
+// Teile, die beim nächsten Outfit bleiben sollen. Gilt je Tag, n = Reisetag. Was nicht mehr im Outfit ist, zählt nicht.
+const festKey = n => n === undefined ? addDays(today(), U.day) : `${S.pack.start}|${S.pack.days}|${n}`;
+function festVon(p, n) {
+  const pl = n === undefined ? planFor(festKey()) : null, s = U.fest?.[festKey(n)] || new Set(pl ? [...pl.fest || [], pl.unter, pl.must] : []); return p.filter(i => s.has(i.id));
+}
+// Aufgeteilt für den Vorschlag: das T-Shirt drunter läuft extra
+const festTeilen = (p, f) => { const u = shirtIn(p), unter = u && f.includes(u) ? u : null; return {fest:f.filter(i => i !== unter), unter}; };
+// Was davon in den Tagesplan kommt
+function festPlan(p, pl) { const f = festVon(p), {fest, unter} = festTeilen(p, f), o = {}; if (pl.must && f.some(i => i.id === pl.must) && unter?.id !== pl.must) o.must = pl.must; const l = fest.map(i => i.id).filter(x => x !== o.must); if (l.length) o.fest = l; if (unter) o.unter = unter.id; return o; }
+const neuTxt = n => n ? "Rest tauschen" : "Anderes Outfit";
 // Rechnet ab heute Tag für Tag mit, wie oft jedes Teil bis zur Wäsche noch geht. Fest eingeplante Outfits gehen vor.
 // left = so oft geht ein Teil an diesem Tag noch, wash = Teile im Look, die vorher gewaschen werden müssen.
 function lookFor(date) {
@@ -105,7 +116,7 @@ function lookFor(date) {
   const fixed = d => { const pl = S.plans[d], p = pl && !pl.worn && pl.ids && pl.ids.map(byId); return p && p.every(Boolean) ? p : null; };
   for (let d = now; d <= date; d = addDays(d, 1)) {
     const pl = planFor(d); if (pl.worn && d < date) continue;
-    const w = dayWeather(d), must = pl.must && byId(pl.must), ctx = {temp:w.temp, wet:w.wet, occ:pl.occ, style:S.profile.style, today:now, seed:d, must, drunter:S.drunter};
+    const w = dayWeather(d), must = pl.must && byId(pl.must), ctx = {temp:w.temp, wet:w.wet, occ:pl.occ, style:S.profile.style, today:now, seed:d, must, fest:(pl.fest || []).map(byId).filter(Boolean), unter:pl.unter && byId(pl.unter) || null, drunter:S.drunter};
     let p = pl.worn ? pl.ids.map(byId).filter(Boolean) : fixed(d);
     if (p && !p.length) p = null;
     if (!p) {
@@ -115,7 +126,7 @@ function lookFor(date) {
       // Bis zu einem späteren Tag kann gewaschen werden, heute nicht
       if (!l.length && d > now && clean.length < S.items.length) l = looks(S.items, ctx, new Set(S.items.filter(i => !clean.includes(i)).map(i => i.id)));
       p = l.length ? l[pl.idx % l.length] : null;
-      if (p && S.drunter) { const s = shirtFuer(p, d, free, clean); if (s) p = [...p, s]; }
+      if (p && ctx.unter) p = [...p, ctx.unter]; else if (p && S.drunter) { const s = shirtFuer(p, d, free, clean); if (s) p = [...p, s]; }
     }
     r = {p, ctx, w, pl, wash:p && !pl.worn ? p.filter(i => left(i) <= 0) : []};
     if (d < date) for (const i of p || []) { if (left(i) <= 0) used.set(i.id, (washMax(i) ? wearsLeft(i) - washMax(i) : -Infinity)); used.set(i.id, (used.get(i.id) || 0) + 1); }
@@ -144,11 +155,11 @@ function hits() {
 // Teile des Outfits einzeln mit Details, von oben nach unten
 // Nach links wischen legt ein Teil zurück in den Schrank. tag = Reisetag, sonst gilt es für den gewählten Tag unter Heute.
 function teileListe(p, left, worn, tag) {
-  const order = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"], gross = c => c[0].toUpperCase() + c.slice(1), sh = shirtIn(p);
-  return `<div class="sec teile"><h2>Die Teile im Detail</h2>${worn ? "" : `<p class="mut sm wischt">Nach links wischen legt ein Teil zurück in den Schrank.</p>`}${[...p].sort((a, b) => order.indexOf(TYPES[a.type].c) - order.indexOf(TYPES[b.type].c)).map(i => {
+  const order = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"], gross = c => c[0].toUpperCase() + c.slice(1), sh = shirtIn(p), fest = worn ? [] : festVon(p, tag);
+  return `<div class="sec teile"><h2>Die Teile im Detail</h2>${worn ? "" : `<p class="mut sm wischt">Schloss antippen: Das Teil bleibt beim nächsten Outfit. Nach links wischen legt es zurück in den Schrank.</p>`}${[...p].sort((a, b) => order.indexOf(TYPES[a.type].c) - order.indexOf(TYPES[b.type].c)).map(i => {
     const n = worn ? wearsLeft(i) : left(i), wo = [i === sh && (PULLI.includes(oberIn(p).type) ? "Unter dem Pulli" : "Unter dem Oberteil"), i.name && TYPES[i.type].n, i.brand, i.material].filter(Boolean).join(", ");
     const li = `<button class="li" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="tx"><h3>${esc(i.name || TYPES[i.type].n)}</h3><span class="sm fa"><i style="background:${teilX(i)}"></i>${gross(i.color)}</span>${wo ? `<span class="mut sm">${esc(wo)}</span>` : ""}<span class="mut sm">${lastTxt(i)}${i.wears ? `, insgesamt ${i.wears}&#8209;mal` : ""}</span>${n === Infinity ? "" : `<span class="mut sm">${n > 0 ? `Noch ${n}&#8209;mal bis zur Wäsche` : worn ? "In der Wäsche" : "Vorher waschen"}</span>`}</span></button>`;
-    return worn ? li : `<div class="swr eins" data-w="132" data-k="${i.id}">${li}<div class="acts"><button data-a="raus" data-id="${i.id}"${tag === undefined ? "" : ` data-day="${tag}"`} aria-label="${esc(itemName(i))} zurück in den Schrank">${ico("schrank")}In den Schrank</button></div></div>`;
+    return worn ? li : `<div class="swr eins" data-w="132" data-k="${i.id}"><div class="schub">${li}<button class="icon schloss" data-a="festhalten" data-id="${i.id}"${tag === undefined ? "" : ` data-day="${tag}"`} aria-pressed="${fest.includes(i)}" aria-label="${esc(itemName(i))} beim nächsten Outfit behalten">${ico("schloss")}</button></div><div class="acts"><button data-a="raus" data-id="${i.id}"${tag === undefined ? "" : ` data-day="${tag}"`} aria-label="${esc(itemName(i))} zurück in den Schrank">${ico("schrank")}In den Schrank</button></div></div>`;
   }).join("")}</div>`;
 }
 // Haken „T-Shirt drunter“: steht bei jedem Oberteil. Geht es gerade nicht, sagt er warum. null = kein Oberteil, "" = geht.
@@ -178,7 +189,7 @@ const V = {
     ${calRow(date, pl.occ)}
     ${chips(OCCS, pl.occ, "occ")}
     ${p ? `${wash.length ? washNote(wash, U.day) : ""}<section class="look" aria-label="Outfit-Vorschlag"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, t]) => `<button data-a="lookas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${t}</button>`).join("")}</div>${(S.look ? figure : layout)(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p>${drunterHaken(p, pl.worn, date, left)}${urteil(p)}</section>
-    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length === 1 ? "1 Teil ist" : p.length + " Teile sind"} als getragen vermerkt.</div><button class="btn selbst" data-a="tagnull">${ico("undo")}Heute zurücksetzen</button>` : `${bauFehlt(p) ? `<div class="note" role="status" style="margin-bottom:12px">${bauFehlt(p)}.</div>` : ""}<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div><button class="btn selbst" data-a="bauen">${ico("schrank")}Selbst zusammenstellen</button>${U.day ? "" : gesternKnopf()}`}${teileListe(p, left, pl.worn)}`
+    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length === 1 ? "1 Teil ist" : p.length + " Teile sind"} als getragen vermerkt.</div><button class="btn selbst" data-a="tagnull">${ico("undo")}Heute zurücksetzen</button>` : `${bauFehlt(p) ? `<div class="note" role="status" style="margin-bottom:12px">${bauFehlt(p)}.</div>` : ""}<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">${neuTxt(festVon(p).length)}</button></div><button class="btn selbst" data-a="bauen">${ico("schrank")}Selbst zusammenstellen</button>${U.day ? "" : gesternKnopf()}`}${teileListe(p, left, pl.worn)}`
     : has("dress") || has("top") && has("bottom") ? `<div class="look stack" style="padding:24px 20px"><h2>Zu viel in der Wäsche</h2><p>Für ein Outfit fehlt ein sauberes Oberteil, Unterteil oder Kleid.</p><button class="btn main" data-a="wash">Wäsche ansehen</button><button class="btn" data-a="bauen">Selbst zusammenstellen</button>${U.day ? "" : `<button class="btn" data-a="gestern">Outfit von gestern</button>`}</div>`
     : `<div class="look stack" style="padding:24px 20px"><h2>Noch kein Outfit möglich</h2><p>Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</p><button class="btn main" data-a="add">Teile hinzufügen</button></div>`}
     ${old && !U.day ? `<div class="sec"><h2>Lange nicht gesehen</h2><button class="li" data-a="item" data-id="${old.id}"><span class="th">${pic(old)}</span><span class="tx"><h3>${esc(itemName(old))}</h3><span class="mut sm">${lastTxt(old)}</span></span></button></div>` : ""}`;
@@ -959,7 +970,7 @@ function packEnde(txt) { change(txt, () => { S.packAlt = S.pack; S.pack = null; 
 function packTag(n) {
   const t = S.pack, p = t?.looks[n]?.map(byId).filter(Boolean); if (!p?.length) return; const occ = t.occs?.[n] || t.occ, fehlt = schickFehlt(p, imSchrank(S.items), occ);
   const dat = t.start ? new Date(addDays(t.start, n) + "T12:00").toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"}) : "", w = (t.wash?.[n] || []).map(byId).filter(Boolean);
-  sheet(`Tag ${n + 1}`, `<div id="ptag" data-day="${n}">${dat ? `<p class="mut" style="margin:-6px 0 14px">${dat}</p>` : ""}${w.length ? `<div class="note" style="margin:0 0 12px">Davor waschen: ${w.map(i => esc(itemName(i))).join(", ")}</div>` : ""}<div role="group" aria-label="Anlass an diesem Tag">${chips(OCCS, occ, "ptagocc")}</div>${fehlt.length ? `<p class="sm mut" style="margin:10px 0 0">Für „${OCCS[occ][0]}“ fehlt im Schrank noch: ${fehlt.join(", ")}.</p>` : ""}<section class="look" aria-label="Outfit"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, x]) => `<button type="button" data-a="ptagas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${x}</button>`).join("")}</div><div class="pbild">${(S.look ? figure : layout)(p, "")}</div><p class="sm mut" style="text-align:center;margin-top:10px">Tippe auf ein Teil, um es für diesen Tag zu tauschen.</p></section><button class="btn" data-a="ptagneu" style="width:100%;margin:12px 0 4px">${ico("kreislauf")}Anderes Outfit</button>${teileListe(p, () => Infinity, false, n)}</div>`);
+  sheet(`Tag ${n + 1}`, `<div id="ptag" data-day="${n}">${dat ? `<p class="mut" style="margin:-6px 0 14px">${dat}</p>` : ""}${w.length ? `<div class="note" style="margin:0 0 12px">Davor waschen: ${w.map(i => esc(itemName(i))).join(", ")}</div>` : ""}<div role="group" aria-label="Anlass an diesem Tag">${chips(OCCS, occ, "ptagocc")}</div>${fehlt.length ? `<p class="sm mut" style="margin:10px 0 0">Für „${OCCS[occ][0]}“ fehlt im Schrank noch: ${fehlt.join(", ")}.</p>` : ""}<section class="look" aria-label="Outfit"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, x]) => `<button type="button" data-a="ptagas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${x}</button>`).join("")}</div><div class="pbild">${(S.look ? figure : layout)(p, "")}</div><p class="sm mut" style="text-align:center;margin-top:10px">Tippe auf ein Teil, um es für diesen Tag zu tauschen.</p></section><button class="btn" data-a="ptagneu" style="width:100%;margin:12px 0 4px">${ico("kreislauf")}<span class="neutxt">${neuTxt(festVon(p, n).length)}</span></button>${teileListe(p, () => Infinity, false, n)}</div>`);
   const an = $("#ptag .chips [aria-pressed=true]"), c = an.parentNode; c.scrollLeft = an.offsetLeft - c.offsetLeft - (c.clientWidth - an.offsetWidth) / 2;
 }
 // Ältere Packlisten kennen das Wetter je Tag noch nicht, dann gilt der Mittelwert aus dem Text
@@ -983,8 +994,19 @@ const A = {
   profile() { sheet("Profil", profileForm(false) + `<div class="sec">${"<h2>Beispielschrank laden</h2>"}${demoBtns()}</div><div class="sec stack"><h2>Dein Geschmack</h2><p class="sm mut">${esc(geschmackTxt())}</p>${S.votes.length ? `<button class="btn" data-a="unvote">Bewertungen löschen</button>` : ""}</div><div class="sec stack"><h2>Wäsche</h2><p class="sm mut">Wie oft du T-Shirts, Pullis oder Jeans trägst, bevor sie gewaschen werden.</p><button class="btn" data-a="washtypes">Je Kleidungsart einstellen</button><h3>Ablage für Getragenes</h3>${stuhlWahl()}</div><div class="sec stack"><h2>Darstellung</h2><div class="seg breit" role="group" aria-label="Darstellung">${Object.entries(THEMES).map(([k, t]) => `<button data-a="theme" data-v="${k}" aria-pressed="${S.theme === k}">${t}</button>`).join("")}</div><h3>Kleidung</h3><div class="seg breit bilder" role="group" aria-label="Kleidung anzeigen als">${[["foto", "Fotos"], ["gez", "Gezeichnet"]].map(([k, t]) => `<button data-a="bild" data-v="${k}" aria-pressed="${S.bild === k}"><img src="${k === "gez" ? drawnSvg("sweatshirt", "dunkelgrün") : photoUrl("sweatshirt", "dunkelgrün")}" alt="">${t}</button>`).join("")}</div><p class="sm mut">Gezeichnet gilt überall. Eigene Fotos zeichnet unfld auf deinem Gerät ab, das Original bleibt in den Details.</p></div><div class="sec stack"><h2>Sicherung</h2><p class="sm mut">${savedTxt()}</p><button class="btn" data-a="backup">Sichern oder laden</button></div><div class="sec stack"><label class="chk"><input class="tgl" type="checkbox" role="switch" data-c="sound"${S.sound ? " checked" : ""}><span>Ton beim Scannen</span></label><button class="btn hold" data-hold="reset" data-a="holdhint"><span>Alle Daten löschen</span></button><p class="sm mut">Zum Löschen gedrückt halten.</p><p class="sm mut">unfld Prototyp ${APP_VERSION}. Outfits entstehen über feste Regeln aus Wetter, Anlass, Kalender, Farbe, Tragehistorie und deinen Bewertungen, noch ohne KI-Modell. Es gibt keine offizielle Verbindung zu Vinted.</p><p class="sm mut"><a href="bilder/quellen.html">Bildquellen der Kleiderfotos</a></p></div>`); },
   holdhint() {}, reset() { U.sim = null; closeSheet(); change("Alles gelöscht", () => { S = fresh(); }); render(); },
   day(b) { U.day = +b.dataset.v; U.unfold = true; render(); },
-  occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, must:p.must}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
-  next() { const d = addDays(today(), U.day), p = planFor(d), neu = () => { S.plans[d] = {occ:p.occ, idx:p.idx + 1, ids:null, must:p.must}; }; if (p.ids) change("Neuer Vorschlag", neu); else { neu(); save(); } U.unfold = true; render(); },
+  occ(b) { const d = addDays(today(), U.day), p = planFor(d); if (p.worn) return toast("Dieses Outfit hast du schon angezogen."); const alt = lookFor(d).p; S.plans[d] = {occ:b.dataset.v, idx:0, ids:null, ...festPlan(alt || [], p)}; if (!lookFor(d).p) S.plans[d] = {occ:b.dataset.v, idx:0, ids:null}; if (!U.day) S.occ = b.dataset.v; save(); U.unfold = true; render(); },
+  // Festgehaltenes bleibt, der Rest wird neu gewählt. Kommt dabei dasselbe heraus, geht es zum nächsten Vorschlag.
+  next() {
+    const d = addDays(today(), U.day), p = planFor(d), alt = lookFor(d).p || [], f = festVon(alt), k = lookKey(alt.map(i => i.id)); if (f.length && f.length === alt.length) return toast("Alle Teile sind festgehalten. Löse mindestens ein Schloss.");
+    const halt = festPlan(alt, p), war = S.plans[d], tipp = n => { S.plans[d] = {occ:p.occ, idx:p.idx + n, ids:null, ...halt}; return lookFor(d).p; }; let n = 1, neu = tipp(n); while (n < 8 && (!neu || lookKey(neu.map(i => i.id)) === k)) neu = tipp(++n);
+    const gleich = !neu || lookKey(neu.map(i => i.id)) === k; if (war) S.plans[d] = war; else delete S.plans[d];
+    if (gleich && f.length) return toast("Zu den festgehaltenen Teilen geht gerade nichts anderes."); if (gleich) n = 1;
+    const los = () => { tipp(n); }; if (p.ids) change("Neuer Vorschlag", los); else { los(); save(); } U.unfold = true; render();
+  },
+  festhalten(b) {
+    const n = tagVon(b) ?? undefined, p = n === undefined ? lookFor(festKey()).p : S.pack.looks[n].map(byId).filter(Boolean), s = new Set(festVon(p, n).map(i => i.id)), id = b.dataset.id; if (!s.delete(id)) s.add(id);
+    (U.fest ||= {})[festKey(n)] = s; buzz(6); b.setAttribute("aria-pressed", s.has(id)); const t = n === undefined ? $("#view [data-a=next]") : $("#ptag .neutxt"); if (t) t.textContent = neuTxt(s.size);
+  },
   bauen() { bauSheet(); }, bauok() { bauNehmen(); }, bauleer() { bau.ids = new Set(); bauZeigen(); },
   bauset(b) { const i = byId(b.dataset.id); if (!bau || !i) return; bau.ids = bauWahl(bau.ids, i); buzz(6); bauZeigen(); },
   fix() { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id)}; save(); render(); toast("Outfit eingeplant"); },
@@ -1010,12 +1032,12 @@ const A = {
     const n = neu.looks.filter((l, d) => lookKey(l) !== lookKey(t.looks[d])).length, y = $("#view").scrollTop; buzz(8); change(`Neue Outfits für ${n} ${n === 1 ? "Tag" : "Tage"}`, () => { S.pack = neu; }); render(); $("#view").scrollTop = y; $("[data-a=packneu]")?.focus({preventScroll:true});
   },
   ptagneu() {
-    const n = +$("#ptag").dataset.day, t = S.pack, k = n + (t.occs?.[n] || t.occ), war = (U.tagWar ||= {})[k] ||= [], alt = JSON.stringify(S), jetzt = lookKey(t.looks[n]), los = () => packAnders(t, byId, S.items, n, packWx(t, n), {style:S.profile.style, today:today()}, war); if (!war.includes(jetzt)) war.push(jetzt);
-    let neu = los(); if (!neu) { war.splice(0, war.length, jetzt); neu = los(); } if (!neu) return toast("Mit den sauberen Teilen geht gerade kein anderes Outfit.");
+    const n = +$("#ptag").dataset.day, t = S.pack, k = n + (t.occs?.[n] || t.occ), war = (U.tagWar ||= {})[k] ||= [], alt = JSON.stringify(S), jetzt = lookKey(t.looks[n]), p = t.looks[n].map(byId).filter(Boolean), f = festVon(p, n), los = () => packAnders(t, byId, S.items, n, packWx(t, n), {style:S.profile.style, today:today(), ...festTeilen(p, f)}, war); if (f.length && f.length === p.length) return toast("Alle Teile sind festgehalten. Löse mindestens ein Schloss."); if (!war.includes(jetzt)) war.push(jetzt);
+    let neu = los(); if (!neu) { war.splice(0, war.length, jetzt); neu = los(); } if (!neu) return toast(f.length ? "Zu den festgehaltenen Teilen geht gerade nichts anderes." : "Mit den sauberen Teilen geht gerade kein anderes Outfit.");
     const box = $("#over .sheet"), y = box.scrollTop; S.pack = neu; buzz(8); save(); render(); packTag(n); $("#over .sheet").scrollTop = y; $("#ptag [data-a=ptagneu]").focus({preventScroll:true}); toast(`Neues Outfit für Tag ${n + 1}`, () => { S = JSON.parse(alt); save(); render(); packTag(n); });
   },
   ptagocc(b) {
-    const n = +$("#ptag").dataset.day, t = S.pack, o = b.dataset.v; if (o === (t.occs?.[n] || t.occ)) return; const alt = JSON.stringify(S), neu = packAnlass(t, byId, S.items, n, o, packWx(t, n), {style:S.profile.style, today:today()}); if (!neu) return;
+    const n = +$("#ptag").dataset.day, t = S.pack, o = b.dataset.v; if (o === (t.occs?.[n] || t.occ)) return; const alt = JSON.stringify(S), q = t.looks[n].map(byId).filter(Boolean), neu = packAnlass(t, byId, S.items, n, o, packWx(t, n), {style:S.profile.style, today:today(), ...festTeilen(q, festVon(q, n))}) || packAnlass(t, byId, S.items, n, o, packWx(t, n), {style:S.profile.style, today:today()}); if (!neu) return;
     S.pack = neu; save(); render(); packTag(n); $(`#ptag [data-a=ptagocc][data-v=${o}]`).focus({preventScroll:true}); toast(`Neues Outfit für ${OCCS[o][0]}`, () => { S = JSON.parse(alt); save(); render(); packTag(n); });
   },
   ptagas(b) { S.look = b.dataset.v; save(); render(); packTag(+$("#ptag").dataset.day); $(`#ptag [data-a=ptagas][data-v="${S.look}"]`).focus({preventScroll:true}); },
@@ -1037,7 +1059,7 @@ const A = {
       S.pack = packTausch(S.pack, byId, id, "", day); zeig(); return toast(`${itemName(i)} bleibt an Tag ${day + 1} im Schrank`, () => { S = JSON.parse(alt); zeig(); });
     }
     const d = addDays(today(), U.day), {p, pl} = lookFor(d); if (!p || pl.worn) return; const ids = p.filter(x => x !== i).map(x => x.id), top = $("#view").scrollTop;
-    change(`${itemName(i)} ist wieder im Schrank`, () => { const n = {...pl, ids:ids.length ? ids : null}; if (n.must === id) delete n.must; S.plans[d] = n; }); flip(render); $("#view").scrollTop = top; flyTab(up, "schrank");
+    change(`${itemName(i)} ist wieder im Schrank`, () => { const n = {...pl, ids:ids.length ? ids : null}; if (n.must === id) delete n.must; if (n.unter === id) delete n.unter; if (n.fest) n.fest = n.fest.filter(x => x !== id); S.plans[d] = n; }); flip(render); $("#view").scrollTop = top; flyTab(up, "schrank");
   },
   // Heutiges Outfit austragen: Zähler zurück, „Zuletzt getragen“ wie davor. Was inzwischen selbst zurückgesetzt wurde, bleibt so.
   tagnull() {
