@@ -156,7 +156,7 @@ function hits() {
 // Nach links wischen legt ein Teil zurück in den Schrank. tag = Reisetag, sonst gilt es für den gewählten Tag unter Heute.
 function teileListe(p, left, worn, tag) {
   const order = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"], gross = c => c[0].toUpperCase() + c.slice(1), sh = shirtIn(p), fest = worn ? [] : festVon(p, tag);
-  return `<div class="sec teile"><h2>Die Teile im Detail</h2>${worn ? "" : `<p class="mut sm wischt">${tag === undefined ? "" : "Haken setzen: Das Teil ist eingepackt. "}Schloss antippen: Das Teil bleibt beim nächsten Outfit. Nach links wischen legt es zurück in den Schrank.</p>`}${[...p].sort((a, b) => order.indexOf(TYPES[a.type].c) - order.indexOf(TYPES[b.type].c)).map(i => {
+  return `<div class="sec teile"><h2>Die Teile im Detail</h2>${worn ? "" : `<p class="mut sm wischt">${tag === undefined ? "" : "Haken setzen: Das Teil ist eingepackt. "}Schloss antippen: Das Teil bleibt beim nächsten Outfit. Nach links wischen legt es zurück in den Schrank. Bild doppelt antippen macht es groß.</p>`}${[...p].sort((a, b) => order.indexOf(TYPES[a.type].c) - order.indexOf(TYPES[b.type].c)).map(i => {
     const n = worn ? wearsLeft(i) : left(i), wo = [i === sh && (PULLI.includes(oberIn(p).type) ? "Unter dem Pulli" : "Unter dem Oberteil"), i.name && TYPES[i.type].n, i.brand, i.material].filter(Boolean).join(", ");
     const dr = hatRueck(i), li = `${dr ? `<div class="li">${drehBild(i)}` : ""}<button class="${dr ? "tx" : "li"}" data-a="item" data-id="${i.id}">${dr ? "" : `<span class="th">${pic(i)}</span>`}<span class="tx"><h3>${esc(i.name || TYPES[i.type].n)}</h3><span class="sm fa"><i style="background:${teilX(i)}"></i>${gross(i.color)}</span>${wo ? `<span class="mut sm">${esc(wo)}</span>` : ""}<span class="mut sm">${lastTxt(i)}${i.wears ? `, insgesamt ${i.wears}&#8209;mal` : ""}</span>${n === Infinity ? "" : `<span class="mut sm">${n > 0 ? `Noch ${n}&#8209;mal bis zur Wäsche` : worn ? "In der Wäsche" : "Vorher waschen"}</span>`}</span></button>${dr ? "</div>" : ""}`;
     return worn ? li : `<div class="swr eins" data-w="132" data-k="${i.id}"><div class="schub">${tag === undefined ? "" : `<label class="ein"><input type="checkbox" data-c="pack" value="${esc(i.id)}"${S.pack.done.includes(i.id) ? " checked" : ""} aria-label="${esc(itemName(i))} eingepackt"></label>`}${li}<button class="icon schloss" data-a="festhalten" data-id="${i.id}"${tag === undefined ? "" : ` data-day="${tag}"`} aria-pressed="${fest.includes(i)}" aria-label="${esc(itemName(i))} beim nächsten Outfit behalten">${ico("schloss")}</button></div><div class="acts"><button data-a="raus" data-id="${i.id}"${tag === undefined ? "" : ` data-day="${tag}"`} aria-label="${esc(itemName(i))} zurück in den Schrank">${ico("schrank")}In den Schrank</button></div></div>`;
@@ -831,10 +831,10 @@ function pieceSheet(id) {
   <div class="stack" style="margin-top:20px">${unter || ["layer","outer","acc"].includes(c) ? `<button class="btn" data-a="swap" data-id="${i.id}" data-to="">Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${i.id}">Details ansehen</button></div>`);
 }
 // Karte beim Tauschen: Tipp aufs Bild dreht sie um, „Nehmen“ wählt das Teil. Ohne Rückseite (Schuhe, Extras) wählt der Tipp direkt.
-const drehBild = (x, h) => `<button type="button" class="dreh" data-a="karte" data-id="${x.id}"${h ? ` data-v="h"` : ""} aria-pressed="false" aria-label="${esc(itemName(x))} umdrehen, ${h ? "Vorderseite" : "Rückseite"} zeigen"><span class="dw"><span class="th">${h ? picRueck(x) : pic(x)}</span></span>${ico("turn")}</button>`;
+const drehBild = (x, h) => `<button type="button" class="dreh" data-a="kartentipp" data-id="${x.id}"${h ? ` data-v="h"` : ""} aria-pressed="false" aria-label="${esc(itemName(x))} umdrehen, ${h ? "Vorderseite" : "Rückseite"} zeigen"><span class="dw"><span class="th">${h ? picRueck(x) : pic(x)}</span></span>${ico("turn")}</button>`;
 // Welches Bild und welche Seite an der angetippten Karte gerade zu sehen ist
 function kartenBild(b) {
-  const d = b.parentNode.querySelector(":scope>.dreh"), um = d?.getAttribute("aria-pressed") === "true"; if (!d) return [b.querySelector(".gar,.pic")];
+  const d = b.matches(".dreh") ? b : b.parentNode.querySelector(":scope>.dreh"), um = d?.getAttribute("aria-pressed") === "true"; if (!d) return [b.querySelector(".gar,.pic")];
   return [d.querySelector(um ? ".rs img" : ".th img"), um ? d.dataset.v === "h" ? "photo" : "back" : undefined];
 }
 // Im Schrank führt der Name zu den Details. Was von hinten hängt, dreht sich nach vorn.
@@ -1071,6 +1071,7 @@ const A = {
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
+  kartentipp(b) { A.karte(b); if (doppelTipp(b)) zoomOeffnen(b.dataset.id, b); },
   karte(b) {
     const i = byId(b.dataset.id), w = b.querySelector(".dw"), an = b.getAttribute("aria-pressed") !== "true", h = b.dataset.v === "h"; if (!i) return;
     if (!w.children[1]) { w.insertAdjacentHTML("beforeend", `<span class="th rs">${h ? pic(i) : picRueck(i)}</span>`); void w.offsetWidth; }
@@ -1240,7 +1241,7 @@ const rePack = (k, b) => { readPack(b.closest("form")); pk[k] = b.dataset.v; con
 const clearOpen = () => { for (const d in S.plans) if (!S.plans[d].worn) { S.plans[d].ids = null; S.plans[d].idx = 0; } save(); };
 
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-a]"); if (b) return A[b.dataset.a](b);
+  const b = e.target.closest("[data-a]"); if (b && e.detail && b.matches(".li[data-a=item],.it[data-a=item]") && e.target.closest(".th")) return bildOeffnen(b); if (b) return A[b.dataset.a](b);
   if (e.target.classList.contains("dim")) closeSheet();
 });
 // Tipp in die Auswahlliste lässt den Cursor im Suchfeld, daneben schließt sie

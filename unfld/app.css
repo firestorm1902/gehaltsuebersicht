@@ -140,7 +140,7 @@ img.gar,.pic.hell{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2
 .swr .acts button{text-align:center;font-weight:600;font-size:14.500px;background:var(--sage)}.swr .acts button+button{background:var(--fir);color:var(--on)}
 .swr .acts :focus-visible{outline-offset:-5px}
 .swr .acts button+button:focus-visible{outline-color:var(--on)}
-.li .th{width:68px;flex:none}.li>.dreh{width:68px;flex:none}.li>.dreh>svg{width:22px;height:22px;right:-4px;bottom:-4px}button.tx{text-align:left}.li>.tx{flex:1;min-width:0}
+.li .th{width:68px;flex:none}.dreh{touch-action:manipulation}.li>.dreh{width:68px;flex:none}.li>.dreh>svg{width:22px;height:22px;right:-4px;bottom:-4px}button.tx{text-align:left}.li>.tx{flex:1;min-width:0}
 .meter{height:10px;border-radius:5px;background:var(--sand);overflow:hidden;margin:8px 0 6px}
 .meter i{display:block;height:100%;transition:transform .7s var(--ease);background:var(--fir);border-radius:5px}
 .big{font:400 46px/1 var(--serif)}
