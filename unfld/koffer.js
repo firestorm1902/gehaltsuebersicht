@@ -12,13 +12,37 @@ const kofferWeg = d => new Set(S.pack && d < S.pack.start ? S.pack.done : []);
 function ausKoffer(l, d) { const weg = kofferWeg(d), raus = l.filter(i => weg.has(i.id)); if (raus.length) S.pack.done = S.pack.done.filter(x => !raus.some(i => i.id === x)); return raus.length ? `${raus.map(itemName).join(", ")} ${raus.length === 1 ? "ist" : "sind"} wieder aus dem Koffer` : ""; }
 function kofferHtml() {
   const t = S.pack, l = kofferTeile(), da = imKoffer(), weg = l.filter(i => !da.includes(i)), x = t ? t.extra.length : 0, xd = t ? t.extra.filter(e => t.done.includes(e)).length : 0;
-  const zeile = (i, drin) => `<div class="li" data-k="${drin ? "drin-" : ""}${i.id}"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${kofferTage(i)}${!drin && vorherWaschen(t, i) ? "<br>Vorher waschen" : ""}</span></div><button class="btn out" data-a="kofferum" data-id="${i.id}" aria-label="${esc(itemName(i))} ${drin ? "aus dem Koffer nehmen" : "einpacken"}">${drin ? "Raus" : "Einpacken"}</button></div>`;
+  const zeile = (i, drin) => `<div class="li" data-k="${drin ? "drin-" : ""}${i.id}"><button class="th" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button><div class="tx"><h3>${esc(itemName(i))}</h3><span class="mut sm">${kofferTage(i) || "Zusätzlich dabei"}${!drin && vorherWaschen(t, i) ? "<br>Vorher waschen" : ""}</span></div><button class="btn out" data-a="kofferum" data-id="${i.id}" aria-label="${esc(itemName(i))} ${drin ? "aus dem Koffer nehmen" : "einpacken"}">${drin ? "Raus" : "Einpacken"}</button></div>`;
   return `<section id="koffer" aria-label="Koffer"><div class="kof"><div class="kdeckel"><i></i>${t ? `<span class="kschild">${esc(t.dest)}</span>` : ""}</div><div class="kboden">${da.length ? da.map((i, n) => `<button data-a="item" data-id="${i.id}" data-k="${i.id}" style="--r:${[-3, 2, -1, 3][n % 4]}deg" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button>`).join("") : `<p>Noch leer</p>`}</div></div>
   <p class="mut sm" role="status" style="text-align:center;margin:18px 0 16px">${!t ? "Plane eine Reise, dann packst du hier den Koffer." : !l.length ? "Für diese Reise stehen noch keine Teile auf der Packliste." : (weg.length ? `${da.length} von ${l.length} Teilen im Koffer.` : `${l.length === 1 ? "Das Teil ist" : `Alle ${l.length} Teile sind`} im Koffer.`) + (x ? ` Außerdem ${xd} von ${x} Kleinigkeiten abgehakt.` : "") + (da.length && kofferWeg(today()).size ? " Bis zur Abreise schlägt „Heute“ dir Eingepacktes nicht vor." : "")}</p>
   <div class="stack">${weg.length ? `<button class="btn main" data-a="kofferalle">${weg.length === 1 ? "Letztes Teil einpacken" : `Alle ${weg.length} einpacken`}</button>` : ""}<button class="btn${t ? "" : " main"}" data-a="tab" data-v="packen">${t ? "Zur Packliste" : "Reise planen"}</button></div>
   ${weg.length ? `<div class="sec"><h2>Noch einpacken</h2>${weg.map(i => zeile(i, false)).join("")}</div>` : ""}${da.length ? `<div class="sec"><h2>Im Koffer</h2>${da.map(i => zeile(i, true)).join("")}</div>` : ""}</section>`;
 }
+// Selbst Teile auf die Packliste legen: nur Sauberes aus dem Schrank, das noch nicht draufsteht
+let plusCat = "alle";
+const plusFrei = () => { const art = Object.keys(TYPES), col = Object.keys(COLORS); return imSchrank(S.items).filter(i => !S.pack.ids.includes(i.id)).sort((a, b) => art.indexOf(a.type) - art.indexOf(b.type) || col.indexOf(a.color) - col.indexOf(b.color)); };
+const plusListe = l => tauschGitter(plusCat, l.filter(i => plusCat === "alle" || TYPES[i.type].c === plusCat), i => `<button type="button" class="it pickw" data-a="plustog" data-id="${i.id}" aria-pressed="${wp.has(i.id)}"><span class="th">${pic(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${lastTxt(i)}</small></span></button>`);
+const plusCats = l => { const o = {alle:"Alle"}; for (const c in CATS) if (l.some(i => TYPES[i.type].c === c)) o[c] = CATS[c]; return o; };
+function plusSheet() {
+  const l = plusFrei(); wp = new Set(); plusCat = "alle";
+  sheet("Teile mitnehmen", l.length ? `<div id="plusc">${chips(plusCats(l), plusCat, "pluscat")}</div><div id="plusl" style="margin-top:8px">${plusListe(l)}</div><div class="foot"><button class="btn main" id="plusgo" data-a="plusgo" disabled>Teile auswählen</button></div>` : `<p>Alles Saubere aus deinem Schrank steht schon auf der Liste.</p>`);
+}
+function eigenDazu(text) {
+  const t = S.pack, da = new Set(t.extra.map(x => x.toLowerCase())), l = []; for (const x of text.split(",").map(x => x.trim().slice(0, 60))) if (x && !da.has(x.toLowerCase())) { da.add(x.toLowerCase()); l.push(x); }
+  const feld = () => $("[data-f=eigen] input"); if (!l.length) { feld().focus(); return toast(text.trim() ? "Steht schon auf der Liste" : "Schreib erst etwas in das Feld"); }
+  if (t.extra.length + l.length > 60) return toast("Die Liste ist voll");
+  const y = $("#view").scrollTop; change(l.length === 1 ? `${l[0]} steht auf der Liste` : `${l.length} Einträge stehen auf der Liste`, () => { t.eigen = [...t.eigen || [], ...l]; t.extra = [...t.extra, ...l]; });
+  render(); $("#view").scrollTop = y; feld().focus({preventScroll:true}); feld().form.scrollIntoView({block:"nearest"});
+}
+// Nach dem Entfernen bleibt die Liste stehen, wo sie war
+const listeNeu = () => { const y = $("#view").scrollTop; flip(() => { render(); $("#view").scrollTop = y; }); };
 const KOFFERA = {
+  plus() { plusSheet(); },
+  pluscat(b) { const sh = b.closest(".sheet"), l = plusFrei(), x = b.parentNode.scrollLeft; sh.style.minHeight = sh.offsetHeight + "px"; plusCat = b.dataset.v; $("#plusc").innerHTML = chips(plusCats(l), plusCat, "pluscat"); $("#plusl").innerHTML = plusListe(l); edges(sh); const c = $("#plusc").firstChild; c.scrollLeft = x; edge(c); c.querySelector("[aria-pressed=true]").focus({preventScroll:true}); },
+  plustog(b) { const id = b.dataset.id, an = !wp.has(id); if (an) wp.add(id); else wp.delete(id); b.setAttribute("aria-pressed", an); const n = wp.size, g = $("#plusgo"); g.disabled = !n; g.textContent = n ? `${n} ${n === 1 ? "Teil" : "Teile"} mitnehmen` : "Teile auswählen"; },
+  plusgo() { const l = plusFrei().filter(i => wp.has(i.id)).map(i => i.id); if (!l.length) return; closeSheet(); change(l.length === 1 ? `${itemName(byId(l[0]))} kommt mit` : `${l.length} Teile kommen mit`, () => { const t = S.pack; t.plus = [...new Set([...t.plus || [], ...l])]; t.ids = [...new Set([...t.ids, ...l])]; }); listeNeu(); },
+  plusweg(b) { const id = b.dataset.id; change(`${itemName(byId(id))} bleibt zu Hause`, () => { const t = S.pack, o = x => x !== id; t.plus = (t.plus || []).filter(o); t.ids = t.ids.filter(o); t.done = t.done.filter(o); }); listeNeu(); $("[data-a=plus]")?.focus({preventScroll:true}); },
+  eigenweg(b) { const v = b.dataset.v; change(`${v} ist von der Liste`, () => { const t = S.pack, o = x => x !== v; t.eigen = t.eigen.filter(o); t.extra = t.extra.filter(o); t.done = t.done.filter(o); }); listeNeu(); $("[data-f=eigen] input")?.focus({preventScroll:true}); },
   kofferum(b) {
     const i = byId(b.dataset.id), drin = S.pack.done.includes(i.id), y = $("#view").scrollTop; buzz(8);
     change(`${itemName(i)} ist ${drin ? "wieder draußen" : "im Koffer"}`, () => { S.pack.done = drin ? S.pack.done.filter(x => x !== i.id) : [...S.pack.done, i.id]; });

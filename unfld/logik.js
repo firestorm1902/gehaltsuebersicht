@@ -253,10 +253,11 @@ function packAnders(pack, get, alle, d, day, ctx, war) {
   const occ = pack.occs?.[d] || pack.occ; for (let k = 0; k < 8; k++) { const neu = packAnlass(pack, get, alle, d, occ, day, {...ctx, k}); if (!neu) return null; if (!war.includes(lookKey(neu.looks[d]))) return neu; }
   return null;
 }
+// plus = selbst dazugelegte Teile aus dem Schrank, eigen = selbst geschriebene Einträge. Beides bleibt bei jeder Neuberechnung stehen.
 function packRechnen(pack, get, looks) {
   const worn = new Map(), fresh = new Set(), can = i => !washMax(i) || schon(worn, i) < washMax(i), neu = i => { worn.set(i, 0); fresh.add(i); };
   const wash = looks.map((l, d) => { if (pack.mode === "minimal" && d && d % 4 === 0) for (const i of worn.keys()) if (!can(i)) neu(i); const p = l.map(get).filter(Boolean); for (const i of p) if (!can(i)) neu(i); const w = p.filter(i => fresh.delete(i)).map(i => i.id); for (const i of p) worn.set(i, schon(worn, i) + 1); return w; });
-  const ids = [...new Set(looks.flat())], mittel = "Reisewaschmittel", extra = pack.extra.filter(x => x !== mittel); if (pack.mode === "minimal" && pack.days > 4 || wash.some(w => w.length)) extra.splice(5, 0, mittel);
+  const ids = [...new Set([...looks.flat(), ...pack.plus || []])], mittel = "Reisewaschmittel", selbst = pack.eigen?.includes(mittel), extra = pack.extra.filter(x => x !== mittel || selbst); if (!selbst) if (pack.mode === "minimal" && pack.days > 4 || wash.some(w => w.length)) extra.splice(5, 0, mittel);
   const fest = {}; for (const d in pack.fest || {}) { const f = pack.fest[d].filter(i => looks[d]?.includes(i)); if (f.length) fest[d] = f; }
   return {...pack, looks, wash, ids, extra, fest, done:pack.done.filter(x => ids.includes(x) || extra.includes(x))};
 }

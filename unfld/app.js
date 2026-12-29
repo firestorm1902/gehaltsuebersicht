@@ -191,7 +191,7 @@ const V = {
     const weg = kofferWeg(date), old = oldItems().find(i => !weg.has(i.id)), unf = U.unfold, has = c => S.items.some(i => TYPES[i.type].c === c); U.unfold = false;
     return head() + `<h1>${hi}</h1>
     <div class="days">${[0,1,2,3,4,5,6].map(n => { const d = new Date(addDays(today(), n) + "T12:00"); return `<button data-a="day" data-v="${n}" aria-pressed="${n === U.day}" aria-label="${d.toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"})}">${n ? d.toLocaleDateString("de-DE", {weekday:"short"}).replace(".", "") : "Heute"}<b>${d.getDate()}</b></button>`; }).join("")}</div>
-    <button class="wx" data-a="weather">${ico(w.icon)}<span><b>${w.main}</b><small>${esc(w.sub)}</small></span></button>
+    <div id="htag"><button class="wx" data-a="weather">${ico(w.icon)}<span><b>${w.main}</b><small>${esc(w.sub)}</small></span></button>
     ${calRow(date, pl.occ)}
     ${chips(OCCS, pl.occ, "occ")}
     ${p ? `${wash.length ? washNote(wash, U.day) : ""}<section class="look" aria-label="Outfit-Vorschlag"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, t]) => `<button data-a="lookas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${t}</button>`).join("")}</div>${(S.look ? figure : layout)(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p>${drunterHaken(p, pl.worn, date, left)}${urteil(p)}</section>
@@ -199,7 +199,7 @@ const V = {
     : S.items.some(i => weg.has(i.id) && left(i) > 0) ? `<div class="look stack" style="padding:24px 20px"><h2>Zu viel im Koffer</h2><p>Mit dem, was noch im Schrank hängt, geht gerade kein Outfit.</p><button class="btn main" data-a="kofferzeigen">Koffer ansehen</button><button class="btn" data-a="bauen">Selbst zusammenstellen</button></div>`
     : has("dress") || has("top") && has("bottom") ? `<div class="look stack" style="padding:24px 20px"><h2>Zu viel in der Wäsche</h2><p>Für ein Outfit fehlt ein sauberes Oberteil, Unterteil oder Kleid.</p><button class="btn main" data-a="wash">Wäsche ansehen</button><button class="btn" data-a="bauen">Selbst zusammenstellen</button>${U.day ? "" : `<button class="btn" data-a="gestern">Outfit von gestern</button>`}</div>`
     : `<div class="look stack" style="padding:24px 20px"><h2>Noch kein Outfit möglich</h2><p>Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</p><button class="btn main" data-a="add">Teile hinzufügen</button></div>`}
-    ${old && !U.day ? `<div class="sec"><h2>Lange nicht gesehen</h2><button class="li" data-a="item" data-id="${old.id}"><span class="th">${pic(old)}</span><span class="tx"><h3>${esc(itemName(old))}</h3><span class="mut sm">${lastTxt(old)}</span></span></button></div>` : ""}`;
+    ${old && !U.day ? `<div class="sec"><h2>Lange nicht gesehen</h2><button class="li" data-a="item" data-id="${old.id}"><span class="th">${pic(old)}</span><span class="tx"><h3>${esc(itemName(old))}</h3><span class="mut sm">${lastTxt(old)}</span></span></button></div>` : ""}</div>`;
   },
   schrank() {
     const cats = {alle:"Alle"}; for (const c in CATS) if (S.items.some(i => TYPES[i.type].c === c)) cats[c] = CATS[c];
@@ -229,8 +229,8 @@ const V = {
     ${meter("pack", all ? done / all * 100 : 0, `${done} von ${all} gepackt`)}<p class="sm mut">${done} von ${all} gepackt</p>${its.length ? `<button class="link" data-a="kofferzeigen">Koffer ansehen</button>` : ""}
     <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-a="packedit">Reise ändern</button><button class="btn" data-a="packweg">Reise abbrechen</button></div>
     ${t.looks.length ? `<button class="btn" data-a="packneu" style="width:100%;margin-top:10px">${ico("kreislauf")}Outfits neu berechnen</button>` : ""}<button class="btn pdel" data-a="packdel" style="width:100%;margin-top:10px">Reise löschen</button>
-    ${t.looks.length ? `<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => `<div class="pz" data-k="${i.id}">${chk(i.id, itemName(i) + (pre(i) ? ", vorher waschen" : ""), `<button type="button" class="pt" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button>`)}<button type="button" class="icon" data-a="ptausch" data-id="${i.id}" aria-label="${esc(itemName(i))} austauschen">${ico("tausch")}</button></div>`).join("")}</div>` : `<div class="note" style="margin-top:20px">${inWash().length ? "Für Looks hängt gerade zu wenig Sauberes im Schrank. Wasche zuerst, dann erstelle die Packliste neu." : "Für Looks fehlen noch Teile im Schrank."} Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}
-    <div class="sec"><h2>Außerdem</h2>${t.extra.map(x => chk(x, x)).join("")}</div>
+    ${t.looks.length ? "" : `<div class="note" style="margin-top:20px">${inWash().length ? "Für Looks hängt gerade zu wenig Sauberes im Schrank. Wasche zuerst, dann erstelle die Packliste neu." : "Für Looks fehlen noch Teile im Schrank."} Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => `<div class="pz" data-k="${i.id}">${chk(i.id, itemName(i) + (pre(i) ? ", vorher waschen" : ""), `<button type="button" class="pt" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button>`)}${t.looks.some(l => l.includes(i.id)) ? `<button type="button" class="icon" data-a="ptausch" data-id="${i.id}" aria-label="${esc(itemName(i))} austauschen">${ico("tausch")}</button>` : `<button type="button" class="icon" data-a="plusweg" data-id="${i.id}" aria-label="${esc(itemName(i))} von der Liste nehmen">${ico("x")}</button>`}</div>`).join("")}<button class="btn" data-a="plus" style="width:100%;margin-top:14px">Teile aus dem Schrank hinzufügen</button></div>
+    <div class="sec"><h2>Außerdem</h2>${t.extra.map(x => t.eigen?.includes(x) ? `<div class="pz">${chk(x, x)}<button type="button" class="icon" data-a="eigenweg" data-v="${esc(x)}" aria-label="${esc(x)} von der Liste nehmen">${ico("x")}</button></div>` : chk(x, x)).join("")}<form data-f="eigen" class="eigen"><input name="t" maxlength="200" aria-label="Eigener Eintrag für die Packliste" placeholder="Zum Beispiel Reisepass" autocomplete="off" enterkeyhint="done"><button class="btn">Hinzufügen</button></form></div>
     ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<button type="button" class="li" data-a="ptag" data-v="${n}" aria-label="Tag ${n + 1} ansehen"><div class="tx"><h3>Tag ${n + 1}</h3>${t.occs?.[n] ? `<span class="mut sm">${OCCS[t.occs[n]][0]}</span>` : ""}${t.wash?.[n]?.length ? `<span class="mut sm">Davor waschen: ${t.wash[n].map(byId).filter(Boolean).map(i => esc(itemName(i))).join("; ")}</span>` : ""}</div><div class="mini">${l.map(byId).filter(Boolean).map((i, _, p) => `<span title="${esc(itemName(i))}"${festVon(p, n).includes(i) ? ` class="fest"` : ""}>${pic(i)}${festVon(p, n).includes(i) ? ico("schloss") : ""}</span>`).join("")}</div>${ico("chev")}</button>`).join("")}</div>` : ""}
     <button class="btn" data-a="packnew" style="margin-top:28px">Neue Reise planen</button>`;
   },
@@ -981,7 +981,8 @@ async function makePack(f, err, ok) {
   const r = packTrip(S.items, {...pk, occs}, {today:today(), style:S.profile.style, weather:n => wx[n]});
   await ok(); shown.pack = 0; 
   // Beim Ändern bleiben Häkchen für alles, was weiter auf der Liste steht
-  const alt = S.pack, neu = {...pk, fest:{}, occs, wx, drunter:!!pk.drunter, ...r, wxTxt:txt, done:alt ? alt.done.filter(x => r.ids.includes(x) || r.extra.includes(x)) : []}, los = () => { S.pack = neu; S.packAlt = null; U.packEdit = false; pk.occs = {}; };
+  const alt = S.pack, plus = alt?.plus || [], eigen = (alt?.eigen || []).filter(x => !r.extra.includes(x)); r.ids = [...new Set([...r.ids, ...plus])]; r.extra = [...r.extra, ...eigen];
+  const neu = {...pk, plus, eigen, fest:{}, occs, wx, drunter:!!pk.drunter, ...r, wxTxt:txt, done:alt ? alt.done.filter(x => r.ids.includes(x) || r.extra.includes(x)) : []}, los = () => { S.pack = neu; S.packAlt = null; U.packEdit = false; pk.occs = {}; };
   if (alt) change("Reise geändert", los); else { los(); save(); } if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
 }
 
@@ -992,13 +993,19 @@ function packEnde(txt) { change(txt, () => { S.packAlt = S.pack; S.pack = null; 
 // Nächster Reisetag mit Outfit in Richtung r, sonst null
 const nachbarTag = (n, r) => { for (let d = n + r; S.pack?.looks[d]; d += r) if (S.pack.looks[d].some(byId)) return d; return null; };
 const tagLeiste = (n, dat) => { const [v, z] = [-1, 1].map(r => nachbarTag(n, r)), k = (d, t, cls) => `<button type="button" class="icon ${cls}" data-a="ptagzu" data-v="${d ?? ""}" aria-label="${d === null ? t : `Tag ${d + 1} ansehen`}"${d === null ? " disabled" : ""}>${ico("chev")}</button>`; return `<div class="tagnav"><p class="mut">${dat || `Tag ${n + 1} von ${S.pack.looks.length}`}</p>${v === null && z === null ? "" : k(v, "Kein früherer Tag", "links") + k(z, "Kein späterer Tag", "")}</div>`; };
-// Zum Nachbartag: der alte Tag geht seitlich hinaus, der neue kommt von der anderen Seite. x = wo der Finger losließ.
-function tagWechsel(z, x = 0) {
-  const e = $("#ptag"), n = +e?.dataset.day; if (!e || z === null || z === n || e.dataset.weg) return; const r = z > n ? 1 : -1, W = e.offsetWidth + 40, y = $("#over .sheet").scrollTop;
-  const neu = () => { packTag(z); const sh = $("#over .sheet"); sh.scrollTop = y; if (calm()) return; for (const q of sh.getAnimations()) q.cancel(); $("#ptag").animate([{transform:`translateX(${r * W}px)`}, {transform:"none"}], {duration:300, easing:"cubic-bezier(.22,1,.36,1)"}); };
+// Zum Nachbartag: der alte Tag geht seitlich hinaus, der neue kommt von der anderen Seite. r = Richtung, x = wo der Finger losließ, zeigen() zeichnet neu und gibt das neue Element zurück.
+function tagSchub(e, r, x, zeigen) {
+  if (!e || e.dataset.weg) return; const W = e.offsetWidth + 40, neu = () => { const d = zeigen(); if (!calm()) d.animate([{transform:`translateX(${r * W}px)`}, {transform:"none"}], {duration:300, easing:"cubic-bezier(.22,1,.36,1)"}); };
   buzz(6); if (calm()) return neu();
-  e.dataset.weg = 1; e.style.transform = `translateX(${-r * W}px)`; e.animate([{transform:`translateX(${x}px)`}, {transform:`translateX(${-r * W}px)`}], {duration:Math.max(70, 150 * (1 - Math.abs(x) / W)), easing:"ease-out"}).onfinish = () => { if (e.isConnected && $("#ptag") === e) neu(); };
+  e.dataset.weg = 1; e.style.transform = `translateX(${-r * W}px)`; e.animate([{transform:`translateX(${x}px)`}, {transform:`translateX(${-r * W}px)`}], {duration:Math.max(70, 150 * (1 - Math.abs(x) / W)), easing:"ease-out"}).onfinish = () => { if (e.isConnected) neu(); };
 }
+function tagWechsel(z, x = 0) {
+  const e = $("#ptag"), n = +e?.dataset.day; if (!e || z === null || z === n) return; const y = $("#over .sheet").scrollTop;
+  tagSchub(e, z > n ? 1 : -1, x, () => { packTag(z); const sh = $("#over .sheet"); sh.scrollTop = y; if (!calm()) for (const q of sh.getAnimations()) q.cancel(); return $("#ptag"); });
+}
+// Dasselbe unter Heute, für heute und die sechs Tage danach
+const heuteTag = (n, r) => n + r < 0 || n + r > 6 ? null : n + r;
+function heuteWechsel(z, x = 0) { const y = $("#view").scrollTop; tagSchub($("#htag"), z > U.day ? 1 : -1, x, () => { U.day = z; render(); $("#view").scrollTop = y; return $("#htag"); }); }
 function packTag(n) {
   const t = S.pack, p = t?.looks[n]?.map(byId).filter(Boolean); if (!p?.length) return; const occ = t.occs?.[n] || t.occ, fehlt = schickFehlt(p, imSchrank(S.items), occ);
   const dat = t.start ? new Date(addDays(t.start, n) + "T12:00").toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"}) : "", w = (t.wash?.[n] || []).map(byId).filter(Boolean);
@@ -1078,7 +1085,7 @@ const A = {
   },
   ptagzu(b) { const vor = b.matches(".links"); tagWechsel(+b.dataset.v); const f = () => { const k = document.querySelectorAll("#ptag .tagnav button"), z = k[vor ? 0 : 1]; (z?.disabled ? k[vor ? 1 : 0] : z)?.focus({preventScroll:true}); }; calm() ? f() : setTimeout(f, 200); },
   ptagas(b) { S.look = b.dataset.v; save(); render(); packTag(+$("#ptag").dataset.day); $(`#ptag [data-a=ptagas][data-v="${S.look}"]`).focus({preventScroll:true}); },
-  ptauschok(b) { const {id, to} = b.dataset, day = tagVon(b), top = $("#view").scrollTop; change(to ? `${itemName(byId(to))} kommt mit` : `${itemName(byId(id))} bleibt zu Hause${day === null ? "" : `, Tag ${day + 1}`}`, () => { S.pack = packTausch(S.pack, byId, id, to, day); }); closeSheet(); render(); $("#view").scrollTop = top; },
+  ptauschok(b) { const {id, to} = b.dataset, day = tagVon(b), top = $("#view").scrollTop; change(to ? `${itemName(byId(to))} kommt mit` : `${itemName(byId(id))} bleibt zu Hause${day === null ? "" : `, Tag ${day + 1}`}`, () => { if (day === null && S.pack.plus) S.pack.plus = S.pack.plus.filter(x => x !== id); S.pack = packTausch(S.pack, byId, id, to, day); }); closeSheet(); render(); $("#view").scrollTop = top; },
   piece(b) { const t = b.closest("#ptag"); if (t) packTauschSheet(b.dataset.id, +t.dataset.day); else if (b.closest("#stuhl")) A.item(b); else pieceSheet(b.dataset.id); }, item(b) { const [img, side] = kartenBild(b); itemSheet(b.dataset.id, img, side); },
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d), sh = shirtIn(p); let n = p.map(i => i.id === b.dataset.id ? byId(b.dataset.to) : i).filter(Boolean); if (sh && shirtIn(n) !== sh) n = n.filter(i => i !== sh); const los = () => { S.plans[d] = {...pl, ids:n.map(i => i.id)}; return ausKoffer(n, d); }; closeSheet(); if (n.some(i => kofferWeg(d).has(i.id))) { let t; change(() => t, () => { t = los(); }); } else { los(); save(); } render(); },
   more:b => moreSheet(b.dataset.id),
@@ -1319,6 +1326,7 @@ document.addEventListener("submit", async e => {
   const err = (t, field) => { er.textContent = t; er.hidden = false; if (field) { field.setAttribute("aria-invalid", "true"); field.focus(); } shake(field || btn); };
   if (er) er.hidden = true; f.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
   if (k === "find") f.elements[0].blur();
+  if (k === "eigen") eigenDazu(f.elements.t.value);
   if (k === "sim") { U.sim = {temp:+f.elements.temp.value, wet:f.elements.wet.checked}; clearOpen(); closeSheet(); U.unfold = true; render(); }
   if (k === "cal") {
     const e = {date:f.elements.date.value, time:f.elements.time.value, title:f.elements.title.value.trim()}; if (!e.title) return err("Trag ein, was ansteht.", f.elements.title);

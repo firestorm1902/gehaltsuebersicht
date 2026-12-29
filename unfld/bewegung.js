@@ -164,24 +164,24 @@ function fly(l, to, size, land) {
 // Ziel in der Leiste unten: Das Symbol hüpft bei jeder Landung
 const flyTab = (l, k) => { const b = document.querySelector(`#tabs [data-v="${k}"] svg`); fly(l, b, 22, () => b.animate([{transform:"none"}, {transform:"scale(1.32) rotate(-8deg)", offset:.35}, {transform:"scale(.94)", offset:.7}, {transform:"none"}], {duration:340, easing:"ease-out"})); };
 
-// Reisetag: seitlich zum Nachbartag wischen. Die Zeilen darunter haben ihre eigene Wischgeste, dort passiert hier nichts.
+// Reisetag und Heute: seitlich zum Nachbartag wischen. Die Zeilen darunter haben ihre eigene Wischgeste, dort passiert hier nichts.
 {
   let g = null, eat = false;
   document.addEventListener("pointerdown", e => {
-    eat = false; g = null; const el = e.target.closest("#ptag"); if (!el || el.dataset.weg || e.button || !e.isPrimary || e.target.closest(".swr,.chips,input")) return;
-    g = {el, x:e.clientX, y:e.clientY, on:false, sp:speed(), n:+el.dataset.day, p:0};
+    eat = false; g = null; const el = e.target.closest("#ptag,#htag"), reise = el?.id === "ptag"; if (!el || el.dataset.weg || e.button || !e.isPrimary || e.target.closest(".swr,.chips,input")) return;
+    g = {el, x:e.clientX, y:e.clientY, on:false, sp:speed(), n:reise ? +el.dataset.day : U.day, nach:reise ? nachbarTag : heuteTag, los:reise ? tagWechsel : heuteWechsel, p:0};
   });
   document.addEventListener("pointermove", e => {
     if (!g || !e.isPrimary) return; const dx = e.clientX - g.x, dy = Math.abs(e.clientY - g.y); if (!g.el.isConnected) { g = null; return; }
     if (!g.on) { if (Math.abs(dx) < 8 && dy < 8) return; if (dy > Math.abs(dx)) { g = null; return; } g.on = true; g.x = e.clientX; try { g.el.setPointerCapture(e.pointerId); } catch (x) {} return; }
-    g.p = nachbarTag(g.n, dx < 0 ? 1 : -1) === null ? Math.sign(dx) * rubber(Math.abs(dx), 60) : dx; g.sp.add(g.p); g.el.style.transform = `translateX(${g.p}px)`;
+    g.p = g.nach(g.n, dx < 0 ? 1 : -1) === null ? Math.sign(dx) * rubber(Math.abs(dx), 60) : dx; g.sp.add(g.p); g.el.style.transform = `translateX(${g.p}px)`;
   });
   const end = e => {
-    if (!g || !e.isPrimary) return; const {el, on, n, p, sp} = g; g = null; if (!on) return; eat = e.type === "pointerup"; if (eat) setTimeout(() => { eat = false; }, 40);
-    const ziel = p + sp.get() * .18, z = nachbarTag(n, p < 0 ? 1 : -1); if (e.type === "pointerup" && z !== null && Math.sign(ziel) === Math.sign(p) && Math.abs(ziel) > el.offsetWidth * .32) return tagWechsel(z, p);
+    if (!g || !e.isPrimary) return; const {el, on, n, p, sp, nach, los} = g; g = null; if (!on) return; eat = e.type === "pointerup"; if (eat) setTimeout(() => { eat = false; }, 40);
+    const ziel = p + sp.get() * .18, z = nach(n, p < 0 ? 1 : -1); if (e.type === "pointerup" && z !== null && Math.sign(ziel) === Math.sign(p) && Math.abs(ziel) > el.offsetWidth * .32) return los(z, p);
     if (calm()) el.style.transform = ""; else spring(p, 0, sp.get(), x => { el.style.transform = Math.abs(x) < .5 ? "" : `translateX(${x}px)`; }, null, 380, 34);
   };
   document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
   document.addEventListener("click", e => { if (eat) { eat = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-  document.addEventListener("dragstart", e => { if (e.target.closest?.("#ptag")) e.preventDefault(); });
+  document.addEventListener("dragstart", e => { if (e.target.closest?.("#ptag,#htag")) e.preventDefault(); });
 }

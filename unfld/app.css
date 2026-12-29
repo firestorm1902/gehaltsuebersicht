@@ -32,7 +32,7 @@ img.gar,.pic.hell{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2
 .tour{display:none}
 .phone{position:relative;height:100%;overflow:hidden;background:var(--night);display:flex;flex-direction:column}
 #base{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--beige);transform-origin:50% 40%}
-.view{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:calc(16px + env(safe-area-inset-top)) 20px calc(var(--tab) + 28px + env(safe-area-inset-bottom));outline:none}
+.view{flex:1;overflow:hidden auto;overscroll-behavior:contain;padding:calc(16px + env(safe-area-inset-top)) 20px calc(var(--tab) + 28px + env(safe-area-inset-bottom));outline:none}
 #pull{position:absolute;top:calc(14px + env(safe-area-inset-top));left:50%;margin-left:-15px;width:30px;height:30px;opacity:0;pointer-events:none}
 #pull svg{width:30px;height:30px;fill:none;stroke:var(--fir);stroke-width:1.6;stroke-linecap:round}
 #pull.load{animation:spin 1s linear infinite}
@@ -406,7 +406,8 @@ input[type=range]{width:100%;accent-color:var(--fir);height:32px}
 /* Filter beim Tauschen */
 #tausch .unt{margin:0 -20px 4px;padding-inline:20px;padding-block:5px}.tfc{margin-bottom:10px}#tausch [role=status]{margin:0 0 10px}#tausch [role=status]:empty{display:none}#tausch .unt .fa{white-space:nowrap}
 /* Reisetag wechseln */
-.tagnav{display:flex;align-items:center;margin:-10px -10px 8px 0}.tagnav p{flex:1;margin:0}.tagnav .icon{width:44px;height:44px;color:var(--fir)}.tagnav .links svg{transform:scaleX(-1)}.tagnav .icon:disabled{color:var(--mut);opacity:.35}#ptag>:not([role=group]):not(.teile),#ptag .teile>:not(.swr){touch-action:pan-y}
+.tagnav{display:flex;align-items:center;margin:-10px -10px 8px 0}.tagnav p{flex:1;margin:0}.tagnav .icon{width:44px;height:44px;color:var(--fir)}.tagnav .links svg{transform:scaleX(-1)}.tagnav .icon:disabled{color:var(--mut);opacity:.35}#ptag>:not([role=group]):not(.teile),:is(#ptag,#htag) .teile>:not(.swr),#htag>:not(.chips):not(.teile){touch-action:pan-y}
+.eigen{display:flex;gap:8px;margin-top:14px;scroll-margin-bottom:calc(var(--tab) + 96px)}.eigen input{flex:1;min-width:0;min-height:48px;padding:10px 14px;border:1px solid var(--field);border-radius:10px;background:var(--on);font-size:16px}.eigen .btn{flex:none;width:auto}
 /* Koffer */
 .kof{width:min(100%,360px);margin:26px auto 0;color:oklch(25% .02 70);--leder:oklch(52% .085 48);--kante:oklch(41% .075 45);--futter:oklch(86% .035 80)}[data-dark] .kof{filter:brightness(.8)}
 .kdeckel,.kboden{position:relative;border:10px solid var(--leder);background:repeating-linear-gradient(45deg,transparent 0 11px,oklch(80% .045 78) 11px 12px,transparent 12px 22px),var(--futter);box-shadow:0 0 0 2px var(--kante),inset 0 0 0 2px var(--kante)}
