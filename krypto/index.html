@@ -74,7 +74,7 @@
 <body>
 <script src="../apps-nav.js"></script>
 <script src="../kurse-shared.js"></script>
-<script>const APP_VERSION = "8.12.1"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "8.13.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="container">
@@ -108,6 +108,11 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             <span style="color:var(--dim); font-size: 0.8rem;">Monats-Budget:</span>
             <input type="number" id="budgetInput" value="390" oninput="syncAll()" style="background:var(--glass); border:1px solid var(--accent); color:var(--accent); font-weight:bold; width:70px; padding:4px; border-radius:6px; text-align:center;">
         </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin:-4px 0 10px;">
+            <label for="budgetPocket" style="color:var(--dim); font-size: 0.8rem;">aus Pocket</label>
+            <select id="budgetPocket" onchange="setBudgetPocket(this.value)" style="background:var(--glass); border:1px solid var(--border, #30363d); color:var(--text, #e6edf3); border-radius:6px; padding:4px 8px; min-height:44px; max-width:60%;"></select>
+        </div>
+        <div id="budgetPocketHint" style="color:var(--dim); font-size:0.72rem; text-align:right; margin:-6px 0 10px;"></div>
         <table class="settings-table"><tbody id="settings-body"></tbody></table>
         <div id="percentWarn" style="text-align:right; font-size:0.7rem; font-weight:bold; margin-top:8px;">Summe: 0%</div>
     </div>
@@ -353,6 +358,29 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
         if(changed) updateUI();
     }
 
+    // Budget mit einem Pocket aus der Pockets-App koppeln (gleiche Website, gleicher Speicher): Budget = Kontostand des Pockets
+    function readPocketList() { try { const d = JSON.parse(localStorage.getItem('finanzDataV6')); return d && Array.isArray(d.pockets) ? d.pockets : []; } catch(e) { return []; } }
+    function budgetPocketId() {
+        const v = localStorage.getItem('cryptoBudgetPocket');
+        if (v !== null) return v; // "" = bewusst nicht gekoppelt
+        const p = readPocketList().find(x => /krypto|crypto/i.test(x.name || '')); return p ? String(p.id) : "";
+    }
+    function syncBudgetPocket() {
+        const list = readPocketList(), sel = document.getElementById('budgetPocket'), id = budgetPocketId();
+        sel.innerHTML = '<option value="">nicht gekoppelt</option>' + list.map(p => `<option value="${p.id}">${String(p.name || 'Pocket').replace(/[<>&"]/g, '')}</option>`).join('');
+        const p = list.find(x => String(x.id) === id), inp = document.getElementById('budgetInput'), hint = document.getElementById('budgetPocketHint');
+        sel.value = p ? id : ""; sel.closest('div').style.display = list.length ? '' : 'none';
+        if (p) {
+            const v = Math.round((Number(p.balance) || 0) * 100) / 100;
+            inp.readOnly = true; inp.style.opacity = '.85'; inp.title = 'Kommt aus der Pockets-App';
+            if (+inp.value !== v) { inp.value = v; localStorage.setItem('cryptoBudget', v); syncAll(); }
+            hint.textContent = `Kontostand von „${p.name}“ aus der Pockets-App`;
+        } else { inp.readOnly = false; inp.style.opacity = ''; inp.title = ''; hint.textContent = ''; }
+    }
+    function setBudgetPocket(v) { localStorage.setItem('cryptoBudgetPocket', v); syncBudgetPocket(); }
+    addEventListener('storage', e => { if (e.key === 'finanzDataV6') syncBudgetPocket(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBudgetPocket(); });
+
     window.onload = () => {
         coinConfigs.forEach(c => {
             const s = localStorage.getItem(`conf-${c.id}`);
@@ -364,7 +392,7 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
             const sq = localStorage.getItem(`q-${c.id}`); if(sq) document.getElementById(`q-${c.id}`).innerText = sq;
             const sb = localStorage.getItem(`b-${c.id}`); if(sb) document.getElementById(`b-${c.id}`).innerText = sb;
         });
-        syncAll(); applySharedPrices(); fetchPrices();
+        syncAll(); syncBudgetPocket(); applySharedPrices(); fetchPrices();
         if(window.SharedKurse) SharedKurse.onChange(applySharedPrices);
         setInterval(() => { timeLeft--; document.getElementById('refreshProgress').style.width = ((30 - timeLeft) / 30) * 100 + '%'; if (timeLeft <= 0) { fetchPrices(); timeLeft = 30; } }, 1000);
     };
