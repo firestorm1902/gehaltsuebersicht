@@ -25,9 +25,10 @@ const TEILUNG = {
 const passtZu = (k, w) => i => (TEILUNG[k] || []).every(([, , f], n) => !w[n] || f(i).includes(w[n]));
 // Gewähltes gilt nur, solange dafür auch etwas da ist
 const teilWahl = (k, l) => { const w = (U.unter ||= {})[k] || {}; return l.some(passtZu(k, w)) ? w : {}; };
-function teilChips(k, l) {
-  const w = teilWahl(k, l), reihen = (TEILUNG[k] || []).map(([name, o, f], n) => Object.entries(o).filter(([v]) => { const z = l.filter(i => f(i).includes(v)).length; return z && z < l.length || w[n] === v; }).map(([v, t]) => `<button type="button" class="chip" data-a="unter" data-k="${k}" data-n="${n}" data-v="${v}" aria-pressed="${w[n] === v}">${t}</button>`).join("")).filter(Boolean);
-  return reihen.length ? `<div class="chips unt" role="group" aria-label="Unterteilen"><button type="button" class="chip" data-a="unter" data-k="${k}" data-v="" aria-pressed="${!Object.values(w).some(Boolean)}">Alle</button>${reihen.join("<i></i>")}</div>` : "";
+// Beim Tauschen (akt = "tauschf") gilt die Auswahl nur für das offene Fenster
+function teilChips(k, l, w = teilWahl(k, l), akt = "unter") {
+  const reihen = (TEILUNG[k] || []).map(([name, o, f], n) => Object.entries(o).filter(([v]) => { const z = l.filter(i => f(i).includes(v)).length; return z && z < l.length || w[n] === v; }).map(([v, t]) => `<button type="button" class="chip" data-a="${akt}" data-k="${k}" data-n="${n}" data-v="${v}" aria-pressed="${w[n] === v}">${t}</button>`).join("")).filter(Boolean);
+  return reihen.length ? `<div class="chips unt" role="group" aria-label="Unterteilen"><button type="button" class="chip" data-a="${akt}" data-k="${k}" data-v="" aria-pressed="${!Object.values(w).some(Boolean)}">Alle</button>${reihen.join("<i></i>")}</div>` : "";
 }
 const regalTeile = k => { const [, , cats] = REGAL.find(f => f[0] === k), art = Object.keys(TYPES), col = Object.keys(COLORS); return S.items.filter(i => wearsLeft(i) > 0 && !i.park && cats.split(" ").includes(TYPES[i.type].c)).sort((a, b) => art.indexOf(a.type) - art.indexOf(b.type) || col.indexOf(a.color) - col.indexOf(b.color)); };
 function unterWahl(b) {
@@ -37,6 +38,25 @@ function unterWahl(b) {
   U.unter[k] = w; buzz(6); const x = b.parentNode.scrollLeft, neu = () => $("#view .unt" + (da ? `:has([data-k=${k}])` : ""));
   if (da) { da.outerHTML = regalFach(k); regalBahn($(`#view .rf[data-f=${k}] .bahn`)); } else render();
   const c = neu(); c.scrollLeft = x; edge(c); c.querySelector(v ? `[data-n="${n}"][data-v="${v}"]` : `[data-v=""]`)?.focus({preventScroll:true});
+}
+// Auswahl beim Tauschen filtern: Merkmale wie im Schrank, dazu die Farbe. Lohnt erst ab vier Teilen.
+let tf = null; // {k, l:Teile in der Reihenfolge der Karten, w:Auswahl, w.farbe}
+const tauschPasst = w => i => passtZu(tf.k, w)(i) && (!w.farbe || i.color === w.farbe);
+function tauschChips() {
+  const {k, l, w} = tf, farben = Object.keys(COLORS).filter(c => l.some(i => i.color === c));
+  return teilChips(k, l, w, "tauschf") + (farben.length < 2 ? "" : `<div class="chips unt" role="group" aria-label="Farbe">${farben.map(c => `<button type="button" class="chip fa" data-a="tauschf" data-n="farbe" data-v="${c}" aria-pressed="${w.farbe === c}"><i style="background:${farbX(c)}"></i>${c[0].toUpperCase() + c.slice(1)}</button>`).join("")}</div>`);
+}
+function tauschGitter(k, l, karte) {
+  tf = {k, l, w:{}}; const chips = l.length > 3 ? tauschChips() : "";
+  return `<div id="tausch">${chips ? `<div class="tfc">${chips}</div><p class="mut sm" role="status"></p>` : ""}<div class="grid" style="margin:0">${l.map(karte).join("")}</div></div>`;
+}
+function tauschFilter(b) {
+  const {n, v} = b.dataset, r = $("#tausch"), sh = b.closest(".sheet"), c = r.querySelector(".tfc"), x = [...c.children].map(u => u.scrollLeft); let w = !v ? {} : {...tf.w, [n]:tf.w[n] === v ? "" : v};
+  if (!tf.l.some(tauschPasst(w))) w = {[n]:v}; tf.w = w; buzz(6);
+  // Das Fenster behält seine Höhe, sonst rutschen die Filter unter dem Finger weg
+  sh.style.minHeight = sh.offsetHeight + "px"; const da = tf.l.map(tauschPasst(w)), z = da.filter(Boolean).length;
+  [...r.querySelector(".grid").children].forEach((e, q) => { e.hidden = !da[q]; }); r.querySelector("[role=status]").textContent = z < tf.l.length ? `${z} von ${tf.l.length} Teilen` : "";
+  c.innerHTML = tauschChips(); [...c.children].forEach((u, q) => { u.scrollLeft = x[q]; edge(u); }); c.querySelector(v ? `[data-n="${n}"][data-v="${v}"]` : `[data-v=""]`)?.focus({preventScroll:true});
 }
 const regalMitte = {}; // Fach -> Teil, das vorn steht. Bleibt beim Neuzeichnen erhalten.
 let regalAuf = true;   // Türen gehen beim nächsten Zeichnen auf

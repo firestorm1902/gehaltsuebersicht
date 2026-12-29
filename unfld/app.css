@@ -403,6 +403,8 @@ input[type=range]{width:100%;accent-color:var(--fir);height:32px}
 .stb.puppe{aspect-ratio:auto;width:max-content;padding:0 60px}.stb.puppe .fig{margin-bottom:0;position:relative;z-index:1}.fussplatte{position:absolute;left:50%;bottom:-7px;width:170px;height:20px;margin-left:-85px;border-radius:50%;background:oklch(64% .075 62);box-shadow:0 4px 0 oklch(50% .065 58)}
 .stb>.luft{z-index:20;fill:none;stroke:var(--sage);stroke-width:4;stroke-linecap:round}.luft path{opacity:.55;animation:luft 2.6s ease-in-out calc(var(--n) * .3s) 3 both}@keyframes luft{0%{opacity:0;transform:translateY(16px)}50%{opacity:.9}100%{opacity:.55;transform:none}}
 .stw{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}@media (prefers-reduced-motion:reduce){.luft path{animation:none}}
+/* Filter beim Tauschen */
+#tausch .unt{margin:0 -20px 4px;padding-inline:20px;padding-block:5px}.tfc{margin-bottom:10px}#tausch [role=status]{margin:0 0 10px}#tausch [role=status]:empty{display:none}#tausch .unt .fa{white-space:nowrap}
 /* Reisetag wechseln */
 .tagnav{display:flex;align-items:center;margin:-10px -10px 8px 0}.tagnav p{flex:1;margin:0}.tagnav .icon{width:44px;height:44px;color:var(--fir)}.tagnav .links svg{transform:scaleX(-1)}.tagnav .icon:disabled{color:var(--mut);opacity:.35}#ptag>:not([role=group]):not(.teile),#ptag .teile>:not(.swr){touch-action:pan-y}
 /* Koffer */
