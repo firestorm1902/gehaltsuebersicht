@@ -827,8 +827,13 @@ function pieceSheet(id) {
   const i = byId(id), date = addDays(today(), U.day), {p:cur, left} = lookFor(date), c = TYPES[i.type].c;
   if (planFor(date).worn) return itemSheet(id);
   const unter = shirtIn(cur) === i, alt = S.items.filter(x => (unter ? drunterArten(oberIn(cur).type).includes(x.type) : TYPES[x.type].c === c || c === "layer" && drueber(x, cur)) && !cur.includes(x)).sort((a, b) => (left(a) <= 0) - (left(b) <= 0));
-  sheet(`${itemName(i)} tauschen`, `${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => `<button class="it" data-a="swap" data-id="${i.id}" data-to="${x.id}"><span class="th">${pic(x)}</span><span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${left(x) > 0 ? lastTxt(x) : wearsLeft(x) ? "Dann in der Wäsche" : "In der Wäsche"}</small></span></button>`).join("")}</div>` : `<p>Du hast noch keine Alternative im Schrank.</p>`}
+  sheet(`${itemName(i)} tauschen`, `${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => wahlKarte(x, left(x) > 0 ? lastTxt(x) : wearsLeft(x) ? "Dann in der Wäsche" : "In der Wäsche", `data-a="swap" data-id="${i.id}" data-to="${x.id}"`)).join("")}</div>` : `<p>Du hast noch keine Alternative im Schrank.</p>`}
   <div class="stack" style="margin-top:20px">${unter || ["layer","outer","acc"].includes(c) ? `<button class="btn" data-a="swap" data-id="${i.id}" data-to="">Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${i.id}">Details ansehen</button></div>`);
+}
+// Karte beim Tauschen: Tipp aufs Bild dreht sie um, „Nehmen“ wählt das Teil. Ohne Rückseite (Schuhe, Extras) wählt der Tipp direkt.
+function wahlKarte(x, klein, wahl) {
+  const nm = `<span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${klein}</small></span>`; if (!hatRueck(x)) return `<button type="button" class="it" ${wahl}><span class="th">${pic(x)}</span>${nm}</button>`;
+  return `<div class="it karte"><button type="button" class="dreh" data-a="karte" data-id="${x.id}" aria-pressed="false" aria-label="${esc(itemName(x))} umdrehen, Rückseite zeigen"><span class="dw"><span class="th">${pic(x)}</span></span>${ico("turn")}</button>${nm}<button type="button" class="btn nimm" ${wahl} aria-label="${esc(itemName(x))} nehmen">Nehmen</button></div>`;
 }
 function restyle(id) {
   U.day = 0; const d = today(), pl = planFor(d);
@@ -982,7 +987,7 @@ function packTauschSheet(id, day = null) {
   // Was farblich und vom Anlass her am besten zu den Looks passt, steht vorn
   const wert = x => (rest.length ? rest.reduce((s, r) => s + harmony(x.color, r.color), 0) / rest.length : 0) - Math.abs(TYPES[x.type].f - TYPES[i.type].f) * .4 - Math.abs(TYPES[x.type].w - TYPES[i.type].w) * .15 + (x.type === i.type ? .2 : 0);
   const alt = imSchrank(S.items).filter(x => x !== i && !dort(x) && (unter.length ? unter.every(p => drunterArten(oberIn(p).type).includes(x.type)) : c === "acc" ? x.type === i.type || !ls.some(p => p.some(y => y.type === x.type)) && TYPES[x.type].c === c : TYPES[x.type].c === c || c === "layer" && ls.every(p => drueber(x, p)))).sort((x, y) => wert(y) - wert(x)), weg = unter.length === ls.length || ["layer", "outer", "acc"].includes(c), d = day === null ? "" : ` data-day="${day}"`;
-  sheet(`${itemName(i)} tauschen`, `<p class="mut" style="margin:-6px 0 16px">${day !== null ? `Nur für Tag ${day + 1}` : ls.length > 1 ? `Für alle ${ls.length} Tage mit diesem Teil` : `Für Tag ${t.looks.findIndex(l => l.includes(id)) + 1}`}</p>${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => `<button type="button" class="it" data-a="ptauschok" data-id="${id}" data-to="${x.id}"${d}><span class="th">${pic(x)}</span><span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${t.ids.includes(x.id) ? "Schon auf der Liste" : lastTxt(x)}</small></span></button>`).join("")}</div>` : `<p>Gerade hängt keine saubere Alternative im Schrank.</p>`}
+  sheet(`${itemName(i)} tauschen`, `<p class="mut" style="margin:-6px 0 16px">${day !== null ? `Nur für Tag ${day + 1}` : ls.length > 1 ? `Für alle ${ls.length} Tage mit diesem Teil` : `Für Tag ${t.looks.findIndex(l => l.includes(id)) + 1}`}</p>${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => wahlKarte(x, t.ids.includes(x.id) ? "Schon auf der Liste" : lastTxt(x), `data-a="ptauschok" data-id="${id}" data-to="${x.id}"${d}`)).join("")}</div>` : `<p>Gerade hängt keine saubere Alternative im Schrank.</p>`}
   <div class="stack" style="margin-top:20px">${weg ? `<button class="btn" data-a="ptauschok" data-id="${id}" data-to=""${d}>Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${id}">Details ansehen</button></div>`);
 }
 const tagVon = b => b.dataset.day === undefined ? null : +b.dataset.day;
@@ -1055,6 +1060,11 @@ const A = {
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
+  karte(b) {
+    const i = byId(b.dataset.id), w = b.querySelector(".dw"), an = b.getAttribute("aria-pressed") !== "true"; if (!i) return;
+    if (!w.children[1]) { w.insertAdjacentHTML("beforeend", `<span class="th rs">${picRueck(i)}</span>`); void w.offsetWidth; }
+    buzz(6); b.setAttribute("aria-pressed", an); b.setAttribute("aria-label", `${itemName(i)} umdrehen, ${an ? "Vorderseite" : "Rückseite"} zeigen`);
+  },
   // Teil aus dem Outfit nehmen. Am letzten Teil einer Reise ist Schluss, unter Heute kommt dann ein neuer Vorschlag.
   raus(b) {
     const id = b.dataset.id, i = byId(id), day = tagVon(b), up = lift(b.closest(".swr").querySelectorAll(".th img")); if (!i) return; buzz(8);
