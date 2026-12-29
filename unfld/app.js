@@ -150,16 +150,16 @@ function hits() {
   l.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
   const say = q ? `<p class="mut sm" role="status" style="margin-top:14px">${l.length} ${l.length === 1 ? "Teil" : "Teile"} gefunden</p>` : "";
   if (!l.length && q) return `<div class="note" role="status" style="margin-top:16px">Nichts gefunden für „${esc(q)}“${U.cat === "alle" ? ". Such nach Art, Farbe, Name oder Marke." : ` bei ${CATS[U.cat]}.`}</div>${all.length ? `<button class="btn" data-a="findall" style="margin-top:12px">Im ganzen Schrank suchen (${all.length})</button>` : ""}`;
-  return teilChips(U.cat, fach) + say + `<div class="grid">${l.map(i => `<button class="it${idle(i, today()) >= OLD_DAYS ? " old" : ""}" data-k="${i.id}" data-a="item" data-id="${i.id}"><span class="th">${picSchrank(i)}</span><span class="nm">${esc(i.name || TYPES[i.type].n)}<small>${i.park ? "Lüftet " + ort().auf : wearsLeft(i) ? lastTxt(i) : "In der Wäsche"}</small></span></button>`).join("")}</div>`;
+  return teilChips(U.cat, fach) + say + `<div class="grid">${l.map(i => schrankKarte(i, i.park ? "Lüftet " + ort().auf : wearsLeft(i) ? lastTxt(i) : "In der Wäsche")).join("")}</div>`;
 }
 // Teile des Outfits einzeln mit Details, von oben nach unten
 // Nach links wischen legt ein Teil zurück in den Schrank. tag = Reisetag, sonst gilt es für den gewählten Tag unter Heute.
 function teileListe(p, left, worn, tag) {
   const order = ["dress", "top", "layer", "outer", "bottom", "shoes", "acc"], gross = c => c[0].toUpperCase() + c.slice(1), sh = shirtIn(p), fest = worn ? [] : festVon(p, tag);
-  return `<div class="sec teile"><h2>Die Teile im Detail</h2>${worn ? "" : `<p class="mut sm wischt">Schloss antippen: Das Teil bleibt beim nächsten Outfit. Nach links wischen legt es zurück in den Schrank.</p>`}${[...p].sort((a, b) => order.indexOf(TYPES[a.type].c) - order.indexOf(TYPES[b.type].c)).map(i => {
+  return `<div class="sec teile"><h2>Die Teile im Detail</h2>${worn ? "" : `<p class="mut sm wischt">${tag === undefined ? "" : "Haken setzen: Das Teil ist eingepackt. "}Schloss antippen: Das Teil bleibt beim nächsten Outfit. Nach links wischen legt es zurück in den Schrank.</p>`}${[...p].sort((a, b) => order.indexOf(TYPES[a.type].c) - order.indexOf(TYPES[b.type].c)).map(i => {
     const n = worn ? wearsLeft(i) : left(i), wo = [i === sh && (PULLI.includes(oberIn(p).type) ? "Unter dem Pulli" : "Unter dem Oberteil"), i.name && TYPES[i.type].n, i.brand, i.material].filter(Boolean).join(", ");
-    const li = `<button class="li" data-a="item" data-id="${i.id}"><span class="th">${pic(i)}</span><span class="tx"><h3>${esc(i.name || TYPES[i.type].n)}</h3><span class="sm fa"><i style="background:${teilX(i)}"></i>${gross(i.color)}</span>${wo ? `<span class="mut sm">${esc(wo)}</span>` : ""}<span class="mut sm">${lastTxt(i)}${i.wears ? `, insgesamt ${i.wears}&#8209;mal` : ""}</span>${n === Infinity ? "" : `<span class="mut sm">${n > 0 ? `Noch ${n}&#8209;mal bis zur Wäsche` : worn ? "In der Wäsche" : "Vorher waschen"}</span>`}</span></button>`;
-    return worn ? li : `<div class="swr eins" data-w="132" data-k="${i.id}"><div class="schub">${li}<button class="icon schloss" data-a="festhalten" data-id="${i.id}"${tag === undefined ? "" : ` data-day="${tag}"`} aria-pressed="${fest.includes(i)}" aria-label="${esc(itemName(i))} beim nächsten Outfit behalten">${ico("schloss")}</button></div><div class="acts"><button data-a="raus" data-id="${i.id}"${tag === undefined ? "" : ` data-day="${tag}"`} aria-label="${esc(itemName(i))} zurück in den Schrank">${ico("schrank")}In den Schrank</button></div></div>`;
+    const dr = hatRueck(i), li = `${dr ? `<div class="li">${drehBild(i)}` : ""}<button class="${dr ? "tx" : "li"}" data-a="item" data-id="${i.id}">${dr ? "" : `<span class="th">${pic(i)}</span>`}<span class="tx"><h3>${esc(i.name || TYPES[i.type].n)}</h3><span class="sm fa"><i style="background:${teilX(i)}"></i>${gross(i.color)}</span>${wo ? `<span class="mut sm">${esc(wo)}</span>` : ""}<span class="mut sm">${lastTxt(i)}${i.wears ? `, insgesamt ${i.wears}&#8209;mal` : ""}</span>${n === Infinity ? "" : `<span class="mut sm">${n > 0 ? `Noch ${n}&#8209;mal bis zur Wäsche` : worn ? "In der Wäsche" : "Vorher waschen"}</span>`}</span></button>${dr ? "</div>" : ""}`;
+    return worn ? li : `<div class="swr eins" data-w="132" data-k="${i.id}"><div class="schub">${tag === undefined ? "" : `<label class="ein"><input type="checkbox" data-c="pack" value="${esc(i.id)}"${S.pack.done.includes(i.id) ? " checked" : ""} aria-label="${esc(itemName(i))} eingepackt"></label>`}${li}<button class="icon schloss" data-a="festhalten" data-id="${i.id}"${tag === undefined ? "" : ` data-day="${tag}"`} aria-pressed="${fest.includes(i)}" aria-label="${esc(itemName(i))} beim nächsten Outfit behalten">${ico("schloss")}</button></div><div class="acts"><button data-a="raus" data-id="${i.id}"${tag === undefined ? "" : ` data-day="${tag}"`} aria-label="${esc(itemName(i))} zurück in den Schrank">${ico("schrank")}In den Schrank</button></div></div>`;
   }).join("")}</div>`;
 }
 // Haken „T-Shirt drunter“: steht bei jedem Oberteil. Geht es gerade nicht, sagt er warum. null = kein Oberteil, "" = geht.
@@ -831,9 +831,20 @@ function pieceSheet(id) {
   <div class="stack" style="margin-top:20px">${unter || ["layer","outer","acc"].includes(c) ? `<button class="btn" data-a="swap" data-id="${i.id}" data-to="">Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${i.id}">Details ansehen</button></div>`);
 }
 // Karte beim Tauschen: Tipp aufs Bild dreht sie um, „Nehmen“ wählt das Teil. Ohne Rückseite (Schuhe, Extras) wählt der Tipp direkt.
+const drehBild = (x, h) => `<button type="button" class="dreh" data-a="karte" data-id="${x.id}"${h ? ` data-v="h"` : ""} aria-pressed="false" aria-label="${esc(itemName(x))} umdrehen, ${h ? "Vorderseite" : "Rückseite"} zeigen"><span class="dw"><span class="th">${h ? picRueck(x) : pic(x)}</span></span>${ico("turn")}</button>`;
+// Welches Bild und welche Seite an der angetippten Karte gerade zu sehen ist
+function kartenBild(b) {
+  const d = b.parentNode.querySelector(":scope>.dreh"), um = d?.getAttribute("aria-pressed") === "true"; if (!d) return [b.querySelector(".gar,.pic")];
+  return [d.querySelector(um ? ".rs img" : ".th img"), um ? d.dataset.v === "h" ? "photo" : "back" : undefined];
+}
+// Im Schrank führt der Name zu den Details. Was von hinten hängt, dreht sich nach vorn.
+function schrankKarte(x, klein) {
+  const alt = idle(x, today()) >= OLD_DAYS ? " old" : "", nm = `<span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${klein}</small></span>`; if (!hatRueck(x)) return `<button class="it${alt}" data-k="${x.id}" data-a="item" data-id="${x.id}"><span class="th">${picSchrank(x)}</span>${nm}</button>`;
+  return `<div class="it karte${alt}" data-k="${x.id}">${drehBild(x, vonHinten(x))}<button type="button" class="zudet" data-a="item" data-id="${x.id}" aria-label="${esc(itemName(x))}, Details ansehen">${nm}${ico("chev")}</button></div>`;
+}
 function wahlKarte(x, klein, wahl) {
   const nm = `<span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${klein}</small></span>`; if (!hatRueck(x)) return `<button type="button" class="it" ${wahl}><span class="th">${pic(x)}</span>${nm}</button>`;
-  return `<div class="it karte"><button type="button" class="dreh" data-a="karte" data-id="${x.id}" aria-pressed="false" aria-label="${esc(itemName(x))} umdrehen, Rückseite zeigen"><span class="dw"><span class="th">${pic(x)}</span></span>${ico("turn")}</button>${nm}<button type="button" class="btn nimm" ${wahl} aria-label="${esc(itemName(x))} nehmen">Nehmen</button></div>`;
+  return `<div class="it karte">${drehBild(x)}${nm}<button type="button" class="btn nimm" ${wahl} aria-label="${esc(itemName(x))} nehmen">Nehmen</button></div>`;
 }
 function restyle(id) {
   U.day = 0; const d = today(), pl = planFor(d);
@@ -1051,7 +1062,7 @@ const A = {
   },
   ptagas(b) { S.look = b.dataset.v; save(); render(); packTag(+$("#ptag").dataset.day); $(`#ptag [data-a=ptagas][data-v="${S.look}"]`).focus({preventScroll:true}); },
   ptauschok(b) { const {id, to} = b.dataset, day = tagVon(b), top = $("#view").scrollTop; change(to ? `${itemName(byId(to))} kommt mit` : `${itemName(byId(id))} bleibt zu Hause${day === null ? "" : `, Tag ${day + 1}`}`, () => { S.pack = packTausch(S.pack, byId, id, to, day); }); closeSheet(); render(); $("#view").scrollTop = top; },
-  piece(b) { const t = b.closest("#ptag"); if (t) packTauschSheet(b.dataset.id, +t.dataset.day); else if (b.closest("#stuhl")) A.item(b); else pieceSheet(b.dataset.id); }, item:b => itemSheet(b.dataset.id, b.querySelector(".gar,.pic")),
+  piece(b) { const t = b.closest("#ptag"); if (t) packTauschSheet(b.dataset.id, +t.dataset.day); else if (b.closest("#stuhl")) A.item(b); else pieceSheet(b.dataset.id); }, item(b) { const [img, side] = kartenBild(b); itemSheet(b.dataset.id, img, side); },
   swap(b) { const d = addDays(today(), U.day), {p, pl} = lookFor(d), sh = shirtIn(p); let n = p.map(i => i.id === b.dataset.id ? byId(b.dataset.to) : i).filter(Boolean); if (sh && shirtIn(n) !== sh) n = n.filter(i => i !== sh); S.plans[d] = {...pl, ids:n.map(i => i.id)}; save(); closeSheet(); render(); },
   more:b => moreSheet(b.dataset.id),
   tint:b => tintSheet(b.dataset.id), farbe:b => tintSheet(b.dataset.id, false),
@@ -1061,13 +1072,13 @@ const A = {
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
   karte(b) {
-    const i = byId(b.dataset.id), w = b.querySelector(".dw"), an = b.getAttribute("aria-pressed") !== "true"; if (!i) return;
-    if (!w.children[1]) { w.insertAdjacentHTML("beforeend", `<span class="th rs">${picRueck(i)}</span>`); void w.offsetWidth; }
-    buzz(6); b.setAttribute("aria-pressed", an); b.setAttribute("aria-label", `${itemName(i)} umdrehen, ${an ? "Vorderseite" : "Rückseite"} zeigen`);
+    const i = byId(b.dataset.id), w = b.querySelector(".dw"), an = b.getAttribute("aria-pressed") !== "true", h = b.dataset.v === "h"; if (!i) return;
+    if (!w.children[1]) { w.insertAdjacentHTML("beforeend", `<span class="th rs">${h ? pic(i) : picRueck(i)}</span>`); void w.offsetWidth; }
+    buzz(6); b.setAttribute("aria-pressed", an); b.setAttribute("aria-label", `${itemName(i)} umdrehen, ${an !== h ? "Vorderseite" : "Rückseite"} zeigen`);
   },
   // Teil aus dem Outfit nehmen. Am letzten Teil einer Reise ist Schluss, unter Heute kommt dann ein neuer Vorschlag.
   raus(b) {
-    const id = b.dataset.id, i = byId(id), day = tagVon(b), up = lift(b.closest(".swr").querySelectorAll(".th img")); if (!i) return; buzz(8);
+    const id = b.dataset.id, i = byId(id), day = tagVon(b), up = lift(b.closest(".swr").querySelectorAll(".th:not(.rs) img")); if (!i) return; buzz(8);
     if (day !== null) {
       const l = S.pack.looks[day]; if (l.length < 2) return toast("Das letzte Teil bleibt. Wähle „Anderes Outfit“ für einen neuen Look."); const alt = JSON.stringify(S), hoch = $("#over .sheet").scrollTop, zeig = () => { save(); render(); packTag(day); $("#over .sheet").scrollTop = hoch; };
       S.pack = packTausch(S.pack, byId, id, "", day); zeig(); return toast(`${itemName(i)} bleibt an Tag ${day + 1} im Schrank`, () => { S = JSON.parse(alt); zeig(); });
@@ -1283,7 +1294,7 @@ document.addEventListener("change", e => {
     if (pl.ids) { const s = el.checked && shirtFuer(p, d, S.items.filter(i => left(i) > 0)); S.plans[d] = {...pl, ids:[...ohneShirt(p), s].filter(Boolean).map(i => i.id)}; }
     save(); render(); $("[data-c=drunter]")?.focus({preventScroll:true});
   }
-  if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value; render(); [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
+  if (c === "pack") { const d = S.pack.done, k = d.indexOf(el.value); if (el.checked && k < 0) d.push(el.value); if (!el.checked && k >= 0) d.splice(k, 1); save(); const v = el.value, y = $("#view").scrollTop; render(); if (el.closest("#ptag")) { buzz(6); $("#view").scrollTop = y; return; } [...document.querySelectorAll("[data-c=pack]")].find(x => x.value === v)?.focus({preventScroll:true}); }
 });
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, k = f.dataset.f, er = f.querySelector(".err"), btn = f.querySelector(".btn.main");

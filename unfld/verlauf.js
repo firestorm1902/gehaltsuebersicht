@@ -1,6 +1,7 @@
 // Versionsverlauf, neueste zuerst. Der oberste Eintrag ist die App-Version. Dieselbe Nummer gehört in sw.js (CACHE).
 "use strict";
 const VERLAUF = [
+  {v:"0.64.0", d:"2026-12-29", t:["Im Schrank dreht ein Tipp aufs Bild die Karte um, der Name darunter öffnet die Details", "Dasselbe geht bei den Teilen im Detail unter jedem Outfit", "Packliste auch beim einzelnen Reisetag abhaken"]},
   {v:"0.63.0", d:"2026-12-29", t:["Beim Tauschen: Karte antippen dreht sie um und zeigt die Rückseite, „Nehmen“ wählt das Teil"]},
   {v:"0.62.0", d:"2026-12-29", t:["Vorschläge ziehen keinen Zip-Hoodie und keine Strickjacke mehr über einen Pulli oder Hoodie"]},
   {v:"0.61.0", d:"2026-12-29", t:["Neue Outfits für die ganze Reise: Teile mit Schloss bleiben, die Schlösser siehst du auch in der Übersicht", "Pullis zählen auch zum Drüberziehen über ein T-Shirt"]},
