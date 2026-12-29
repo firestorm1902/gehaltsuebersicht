@@ -75,9 +75,12 @@ function buildLooks(items, ctx) {
   const over = new Map(), bunt = m => { let v = over.get(m); if (v === undefined) over.set(m, v = Math.min(...setBits.map(s => zuviel(m | s)))); return v; };
   const sum = (p, i) => { if (!i) return p; const t = T(i); let h = p.h; for (const x of p.p) h += H(x, i); return {m:p.m | GRUPPE[i.color], p:[...p.p, i], w:p.w + t.w, v:p.v + val.get(i), lo:Math.min(p.lo, t.f), hi:Math.max(p.hi, t.f), h}; };
   const shs = shoes.length ? shoes : [null], outs = outers.map(o => o && {i:o, w:T(o).w, v:val.get(o), f:T(o).f, m:GRUPPE[o.color]}), parts = [], score = [];
+  // Zip-Hoodie oder Strickjacke über einem Pulli ist doppelt. Das gibt es nur, wenn beides festgehalten ist oder es sonst gar kein Outfit gäbe.
+  const doppelt = (la, base) => !!la && DOPPELT.includes(la.type) && PULLI.includes(base[0].type) && !(la === halt.layer && base[0] === halt.top), alles = bases.every(b => layers.every(la => doppelt(la, b)));
   for (const base of bases) {
     const knit = PULLI.includes(base[0].type), lagen = pullis.length ? [...layers, ...pullis.filter(i => drueber(i, base))] : layers, b0 = base.reduce(sum, {m:0, p:[], w:dazuW[base[0].type] ??= dazu(base[0].type), v:0, lo:9, hi:0, h:0});
     for (const sh of shs) { const b1 = sum(b0, sh), zurTasche = sh && bags & GRUPPE[sh.color] ? .35 : 0; for (const la of lagen) {
+      if (!alles && doppelt(la, base)) continue;
       const b2 = sum(b1, la); parts.push(b2.p);
       for (const o of outs) {
         let n = b2.p.length, {w, v, lo, hi, h} = b2;
