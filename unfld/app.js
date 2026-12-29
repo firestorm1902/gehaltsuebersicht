@@ -99,10 +99,10 @@ function looks(items, ctx, minus = new Set()) {
 }
 // T-Shirt drunter: am besten eins, das später nicht eingeplant ist. Heute muss es sauber sein, bis zu einem späteren Tag kann gewaschen werden.
 const shirtFuer = (p, d, ...l) => { for (const x of d > today() ? [...l, S.items] : l) { const s = shirtDazu(p, x, today()); if (s) return s; } return null; };
-// Teile, die beim nächsten Outfit bleiben sollen. Gilt je Tag, n = Reisetag. Was nicht mehr im Outfit ist, zählt nicht.
-const festKey = n => n === undefined ? addDays(today(), U.day) : `${S.pack.start}|${S.pack.days}|${n}`;
+// Teile, die beim nächsten Outfit bleiben sollen. Gilt je Tag, n = Reisetag, steht dann in S.pack.fest. Was nicht mehr im Outfit ist, zählt nicht.
+const festKey = () => addDays(today(), U.day);
 function festVon(p, n) {
-  const pl = n === undefined ? planFor(festKey()) : null, s = U.fest?.[festKey(n)] || new Set(pl ? [...pl.fest || [], pl.unter, pl.must] : []); return p.filter(i => s.has(i.id));
+  const pl = n === undefined && planFor(festKey()), s = !pl ? new Set(S.pack.fest?.[n]) : U.fest?.[festKey()] || new Set([...pl.fest || [], pl.unter, pl.must]); return p.filter(i => s.has(i.id));
 }
 // Aufgeteilt für den Vorschlag: das T-Shirt drunter läuft extra
 const festTeilen = (p, f) => { const u = shirtIn(p), unter = u && f.includes(u) ? u : null; return {fest:f.filter(i => i !== unter), unter}; };
@@ -225,7 +225,7 @@ const V = {
     ${t.looks.length ? `<button class="btn" data-a="packneu" style="width:100%;margin-top:10px">${ico("kreislauf")}Outfits neu berechnen</button>` : ""}<button class="btn pdel" data-a="packdel" style="width:100%;margin-top:10px">Reise löschen</button>
     ${t.looks.length ? `<div class="sec"><h2>Aus deinem Schrank</h2>${its.map(i => `<div class="pz" data-k="${i.id}">${chk(i.id, itemName(i) + (pre(i) ? ", vorher waschen" : ""), `<button type="button" class="pt" data-a="item" data-id="${i.id}" aria-label="${esc(itemName(i))} ansehen">${pic(i)}</button>`)}<button type="button" class="icon" data-a="ptausch" data-id="${i.id}" aria-label="${esc(itemName(i))} austauschen">${ico("tausch")}</button></div>`).join("")}</div>` : `<div class="note" style="margin-top:20px">${inWash().length ? "Für Looks hängt gerade zu wenig Sauberes im Schrank. Wasche zuerst, dann erstelle die Packliste neu." : "Für Looks fehlen noch Teile im Schrank."} Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</div>`}
     <div class="sec"><h2>Außerdem</h2>${t.extra.map(x => chk(x, x)).join("")}</div>
-    ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<button type="button" class="li" data-a="ptag" data-v="${n}" aria-label="Tag ${n + 1} ansehen"><div class="tx"><h3>Tag ${n + 1}</h3>${t.occs?.[n] ? `<span class="mut sm">${OCCS[t.occs[n]][0]}</span>` : ""}${t.wash?.[n]?.length ? `<span class="mut sm">Davor waschen: ${t.wash[n].map(byId).filter(Boolean).map(i => esc(itemName(i))).join("; ")}</span>` : ""}</div><div class="mini">${l.map(byId).filter(Boolean).map(i => `<span title="${esc(itemName(i))}">${pic(i)}</span>`).join("")}</div>${ico("chev")}</button>`).join("")}</div>` : ""}
+    ${t.looks.length ? `<div class="sec"><h2>Looks pro Tag</h2>${t.looks.map((l, n) => `<button type="button" class="li" data-a="ptag" data-v="${n}" aria-label="Tag ${n + 1} ansehen"><div class="tx"><h3>Tag ${n + 1}</h3>${t.occs?.[n] ? `<span class="mut sm">${OCCS[t.occs[n]][0]}</span>` : ""}${t.wash?.[n]?.length ? `<span class="mut sm">Davor waschen: ${t.wash[n].map(byId).filter(Boolean).map(i => esc(itemName(i))).join("; ")}</span>` : ""}</div><div class="mini">${l.map(byId).filter(Boolean).map((i, _, p) => `<span title="${esc(itemName(i))}"${festVon(p, n).includes(i) ? ` class="fest"` : ""}>${pic(i)}${festVon(p, n).includes(i) ? ico("schloss") : ""}</span>`).join("")}</div>${ico("chev")}</button>`).join("")}</div>` : ""}
     <button class="btn" data-a="packnew" style="margin-top:28px">Neue Reise planen</button>`;
   },
   kreislauf() {
@@ -826,7 +826,7 @@ function drawMore() {
 function pieceSheet(id) {
   const i = byId(id), date = addDays(today(), U.day), {p:cur, left} = lookFor(date), c = TYPES[i.type].c;
   if (planFor(date).worn) return itemSheet(id);
-  const unter = shirtIn(cur) === i, alt = S.items.filter(x => (unter ? drunterArten(oberIn(cur).type).includes(x.type) : TYPES[x.type].c === c) && !cur.includes(x)).sort((a, b) => (left(a) <= 0) - (left(b) <= 0));
+  const unter = shirtIn(cur) === i, alt = S.items.filter(x => (unter ? drunterArten(oberIn(cur).type).includes(x.type) : TYPES[x.type].c === c || c === "layer" && drueber(x, cur)) && !cur.includes(x)).sort((a, b) => (left(a) <= 0) - (left(b) <= 0));
   sheet(`${itemName(i)} tauschen`, `${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => `<button class="it" data-a="swap" data-id="${i.id}" data-to="${x.id}"><span class="th">${pic(x)}</span><span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${left(x) > 0 ? lastTxt(x) : wearsLeft(x) ? "Dann in der Wäsche" : "In der Wäsche"}</small></span></button>`).join("")}</div>` : `<p>Du hast noch keine Alternative im Schrank.</p>`}
   <div class="stack" style="margin-top:20px">${unter || ["layer","outer","acc"].includes(c) ? `<button class="btn" data-a="swap" data-id="${i.id}" data-to="">Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${i.id}">Details ansehen</button></div>`);
 }
@@ -959,7 +959,7 @@ async function makePack(f, err, ok) {
   const r = packTrip(S.items, {...pk, occs}, {today:today(), style:S.profile.style, weather:n => wx[n]});
   await ok(); shown.pack = 0; 
   // Beim Ändern bleiben Häkchen für alles, was weiter auf der Liste steht
-  const alt = S.pack, neu = {...pk, occs, wx, drunter:!!pk.drunter, ...r, wxTxt:txt, done:alt ? alt.done.filter(x => r.ids.includes(x) || r.extra.includes(x)) : []}, los = () => { S.pack = neu; S.packAlt = null; U.packEdit = false; pk.occs = {}; };
+  const alt = S.pack, neu = {...pk, fest:{}, occs, wx, drunter:!!pk.drunter, ...r, wxTxt:txt, done:alt ? alt.done.filter(x => r.ids.includes(x) || r.extra.includes(x)) : []}, los = () => { S.pack = neu; S.packAlt = null; U.packEdit = false; pk.occs = {}; };
   if (alt) change("Reise geändert", los); else { los(); save(); } if (U.tab === "packen") { render(); $("#view").scrollTop = 0; }
 }
 
@@ -981,7 +981,7 @@ function packTauschSheet(id, day = null) {
   const unter = ls.filter(p => shirtIn(p) === i), rest = ls.flat().filter(x => x !== i), dort = x => ls.every(p => p.includes(x));
   // Was farblich und vom Anlass her am besten zu den Looks passt, steht vorn
   const wert = x => (rest.length ? rest.reduce((s, r) => s + harmony(x.color, r.color), 0) / rest.length : 0) - Math.abs(TYPES[x.type].f - TYPES[i.type].f) * .4 - Math.abs(TYPES[x.type].w - TYPES[i.type].w) * .15 + (x.type === i.type ? .2 : 0);
-  const alt = imSchrank(S.items).filter(x => x !== i && !dort(x) && (unter.length ? unter.every(p => drunterArten(oberIn(p).type).includes(x.type)) : c === "acc" ? x.type === i.type || !ls.some(p => p.some(y => y.type === x.type)) && TYPES[x.type].c === c : TYPES[x.type].c === c)).sort((x, y) => wert(y) - wert(x)), weg = unter.length === ls.length || ["layer", "outer", "acc"].includes(c), d = day === null ? "" : ` data-day="${day}"`;
+  const alt = imSchrank(S.items).filter(x => x !== i && !dort(x) && (unter.length ? unter.every(p => drunterArten(oberIn(p).type).includes(x.type)) : c === "acc" ? x.type === i.type || !ls.some(p => p.some(y => y.type === x.type)) && TYPES[x.type].c === c : TYPES[x.type].c === c || c === "layer" && ls.every(p => drueber(x, p)))).sort((x, y) => wert(y) - wert(x)), weg = unter.length === ls.length || ["layer", "outer", "acc"].includes(c), d = day === null ? "" : ` data-day="${day}"`;
   sheet(`${itemName(i)} tauschen`, `<p class="mut" style="margin:-6px 0 16px">${day !== null ? `Nur für Tag ${day + 1}` : ls.length > 1 ? `Für alle ${ls.length} Tage mit diesem Teil` : `Für Tag ${t.looks.findIndex(l => l.includes(id)) + 1}`}</p>${alt.length ? `<div class="grid" style="margin:0">${alt.map(x => `<button type="button" class="it" data-a="ptauschok" data-id="${id}" data-to="${x.id}"${d}><span class="th">${pic(x)}</span><span class="nm">${esc(x.name || TYPES[x.type].n)}<small>${t.ids.includes(x.id) ? "Schon auf der Liste" : lastTxt(x)}</small></span></button>`).join("")}</div>` : `<p>Gerade hängt keine saubere Alternative im Schrank.</p>`}
   <div class="stack" style="margin-top:20px">${weg ? `<button class="btn" data-a="ptauschok" data-id="${id}" data-to=""${d}>Weglassen</button>` : ""}<button class="btn" data-a="item" data-id="${id}">Details ansehen</button></div>`);
 }
@@ -1005,10 +1005,13 @@ const A = {
   },
   festhalten(b) {
     const n = tagVon(b) ?? undefined, p = n === undefined ? lookFor(festKey()).p : S.pack.looks[n].map(byId).filter(Boolean), s = new Set(festVon(p, n).map(i => i.id)), id = b.dataset.id; if (!s.delete(id)) s.add(id);
-    (U.fest ||= {})[festKey(n)] = s; buzz(6); b.setAttribute("aria-pressed", s.has(id)); const t = n === undefined ? $("#view [data-a=next]") : $("#ptag .neutxt"); if (t) t.textContent = neuTxt(s.size);
+    if (n === undefined) (U.fest ||= {})[festKey()] = s; else { S.pack.fest = {...S.pack.fest, [n]:[...s]}; if (!s.size) delete S.pack.fest[n]; const y = $("#view").scrollTop; save(); render(); $("#view").scrollTop = y; } buzz(6); b.setAttribute("aria-pressed", s.has(id)); const t = n === undefined ? $("#view [data-a=next]") : $("#ptag .neutxt"); if (t) t.textContent = neuTxt(s.size);
   },
   bauen() { bauSheet(); }, bauok() { bauNehmen(); }, bauleer() { bau.ids = new Set(); bauZeigen(); },
-  bauset(b) { const i = byId(b.dataset.id); if (!bau || !i) return; bau.ids = bauWahl(bau.ids, i); buzz(6); bauZeigen(); },
+  bauset(b) { const i = byId(b.dataset.id); if (!bau || !i) return;
+    // Pulli zum gewählten T-Shirt: es verschwindet nicht, sondern liegt drunter. Nimmt man ihn wieder weg, ist es wieder das Oberteil.
+    const o = oberIn(bauTeile()), an = !bau.ids.has(i.id), dr = an && drueber(i, bauTeile()), war = !an && bau.drueber === i.id && bauShirt(bauTeile()); if (dr) { bau.shirt = o.id; bau.drunter = true; bau.drueber = i.id; }
+    bau.ids = bauWahl(bau.ids, i); if (war) bau.ids.add(war.id); buzz(6); bauZeigen(); },
   fix() { const d = addDays(today(), U.day), {p, pl} = lookFor(d); S.plans[d] = {...pl, ids:p.map(i => i.id)}; save(); render(); toast("Outfit eingeplant"); },
   vote(b) {
     const d = addDays(today(), U.day), {p, pl} = lookFor(d), v = +b.dataset.v, k = kern(p), neu = voteOf(S.votes, p) === v ? 0 : v; let txt = neu ? "Gemerkt, davon bekommst du mehr" : "Bewertung entfernt", weg = false;
@@ -1028,7 +1031,8 @@ const A = {
   wear() { const d = today(), {p, pl} = lookFor(d); change("Viel Freude mit deinem Outfit", () => { const vor = Object.fromEntries(p.filter(i => i.last !== d).map(i => [i.id, i.last || ""])); p.forEach(wornNow); parken(p); S.plans[d] = {...pl, ids:p.map(i => i.id), worn:true, vor}; }); render(); },
   ptag:b => packTag(+b.dataset.v), ptausch:b => packTauschSheet(b.dataset.id, tagVon(b)),
   packneu() {
-    const t = S.pack, neu = packNeu(t, byId, S.items, {today:today(), style:S.profile.style, weather:n => packWx(t, n), nr:U.neuNr = (U.neuNr || 0) + 1}); if (!neu) return toast("Mit den sauberen Teilen geht gerade kein anderes Outfit.");
+    const t = S.pack, halt = t.looks.map((l, d) => { const alt = l.map(byId).filter(Boolean), f = festVon(alt, d); return f.length ? {alt, ganz:f.length === alt.length, ...festTeilen(alt, f)} : null; }), fest = halt.some(Boolean); if (halt.every(h => h?.ganz)) return toast("Alle Teile sind festgehalten. Löse mindestens ein Schloss.");
+    const neu = packNeu(t, byId, S.items, {halt:fest ? halt : null, today:today(), style:S.profile.style, weather:n => packWx(t, n), nr:U.neuNr = (U.neuNr || 0) + 1}); if (!neu) return toast(fest ? "Zu den festgehaltenen Teilen geht gerade nichts anderes." : "Mit den sauberen Teilen geht gerade kein anderes Outfit.");
     const n = neu.looks.filter((l, d) => lookKey(l) !== lookKey(t.looks[d])).length, y = $("#view").scrollTop; buzz(8); change(`Neue Outfits für ${n} ${n === 1 ? "Tag" : "Tage"}`, () => { S.pack = neu; }); render(); $("#view").scrollTop = y; $("[data-a=packneu]")?.focus({preventScroll:true});
   },
   ptagneu() {

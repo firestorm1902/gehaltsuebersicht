@@ -30,6 +30,8 @@ const warmthTarget = t => Math.min(12, Math.max(1.5, 11 - t * .36));
 // Bei zwei Oberteilen liegt das dickere außen: Pulli oder Hemd vor Longsleeve, T-Shirt und Top.
 const AUSSEN = {longsleeve:2, tee:1, tank:0}, oberIn = p => p.reduce((o, i) => TYPES[i.type].c === "top" && (!o || (AUSSEN[i.type] ?? 3) > (AUSSEN[o.type] ?? 3)) ? i : o, null);
 const shirtIn = p => { const o = oberIn(p); return o ? p.find(i => i !== o && drunterArten(o.type).includes(i.type)) : undefined; };
+// Pulli zum Drüberziehen: zählt über einem T-Shirt wie eine Strickjacke. Er wird dann zum Oberteil, das T-Shirt liegt drunter.
+const drueber = (pulli, p) => { const o = oberIn(p); return PULLI.includes(pulli.type) && !!o && !shirtIn(p) && drunterArten(pulli.type).includes(o.type); };
 const ohneShirt = p => { const s = shirtIn(p); return s ? p.filter(i => i !== s) : p; };
 // Sucht zum Oberteil das passende Teil für drunter: T-Shirt vor Longsleeve und Top, eher schlicht, lange nicht getragen
 function shirtDazu(p, items, today, bias = () => 0) {
@@ -59,6 +61,8 @@ function buildLooks(items, ctx) {
   const tops = pool("top", 14), bottoms = pool("bottom", 10), dresses = pool("dress", 6), shoes = pool("shoes", 6);
   const opt = (c, k) => halt[c] ? [halt[c]] : [null, ...pool(c, k)];
   const layers = opt("layer", 5), outers = opt("outer", 5);
+  // Ob sonst ein T-Shirt drunter kommt, entscheidet der Haken. Hier geht es nur um ein festgehaltenes T-Shirt: Darüber darf ein Pulli.
+  const pullis = temp >= 20 || halt.layer || !halt.top ? [] : items.filter(i => PULLI.includes(i.type) && i !== unter).sort((a, b) => val.get(b) - val.get(a)).slice(0, 4);
   let bases = [];
   if (!halt.dress) for (const t of tops) for (const b of bottoms) bases.push([t, b]);
   if (!halt.top && !halt.bottom && !unter) for (const d of dresses) bases.push([d]);
@@ -72,8 +76,8 @@ function buildLooks(items, ctx) {
   const sum = (p, i) => { if (!i) return p; const t = T(i); let h = p.h; for (const x of p.p) h += H(x, i); return {m:p.m | GRUPPE[i.color], p:[...p.p, i], w:p.w + t.w, v:p.v + val.get(i), lo:Math.min(p.lo, t.f), hi:Math.max(p.hi, t.f), h}; };
   const shs = shoes.length ? shoes : [null], outs = outers.map(o => o && {i:o, w:T(o).w, v:val.get(o), f:T(o).f, m:GRUPPE[o.color]}), parts = [], score = [];
   for (const base of bases) {
-    const knit = PULLI.includes(base[0].type), b0 = base.reduce(sum, {m:0, p:[], w:dazuW[base[0].type] ??= dazu(base[0].type), v:0, lo:9, hi:0, h:0});
-    for (const sh of shs) { const b1 = sum(b0, sh), zurTasche = sh && bags & GRUPPE[sh.color] ? .35 : 0; for (const la of layers) {
+    const knit = PULLI.includes(base[0].type), lagen = pullis.length ? [...layers, ...pullis.filter(i => drueber(i, base))] : layers, b0 = base.reduce(sum, {m:0, p:[], w:dazuW[base[0].type] ??= dazu(base[0].type), v:0, lo:9, hi:0, h:0});
+    for (const sh of shs) { const b1 = sum(b0, sh), zurTasche = sh && bags & GRUPPE[sh.color] ? .35 : 0; for (const la of lagen) {
       const b2 = sum(b1, la); parts.push(b2.p);
       for (const o of outs) {
         let n = b2.p.length, {w, v, lo, hi, h} = b2;
@@ -190,11 +194,15 @@ function packTrip(alle, trip, ctx) {
       if (trip.mode === "eco" && idle(i, ctx.today) > 90) s += .8;
       return (extra ? s * .3 - zuLeger(i, extra) : s) + (ctx.wunsch ? ctx.wunsch(i, d) : 0);
     };
-    const o = {...day, occ: extra || trip.occ, style: ctx.style, today: ctx.today, seed: "t" + (trip.mode === "minimal" ? "" : d) + (ctx.seed || ""), drunter: trip.drunter, bias, n: 1}, clean = items.filter(can);
-    let [p] = buildLooks(clean, o);
+    const o = {...day, occ: extra || trip.occ, style: ctx.style, today: ctx.today, seed: "t" + (trip.mode === "minimal" ? "" : d) + (ctx.seed || ""), drunter: trip.drunter, bias, n: 1};
+    // Festgehaltenes (ctx.halt je Tag): ganz = Look bleibt komplett. Was später fest gebraucht wird, verbraucht vorher kein anderer Tag.
+    const h = ctx.halt?.[d], spaeter = i => ctx.halt ? ctx.halt.reduce((s, x, n) => s + (n > d && x && (x.fest.includes(i) || x.unter === i) ? 1 : 0), 0) : 0, clean = items.filter(i => can(i) && (!washMax(i) || washMax(i) - schon(worn, i) > spaeter(i)));
+    if (h) { o.fest = h.fest; o.unter = h.unter; }
+    let [p] = h?.ganz ? [h.alt] : buildLooks(clean, o);
     if (!p && clean.length < items.length) [p] = buildLooks(items, {...o, bias: i => can(i) ? bias(i) : -4});
+    if (!p && h) p = h.alt; else if (p && h?.unter && !h.ganz) p = [...p, h.unter];
     if (!p) break;
-    if (trip.drunter) { const s = shirtDazu(p, clean, ctx.today, bias) || shirtDazu(p, items, ctx.today, bias); if (s) p = [...p, s]; }
+    if (trip.drunter && !(h && (h.ganz || h.unter || p === h.alt))) { const s = shirtDazu(p, clean, ctx.today, bias) || shirtDazu(p, items, ctx.today, bias); if (s) p = [...p, s]; }
     for (const i of p) if (!can(i)) { worn.set(i, 0); fresh.add(i); }
     wash.push(p.filter(i => fresh.delete(i)).map(i => i.id));
     p.forEach(i => worn.set(i, schon(worn, i) + 1));
@@ -227,7 +235,7 @@ function packAnlass(pack, get, alle, d, occ, day, ctx) {
 }
 const lookKey = l => [...l].sort().join();
 // Alle Outfits einer Reise neu, nur mit dem, was gerade sauber ist. Eingepacktes bleibt möglichst dabei, die bisherigen Looks rücken nach hinten.
-// ctx = {today, style, weather, nr}. null = es geht kein anderes Outfit.
+// ctx = {today, style, weather, nr, halt}. null = es geht kein anderes Outfit.
 function packNeu(pack, get, alle, ctx) {
   const bald = pack.looks.map(lookKey), da = new Set(pack.done);
   for (let k = 1; k <= 4; k++) {
@@ -246,7 +254,8 @@ function packRechnen(pack, get, looks) {
   const worn = new Map(), fresh = new Set(), can = i => !washMax(i) || schon(worn, i) < washMax(i), neu = i => { worn.set(i, 0); fresh.add(i); };
   const wash = looks.map((l, d) => { if (pack.mode === "minimal" && d && d % 4 === 0) for (const i of worn.keys()) if (!can(i)) neu(i); const p = l.map(get).filter(Boolean); for (const i of p) if (!can(i)) neu(i); const w = p.filter(i => fresh.delete(i)).map(i => i.id); for (const i of p) worn.set(i, schon(worn, i) + 1); return w; });
   const ids = [...new Set(looks.flat())], mittel = "Reisewaschmittel", extra = pack.extra.filter(x => x !== mittel); if (pack.mode === "minimal" && pack.days > 4 || wash.some(w => w.length)) extra.splice(5, 0, mittel);
-  return {...pack, looks, wash, ids, extra, done:pack.done.filter(x => ids.includes(x) || extra.includes(x))};
+  const fest = {}; for (const d in pack.fest || {}) { const f = pack.fest[d].filter(i => looks[d]?.includes(i)); if (f.length) fest[d] = f; }
+  return {...pack, looks, wash, ids, extra, fest, done:pack.done.filter(x => ids.includes(x) || extra.includes(x))};
 }
 
 const CONDS = {neu:["Neu mit Etikett",1.5], sehrgut:["Sehr gut",1], gut:["Gut",.75], ok:["Zufriedenstellend",.5]};

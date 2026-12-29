@@ -48,5 +48,6 @@ function readBackup(text, blank) {
   const t = r.pack && obj(r.pack);
   if (t && has(PACK_MODES, t.mode)) S.pack = {occ:occ(t.occ), mode:t.mode, gear:has(GEAR, t.gear) ? t.gear : "wandern", days:int(t.days, 1, 21, 1), dest:str(t.dest, 60), clim:["auto", "warm", "mild", "kalt"].includes(t.clim) ? t.clim : "auto", start:day(t.start) || "", drunter:t.drunter === true, wie:["date", "buero", "feier"].includes(t.wie) ? t.wie : "feier", occs:Object.fromEntries(Object.entries(obj(t.occs)).filter(([d, o]) => /^(1?\d|20)$/.test(d) && has(OCCS, o))), wx:Array.isArray(t.wx) ? t.wx.slice(0, 21).map(obj).map(w => ({temp:num(w.temp, -60, 60, 12), wet:w.wet === true})) : undefined,
     looks:arr(t.looks).slice(0, 21).map(own).filter(l => l.length), wash:arr(t.wash).slice(0, 21).map(own), ids:own(t.ids), extra:arr(t.extra).slice(0, 60).map(x => str(x, 80)).filter(Boolean), wxTxt:str(t.wxTxt), done:arr(t.done).slice(0, 400).map(x => str(x, 80))};
+  if (S.pack && t.fest) S.pack.fest = Object.fromEntries(Object.entries(obj(t.fest)).filter(([d]) => /^(1?\d|20)$/.test(d)).map(([d, l]) => [d, own(l).slice(0, 12)]).filter(([, l]) => l.length));
   return {S, date:day(f.date), lost:r.items.length - S.items.length};
 }
