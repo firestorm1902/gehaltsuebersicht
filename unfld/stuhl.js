@@ -19,7 +19,7 @@ const LUFT = `<svg class="luft" viewBox="0 0 320 340" aria-hidden="true">${[[26,
 function stuhlBild(l) {
   if (S.stuhl === "puppe") {
     // Je Bereich das zuletzt Getragene. Ein Kleid ersetzt Ober- und Unterteil.
-    const p = [], da = c => p.some(i => TYPES[i.type].c === c); for (const i of l) { const c = TYPES[i.type].c; if (c === "acc" ? p.some(x => x.type === i.type) : da(c) || c === "dress" && (da("top") || da("bottom")) || /^(top|bottom)$/.test(c) && da("dress")) continue; p.push(i); }
+    const p = [], da = c => p.some(i => TYPES[i.type].c === c); for (const i of l) { const c = TYPES[i.type].c; if (c === "acc" ? p.some(x => gleichesExtra(x.type, i.type)) : da(c) || c === "dress" && (da("top") || da("bottom")) || /^(top|bottom)$/.test(c) && da("dress")) continue; p.push(i); }
     return `<div class="stb puppe"><i class="fussplatte"></i>${l.length ? LUFT : ""}${figure(p, "").replaceAll(", tauschen oder ansehen", " ansehen")}</div>`;
   }
   const c = i => TYPES[i.type].c, oben = l.filter(i => /^(top|layer|outer|dress)$/.test(c(i))).slice(0, 3), unten = l.filter(i => c(i) === "bottom").slice(0, 2), schuh = l.filter(i => c(i) === "shoes").slice(0, 1), rest = l.filter(i => c(i) === "acc").slice(0, 1);

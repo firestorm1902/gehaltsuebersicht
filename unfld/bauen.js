@@ -9,7 +9,7 @@ const bauTeile = () => [...bau.ids].map(byId).filter(Boolean).sort((a, b) => OBE
 // Tippt man ein Teil an, ersetzt es das an derselben Stelle. Kleid und Ober-/Unterteil schließen sich aus, Extras zählen je Art.
 function bauWahl(ids, i) {
   const n = new Set(ids); if (n.delete(i.id)) return n; const c = TYPES[i.type].c;
-  for (const id of ids) { const x = byId(id), k = x && TYPES[x.type].c; if (!x || (c === "acc" ? x.type === i.type : k === c || c === "dress" && (k === "top" || k === "bottom") || k === "dress" && (c === "top" || c === "bottom"))) n.delete(id); }
+  for (const id of ids) { const x = byId(id), k = x && TYPES[x.type].c; if (!x || (c === "acc" ? gleichesExtra(x.type, i.type) : k === c || c === "dress" && (k === "top" || k === "bottom") || k === "dress" && (c === "top" || c === "bottom"))) n.delete(id); }
   return n.add(i.id);
 }
 // Was noch fehlt, damit es ein Outfit ist. Leer = fertig.

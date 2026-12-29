@@ -40,6 +40,7 @@ const TYPES = {
   sandal:    {n:"Sandalen",       c:"shoes",  w:0,   f:2.1, p:16},
   scarf:     {n:"Schal",          c:"acc",    w:1,   f:2.7, p:10},
   beanie:    {n:"Mütze",          c:"acc",    w:1,   f:2,   p:8},
+  cap:       {n:"Cap",            c:"acc",    w:.2,  f:1.6, p:12},
   bag:       {n:"Tasche",         c:"acc",    w:0,   f:2.7, p:25}
 };
 // Passt unter einen Pulli, das Naheliegendste zuerst. PULLI = Oberteile, unter denen noch ein T-Shirt Platz hat.
@@ -48,6 +49,8 @@ const UNTER = ["tee", "longsleeve", "tank"], PULLI = ["sweater", "halfzip", "swe
 const DOPPELT = ["ziphoodie", "cardigan"];
 // Was unter ein Oberteil passt: unter Pullis alles aus UNTER, unter Hemden, Polos und Longsleeves nur T-Shirt oder Top
 const drunterArten = t => TYPES[t].c !== "top" || t === "tee" || t === "tank" ? [] : PULLI.includes(t) ? UNTER : ["tee", "tank"];
+// Ein Outfit hat höchstens eine Kopfbedeckung und sonst jedes Extra einmal
+const amKopf = t => t === "beanie" || t === "cap", gleichesExtra = (a, b) => a === b || amKopf(a) && amKopf(b);
 const CATS = {top:"Oberteile", bottom:"Unterteile", dress:"Kleider", layer:"Darüber", outer:"Jacken", shoes:"Schuhe", acc:"Extras"};
 // h Farbton, null = neutral. s = Farbfamilie für die Suche. Neue Farbe: auch Fotos bilder/<typ>-<farbe>.webp für alle Typen anlegen.
 const COLORS = {
@@ -68,7 +71,7 @@ const DECK = [
   ["joggers",["grau","schwarz"]], ["tank",["weiß","schwarz"]], ["shorts",["beige","denim","schwarz"]],
   ["polo",["navy","weiß","dunkelgrün"]], ["shortshirt",["weiß","hellblau","navy"]], ["halfzip",["navy","grau","creme"]], ["pinstripe",["navy","anthrazit","schwarz"]],
   ["teddyjacket",["creme","braun","schwarz"]], ["wintercoat",["schwarz","oliv","navy"]], ["teddy",["creme","grau","salbei"]], ["wovenshirt",["creme","salbei","beige"]],
-  ["sandal",["braun","schwarz"]], ["scarf",["grau","beige","rot"]], ["beanie",["schwarz","grau","grün"]], ["bag",["schwarz","braun","beige"]]
+  ["sandal",["braun","schwarz"]], ["scarf",["grau","beige","rot"]], ["beanie",["schwarz","grau","grün"]], ["cap",["schwarz","navy","beige"]], ["bag",["schwarz","braun","beige"]]
 ];
 // Für wen: Herren ohne Kleid und Rock, Damen mit beidem weiter vorn. Leer = alles.
 const GENDERS = {alle:"Alles", w:"Damen", m:"Herren"};

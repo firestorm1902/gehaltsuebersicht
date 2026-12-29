@@ -20,7 +20,7 @@ const TEILUNG = {
   ],
   drueber:jackenTeilung, layer:jackenTeilung, outer:jackenTeilung,
   shoes:[["Art", {schick:"Schick", sneaker:"Sneaker", boots:"Boots", sandal:"Offen"}, i => [i.type === "loafer" ? "schick" : i.type]]],
-  acc:[["Art", {scarf:"Schals", beanie:"Mützen", bag:"Taschen"}, i => [i.type]]]
+  acc:[["Art", {scarf:"Schals", beanie:"Mützen", cap:"Caps", bag:"Taschen"}, i => [i.type]]]
 };
 const passtZu = (k, w) => i => (TEILUNG[k] || []).every(([, , f], n) => !w[n] || f(i).includes(w[n]));
 // Gewähltes gilt nur, solange dafür auch etwas da ist
