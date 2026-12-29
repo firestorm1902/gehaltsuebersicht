@@ -28,19 +28,27 @@ function bauTipps(p, {temp, wet}, left) {
   const wash = p.filter(i => left(i) <= 0); if (wash.length) out.push(`Vorher waschen: ${wash.map(itemName).join(", ")}.`);
   return out;
 }
-function bauSheet() {
-  const date = addDays(today(), U.day), {p, ctx, left} = lookFor(date), me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && pulliIn(p) ? !!shirtIn(p) : S.drunter, zug:0};
+// Outfit von gestern noch einmal: Ist für gestern nichts vermerkt, fragt unfld erst, was es war.
+const gesternTag = () => addDays(today(), -1), gesternKnopf = () => `<button class="btn selbst" data-a="gestern">${ico("undo")}Outfit von gestern</button>`;
+function gesternNehmen() {
+  const pl = S.plans[gesternTag()], p = pl?.ids?.map(byId).filter(Boolean) || []; if (!pl?.worn || bauFehlt(p)) return bauSheet(p);
+  const d = today(), h = planFor(d), jetzt = lookFor(d).p; if (jetzt && lookKey(jetzt.map(i => i.id)) === lookKey(p.map(i => i.id)) && h.ids) return toast("Das Outfit von gestern ist schon ausgewählt");
+  change("Heute wieder das Outfit von gestern", () => { S.plans[d] = {occ:h.occ, idx:h.idx, ids:p.map(i => i.id)}; }); U.unfold = true; render();
+}
+// alt = Teile von gestern, sonst geht es um den gewählten Tag
+function bauSheet(alt) {
+  const date = addDays(today(), U.day), heute = lookFor(date), {ctx} = heute, p = alt || heute.p, left = alt ? () => 1 : heute.left, me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && pulliIn(p) ? !!shirtIn(p) : S.drunter, zug:0, alt:!!alt};
   const tag = U.day ? new Date(date + "T12:00").toLocaleDateString("de-DE", {weekday:"long"}) : "heute", art = Object.keys(TYPES), col = Object.keys(COLORS);
   // Gewähltes zuerst, dann Sauberes, dann nach Art und Farbe
   const rang = i => (me.ids.has(i.id) ? 0 : left(i) > 0 ? 1 : 2) * 1e6 + art.indexOf(i.type) * 1000 + col.indexOf(i.color);
   const rows = BAU.map(c => { const l = S.items.filter(i => TYPES[i.type].c === c).sort((a, b) => rang(a) - rang(b)); return l.length ? `<section><h3>${CATS[c]}</h3><div class="reihe">${l.map(i => `<button type="button" data-a="bauset" data-id="${i.id}" aria-label="${esc(itemName(i))}${left(i) > 0 ? "" : ", in der Wäsche"}"><span class="th">${pic(i)}</span><small>${esc(i.name || TYPES[i.type].n)}</small>${left(i) > 0 ? "" : `<em>Wäsche</em>`}</button>`).join("")}</div></section>` : ""; }).join("");
-  sheet(`Outfit für ${tag}`, `<div id="bau"><div class="kopfz"><div class="bild" inert></div><div class="tipps"><div role="status"></div><button class="link" data-a="bauleer">Alles ablegen</button></div></div><label class="chk drunter" hidden><input type="checkbox" data-c="baushirt"${me.drunter ? " checked" : ""}><span>T-Shirt drunter<small></small></span></label><div class="wahl">${rows}</div><button class="btn main" data-a="bauok">${U.day ? "Einplanen" : "Für heute nehmen"}</button></div>`, {full:true, onClose() { if (bau === me) bau = null; }});
+  sheet(alt ? "Was hattest du gestern an?" : `Outfit für ${tag}`, `<div id="bau"><div class="kopfz"><div class="bild" inert></div><div class="tipps"><div role="status"></div><button class="link" data-a="bauleer">Alles ablegen</button></div></div><label class="chk drunter" hidden><input type="checkbox" data-c="baushirt"${me.drunter ? " checked" : ""}><span>T-Shirt drunter<small></small></span></label><div class="wahl">${rows}</div><button class="btn main" data-a="bauok">${alt ? "Merken und heute wieder nehmen" : U.day ? "Einplanen" : "Für heute nehmen"}</button></div>`, {full:true, onClose() { if (bau === me) bau = null; }});
   bauZeigen();
 }
 async function bauZeigen() {
   const me = bau, r = $("#bau"); if (!me || !r) return; const p = bauTeile(), nr = ++me.zug, los = bauFehlt(p);
   r.querySelectorAll("[data-a=bauset]").forEach(b => b.setAttribute("aria-pressed", me.ids.has(b.dataset.id)));
-  r.querySelector(".tipps>div").innerHTML = bauTipps(mitShirt(p), me.ctx, me.left).map(t => `<p>${esc(t)}</p>`).join("");
+  r.querySelector(".tipps>div").innerHTML = (me.alt ? [los ? los + "." : "Wird für gestern als getragen vermerkt."] : bauTipps(mitShirt(p), me.ctx, me.left)).map(t => `<p>${esc(t)}</p>`).join("");
   const h = r.querySelector(".drunter"), sh = bauShirt(p); h.hidden = !pulliIn(p) || !S.items.some(i => UNTER.includes(i.type)); h.querySelector("small").textContent = !me.drunter ? "" : sh ? itemName(sh) : "Gerade ist keins sauber";
   r.querySelector("[data-a=bauok]").disabled = !!los; r.querySelector("[data-a=bauleer]").hidden = !p.length;
   // Eigene Fotos zuerst vermessen, dann zeichnen. Wer schneller weitertippt, sieht nur den letzten Stand.
@@ -51,6 +59,10 @@ async function bauZeigen() {
 function bauNehmen() {
   const me = bau, p = me && bauTeile(); if (!me || bauFehlt(p)) return;
   const l = mitShirt(p); if (pulliIn(p)) S.drunter = me.drunter;
+  if (me.alt) {
+    const g = gesternTag(), h = planFor(today()); change("Für gestern vermerkt und heute wieder dran", () => { for (const i of l) if (!i.last || i.last < g) { i.wears++; i.used = Math.min(999, (i.used || 0) + 1); i.last = g; } S.plans[g] = {occ:S.plans[g]?.occ || S.occ, idx:0, ids:l.map(i => i.id), worn:true}; S.plans[today()] = {occ:h.occ, idx:h.idx, ids:l.map(i => i.id)}; });
+    closeSheet(); U.unfold = true; return render();
+  }
   change(me.day ? "Dein Outfit ist eingeplant" : "Dein Outfit für heute steht", () => { const pl = planFor(me.date); S.plans[me.date] = {occ:pl.occ, idx:pl.idx, ids:l.map(i => i.id)}; });
   closeSheet(); U.unfold = true; render();
 }

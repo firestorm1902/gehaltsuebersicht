@@ -1,4 +1,4 @@
-// Selbst gestalten: Oberteile, Jacken und Hosen aus Bausteinen zusammensetzen. Das Ergebnis ist eine Zeichnung im Stil von zeichnen.js.
+// Selbst gestalten: Oberteile, Jacken und Hosen (Latzhosen und Röcke in latzrock.js) aus Bausteinen zusammensetzen. Das Ergebnis ist eine Zeichnung im Stil von zeichnen.js.
 "use strict";
 // Feld am Teil: entwurf {aermel, schnitt, laenge, kragen, zu, stoff, muster, ab, sb, tasche} und eigene Farben {fk Kragen, fa Ärmel, fb Ärmelbund, fs Saum, fm Muster, fv Leiste oder Zip, fp Knöpfe, fo Kordeln, ft Taschen, fn Nähte}. Hauptfarbe ist i.color. Farben sind Namen aus COLORS oder #rrggbb, bei einer eigenen Hauptfarbe steht sie in hex und i.color ist die ähnlichste benannte. Hosen haben was:"hose" und eigene Felder, siehe EWH.
 const EW = {
@@ -28,9 +28,14 @@ const EWH = {
   tasche:["Taschen", {ohne:"Keine", schraeg:"Schräg", jeans:"Jeans", cargo:"Cargo"}]
 };
 const EWHSTART = {was:"hose", laenge:"lang", schnitt:"gerade", bund:"knopf", saum:"ohne", stoff:"denim", muster:"ohne", falte:"ohne", tasche:"jeans"}, EWHFARBE = {fb:"Bund", fs:"Hosenbein unten", fm:"Muster", fp:"Knopf", fo:"Kordel", ft:"Taschen", fn:"Nähte"};
-const ewHose = e => e?.was === "hose", ewFeld = e => ewHose(e) ? EWH : EW, ewFarben = e => ewHose(e) ? EWHFARBE : EWFARBE;
+// Was sich gestalten lässt. Latzhose und Rock kommen in latzrock.js dazu. e.was fehlt bei Oberteilen.
+const EWART = {
+  oben:{n:"Oberteil", feld:EW, farben:EWFARBE, start:EWSTART, passt:t => ["top", "layer", "outer"].includes(TYPES[t].c)},
+  hose:{n:"Hose", feld:EWH, farben:EWHFARBE, start:EWHSTART, passt:t => TYPES[t].c === "bottom" && t !== "dungarees" && !ROCK.includes(t), art:e => hosenArt(e), name:e => hosenName(e), teile:(...a) => hosenTeile(...a)}
+};
+const ewWas = e => typeof e?.was === "string" && Object.hasOwn(EWART, e.was) ? e.was : "oben", ewVon = e => EWART[ewWas(e)], ewHose = e => ewWas(e) === "hose", ewFeld = e => ewVon(e).feld, ewFarben = e => ewVon(e).farben;
 // Passt der Entwurf noch zur Art? Eine Hose bleibt eine Hose, ein Oberteil ein Oberteil oder eine Jacke.
-const ewPasst = (e, type) => ewHose(e) ? TYPES[type].c === "bottom" && type !== "dungarees" && !ROCK.includes(type) : ["top", "layer", "outer"].includes(TYPES[type].c);
+const ewPasst = (e, type) => ewVon(e).passt(type);
 function hosenArt(e) {
   if (e.laenge === "kurz" || e.laenge === "knie") return "shorts";
   if (e.stoff === "cord") return "cords"; if (e.stoff === "denim") return "jeans";
@@ -96,7 +101,7 @@ const ewHex = h => typeof h === "string" && /^#[0-9a-f]{6}$/.test(h);
 const ewFarbe = i => i.entwurf && ewHex(i.entwurf.hex) && nameOf(i.entwurf.hex) === i.color ? i.entwurf.hex : i.color;
 function entwurfPruefen(e) {
   if (!e || typeof e !== "object") return null; const o = {}, hat = (l, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(l, k);
-  const L = ewFeld(e), start = ewHose(e) ? EWHSTART : EWSTART; if (ewHose(e)) o.was = "hose";
+  const L = ewFeld(e), start = ewVon(e).start; if (start.was) o.was = start.was;
   for (const k in L) o[k] = hat(L[k][1], e[k]) ? e[k] : start[k];
   for (const k in ewFarben(e)) if (hat(COLORS, e[k]) || ewHex(e[k])) o[k] = e[k];
   if (ewHex(e.hex)) o.hex = e.hex;
@@ -104,7 +109,7 @@ function entwurfPruefen(e) {
 }
 // Als welche Art das Teil zählt: Wärme, Anlass, Waschen und Platz im Outfit
 function entwurfArt(e) {
-  if (ewHose(e)) return hosenArt(e);
+  if (ewVon(e).art) return ewVon(e).art(e);
   const voll = e.zu === "knoepfe" || e.zu === "zip", dick = /sweat|strick|zopf/.test(e.stoff), hemd = e.kragen === "spitz" || e.kragen === "bubi", kurz = e.aermel === "kurz" || e.aermel === "ohne";
   if (e.stoff === "teddy") return voll ? "teddyjacket" : "teddy";
   if (voll) return e.kragen === "kapuze" || e.zu === "zip" ? "ziphoodie" : hemd && !dick ? kurz ? "shortshirt" : "shirt" : dick || e.kragen === "v" ? "cardigan" : kurz ? "shortshirt" : "shirt";
@@ -115,7 +120,7 @@ function entwurfArt(e) {
   return dick ? "sweatshirt" : "longsleeve";
 }
 function entwurfName(e) {
-  if (ewHose(e)) return hosenName(e);
+  if (ewVon(e).name) return ewVon(e).name(e);
   const strick = /strick|zopf/.test(e.stoff), dick = strick || e.stoff === "sweat", voll = e.zu === "knoepfe" || e.zu === "zip";
   if (voll) return "";
   if (e.aermel === "ohne" && dick) return "Pullunder";
@@ -138,7 +143,7 @@ function entwurfForm(e) {
   return {b:`M36 14${hals}${rechts}${seite}H${100 - sx}${zurueck}${links}`, arm, sx, H, o1, o2, i1, i2, ohne};
 }
 function entwurfTeile(e, farbe, hinten) {
-  if (ewHose(e)) return hosenTeile(e, farbe, hinten);
+  if (ewVon(e).teile) return ewVon(e).teile(e, farbe, hinten);
   const f = entwurfForm(e), {sx, H, o1, o2, i1, i2, ohne} = f, P = ewP, m = ewM, lx = 100 - sx, beide = g => g(x => x) + g(m), c = k => farbX(e[k] || farbe), eigen = k => e[k] && e[k] !== farbe;
   const o = {b:f.b, s:"", l:"", n:"", x:"", f:"", fl:[], z:[], t:[], nahtf:e.fn && c("fn"), knopf:e.fp && c("fp"), tlf:e.ft && c("ft")}, len = Math.hypot(o2[0] - o1[0], o2[1] - o1[1]);
   const kap = e.kragen === "kapuze", offen = EWHALS[e.kragen] ? e.kragen : "rund", start = {v:34, tief:28.5, spitz:24, bubi:23.5, steh:e.zu === "halbzip" || e.zu === "zip" || e.zu === "leiste" ? 28 : 20, roll:19, kapuze:29}[e.kragen] || 19.5;
@@ -204,14 +209,14 @@ function entwurfTeile(e, farbe, hinten) {
 const entwurfSvg = (e, color, back) => drawnSvg(entwurfArt(e), color, {entwurf:e, back:!!back});
 const EWTABS = {form:["Form", ["aermel", "schnitt", "laenge"]], kragen:["Kragen", ["kragen", "zu"]], stoff:["Stoff", ["stoff", "muster"]], bund:["Bund", ["ab", "sb", "tasche"]], farbe:["Farbe", []], name:["Name", []]};
 const EWHTABS = {form:["Form", ["laenge", "schnitt"]], bund:["Bund", ["bund", "saum"]], stoff:["Stoff", ["stoff", "muster", "falte"]], tasche:["Taschen", ["tasche"]], farbe:["Farbe", []], name:["Name", []]};
-const ewTabs = e => ewHose(e) ? EWHTABS : EWTABS;
+EWART.oben.tabs = EWTABS; EWART.hose.tabs = EWHTABS; const ewTabs = e => ewVon(e).tabs;
 let ew = null; // {id, e, color, tab, teil, name, back}
 const ewDa = {
-  fk:() => true, fa:e => e.aermel !== "ohne", fb:e => ewHose(e) || e.ab !== "ohne" && e.aermel !== "ohne", fs:e => (e.saum || e.sb) !== "ohne", fm:e => e.muster !== "ohne", fv:e => e.zu !== "ohne",
-  fp:e => ewHose(e) ? e.bund === "knopf" : e.zu === "leiste" || e.zu === "knoepfe", fo:e => ewHose(e) ? e.bund === "kordel" : e.kragen === "kapuze", ft:e => /brust|kaenguru|cargo/.test(e.tasche), fn:() => true
+  fk:() => true, fa:e => e.aermel !== "ohne", fb:e => !!e.was || e.ab !== "ohne" && e.aermel !== "ohne", fl:() => true, fr:() => true, fs:e => !/ohne|fransen/.test(e.saum || e.sb), fm:e => e.muster !== "ohne", fv:e => e.was === "rock" ? e.vorne === "knoepfe" : e.zu !== "ohne",
+  fp:e => e.was === "latz" ? e.zu !== "band" : e.was ? e.bund === "knopf" || e.vorne === "knoepfe" : e.zu === "leiste" || e.zu === "knoepfe", fo:e => e.was ? e.bund === "kordel" || e.vorne === "wickel" : e.kragen === "kapuze", ft:e => /brust|kaenguru|cargo|auf/.test(e.tasche) || /eine|zwei/.test(e.ltasche), fn:() => true
 }, ewTeile = e => Object.keys(ewFarben(e)).filter(k => ewDa[k](e));
 // Diese Farben stehen direkt bei der Auswahl. "" = ganzes Teil
-const EWBEI = {laenge:[""], stoff:["", "fn"], muster:["fm"], aermel:["fa"], kragen:["fk", "fo"], zu:["fv", "fp"], ab:["fb"], sb:["fs"], bund:["fb", "fp", "fo"], saum:["fs"], tasche:["ft"]};
+const EWBEI = {laenge:[""], stoff:["", "fn"], muster:["fm"], aermel:["fa"], kragen:["fk", "fo"], zu:["fv", "fp"], ab:["fb"], sb:["fs"], bund:["fb", "fp", "fo"], saum:["fs"], tasche:["ft"], ltasche:["ft"], latz:["fl"], traeger:["fr"], vorne:["fv", "fp", "fo"]};
 // Ohne eigene Wahl: Muster hebt sich ab, Knöpfe, Kordeln und Nähte richten sich nach dem Stoff
 const ewOhne = k => k === "fm" ? isDark(farbX(ew.color)) ? "weiß" : "navy" : /f[npo]/.test(k) || k === "fv" && /zip/.test(ew.e.zu) ? "" : ew.color, ewIst = k => k ? ew.e[k] || ewOhne(k) : ew.color, ewEigen = k => k === "fm" || !ewOhne(k), ewN = k => k ? ewFarben(ew.e)[k] : "Ganzes Teil";
 const ewPunkt = k => `<i${ewIst(k) ? ` style="background:${farbX(ewIst(k))}"` : ` class="auto"`}></i>`;
@@ -227,9 +232,9 @@ function ewHexSetzen(me, hex) {
     clearTimeout(me.ruhe); me.ruhe = setTimeout(() => { if (ew?.frei === me) for (const b of document.querySelectorAll("#ew .ewk")) { const s = b.firstChild; s.classList.toggle("dunkel", isLight(ew.color)); s.firstChild.src = ewKachel(b.dataset); } }, 180);
   });
 }
-const ewKachel = d => entwurfSvg(d.a === "ewwas" ? (d.v === "hose") === ewHose(ew.e) ? ew.e : ew.sonst || (d.v === "hose" ? EWHSTART : EWSTART) : {...ew.e, [d.k]:d.v}, ew.color);
+const ewKachel = d => entwurfSvg(d.a === "ewwas" ? d.v === ewWas(ew.e) ? ew.e : ew.sonst[d.v] || EWART[d.v].start : {...ew.e, [d.k]:d.v}, ew.color);
 function entwurfSheet(id) {
-  const i = id && byId(id), e = entwurfPruefen(i?.entwurf) || {...EWSTART}, me = ew = {id:i ? id : null, e, color:i ? ewFarbe(i) : "navy", tab:"form", teil:"", auf:null, weg:"farben", frei:null, name:i?.name && i.name !== entwurfName(e) ? i.name : "", back:false};
+  const i = id && byId(id), e = entwurfPruefen(i?.entwurf) || {...EWSTART}, me = ew = {id:i ? id : null, e, color:i ? ewFarbe(i) : "navy", tab:"form", teil:"", auf:null, weg:"farben", frei:null, sonst:{}, name:i?.name && i.name !== entwurfName(e) ? i.name : "", back:false};
   sheet(i ? "Entwurf ändern" : "Selbst gestalten", `<div id="ew"><button type="button" class="hero" data-a="ewwenden" aria-label="Umdrehen"><img alt="Dein Entwurf" draggable="false"><span class="seite sm"></span></button><div class="chips ewt" role="group" aria-label="Bereich"></div><div class="ewahl"></div><button class="btn main" data-a="ewsave">${i ? "Übernehmen" : "In meinen Schrank"}</button></div>`, {full:true, onClose() { stopCam(); if (ew === me) ew = null; }});
   ewZeigen(true);
 }
@@ -238,11 +243,11 @@ function ewBild() {
 }
 function ewZeigen(oben) {
   const r = $("#ew"), w = r.querySelector(".ewahl"), y = w.scrollTop, {e, tab} = ew; stopCam(); ewBild();
-  const T = ewTabs(e), L = ewFeld(e), art = ewHose(e) ? "hose" : "oben", t = r.querySelector(".ewt"); if (t.dataset.art !== art) { t.dataset.art = art; t.innerHTML = Object.entries(T).map(([k, [n]]) => `<button type="button" class="chip" data-a="ewtab" data-v="${k}">${n}</button>`).join(""); }
+  const T = ewTabs(e), L = ewFeld(e), art = ewWas(e), t = r.querySelector(".ewt"); if (t.dataset.art !== art) { t.dataset.art = art; t.innerHTML = Object.entries(T).map(([k, [n]]) => `<button type="button" class="chip" data-a="ewtab" data-v="${k}">${n}</button>`).join(""); }
   r.querySelectorAll("[data-a=ewtab]").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === tab));
-  const kachel = (k, v, n) => { const zoom = /^(kragen|zu|stoff|bund)$/.test(k) ? ` z-${k}` : ""; return `<button type="button" class="ewk${zoom}" data-a="ewset" data-k="${k}" data-v="${v}" aria-pressed="${e[k] === v}"><span${isLight(ew.color) ? ` class="dunkel"` : ""}><img src="${ewKachel({k, v})}" alt="" draggable="false"></span>${n}</button>`; };
-  const farben = k => (EWBEI[k] || []).filter(f => !f || ewDa[f](e));
-  const was = tab !== "form" || ew.id ? "" : `<section role="group" aria-label="Was"><div class="ewr was">${[["oben", "Oberteil"], ["hose", "Hose"]].map(([k, n]) => `<button type="button" class="ewk" data-a="ewwas" data-v="${k}" aria-pressed="${k === art}"><span${isLight(ew.color) ? ` class="dunkel"` : ""}><img src="${ewKachel({a:"ewwas", v:k})}" alt="" draggable="false"></span>${n}</button>`).join("")}</div></section>`;
+  const kachel = (k, v, n) => { const zoom = /^(kragen|zu|stoff|bund|latz|traeger|ltasche)$/.test(k) ? ` z-${e.was === "latz" && k !== "stoff" ? "latz" : k}` : ""; return `<button type="button" class="ewk${zoom}" data-a="ewset" data-k="${k}" data-v="${v}" aria-pressed="${e[k] === v}"><span${isLight(ew.color) ? ` class="dunkel"` : ""}><img src="${ewKachel({k, v})}" alt="" draggable="false"></span>${n}</button>`; };
+  const farben = k => (EWBEI[k] || []).filter(f => !f || ewFarben(e)[f] && ewDa[f](e));
+  const was = tab !== "form" || ew.id ? "" : `<section role="group" aria-label="Was"><div class="ewr was">${Object.entries(EWART).filter(([k]) => k !== "rock" || k === art || S.profile.gender !== "m").map(([k, {n}]) => `<button type="button" class="ewk" data-a="ewwas" data-v="${k}" aria-pressed="${k === art}"><span${isLight(ew.color) ? ` class="dunkel"` : ""}><img src="${ewKachel({a:"ewwas", v:k})}" alt="" draggable="false"></span>${n}</button>`).join("")}</div></section>`;
   let html = was + T[tab][1].map(k => k === "ab" && e.aermel === "ohne" ? "" : `<section role="group" aria-label="${L[k][0]}"><div class="ewh"><h3>${L[k][0]}</h3>${farben(k).map(f => `<button type="button" data-a="ewauf" data-v="${f}" aria-expanded="${ew.auf === f}">${ewPunkt(f)}${farben(k).length > 1 || !f ? ewN(f) : "Farbe"}</button>`).join("")}</div>${farben(k).includes(ew.auf) ? ewPalette(ew.auf) : ""}<div class="ewr">${Object.entries(L[k][1]).map(([v, n]) => kachel(k, v, n)).join("")}</div></section>`).join("");
   if (tab === "farbe") {
     const l = ["", ...ewTeile(e)]; if (!l.includes(ew.teil)) ew.teil = "";
@@ -257,8 +262,8 @@ const ewFokus = q => $(`#ew .ewahl ${q}`)?.focus({preventScroll:true});
 const ewOhneKamera = () => { if (ew.weg === "kamera") ew.weg = "farben"; };
 const ENTWURF = {
   entwurf:b => entwurfSheet(b.dataset.id), ewtab(b) { ewOhneKamera(); ew.tab = b.dataset.v; ew.auf = null; ewZeigen(true); b.scrollIntoView({inline:"center", block:"nearest", behavior:calm() ? "auto" : "smooth"}); },
-  ewset(b) { const {k, v} = b.dataset; ew.e[k] = v; if (!/^(ab|sb|saum|tasche)$/.test(k) || k === "tasche" && !ewHose(ew.e)) ew.back = false; buzz(6); ewZeigen(); ewFokus(`[data-k=${k}][data-v=${v}]`); },
-  ewwas(b) { const v = b.dataset.v; if ((v === "hose") === ewHose(ew.e)) return; const alt = ew.e; ew.e = ew.sonst || {...(v === "hose" ? EWHSTART : EWSTART)}; ew.sonst = alt; ew.teil = ""; ew.auf = null; ew.back = false; buzz(6); ewZeigen(true); ewFokus(`[data-a=ewwas][data-v=${v}]`); },
+  ewset(b) { const {k, v} = b.dataset; ew.e[k] = v; if (!/^(ab|sb|saum|tasche)$/.test(k) || k === "tasche" && !ew.e.was) ew.back = false; buzz(6); ewZeigen(); ewFokus(`[data-k=${k}][data-v=${v}]`); },
+  ewwas(b) { const v = b.dataset.v; const war = ewWas(ew.e); if (v === war) return; ew.sonst[war] = ew.e; ew.e = ew.sonst[v] || {...EWART[v].start}; ew.teil = ""; ew.auf = null; ew.back = false; buzz(6); ewZeigen(true); ewFokus(`[data-a=ewwas][data-v=${v}]`); },
   ewweg(b) { const v = b.dataset.v; if (ew.weg === v) return; ew.weg = v; ewZeigen(); ewFokus(`[data-a=ewweg][data-v=${v}]`); $("#ew .ewpal").scrollIntoView({block:"start", behavior:calm() ? "auto" : "smooth"}); },
   ewteil(b) { ewOhneKamera(); ew.teil = b.dataset.v; ewZeigen(); ewFokus(`[data-a=ewteil][data-v="${ew.teil}"]`); },
   ewfarbe(b) { const {v, t} = b.dataset; if (!t) ew.color = v; else if (!ewEigen(t) && v === ew.color) delete ew.e[t]; else ew.e[t] = v; buzz(6); ewZeigen(); ewFokus(`[data-a=ewfarbe][data-t="${t}"][data-v="${v}"]`); },

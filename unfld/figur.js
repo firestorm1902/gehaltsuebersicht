@@ -41,8 +41,8 @@ const LSG = [.5, .17, 100, 80, 176, 186, all(0)], KURZG = [.5, .19, 100, 80, 172
 const eck = (l, t, r, b) => [[[l, t], [r, t], [r, b], [l, b]]];
 const SCHUHG = {sneaker:{p:eck(.05, .29, .96, .85), r:0, w:50, flip:true}, boots:{p:eck(.22, .07, .94, .88), r:0, w:46, flip:true}, loafer:{p:eck(.05, .39, .95, .85), r:0, w:50, flip:true}, sandal:{p:eck(.05, .35, .95, .83), r:0, w:46, flip:true}};
 // Selbst gestaltet: eine Form für alle, Durchgeknöpftes steht offen
-const ewSitz = i => ewHose(i.entwurf) ? [.5, .07, 100, 186, 186, 284, all(0)] : /^(zip|knoepfe)$/.test(i.entwurf.zu) ? [.5, .17, 100, 79, 182, 192, halves(.5, 7)] : LSG;
-const ewNur = i => ewHose(i.entwurf) && !i.photo;
+const ewSitz = i => i.entwurf.was === "latz" ? [.5, .33, 100, 186, 264, 408, latz(.457, .457, LATZFORM[i.entwurf.latz][0] / 100 - .007)] : i.entwurf.was ? [.5, .07, 100, 186, 186, 284, all(0)] : /^(zip|knoepfe)$/.test(i.entwurf.zu) ? [.5, .17, 100, 79, 182, 192, halves(.5, 7)] : LSG;
+const ewNur = i => /^(hose|latz)$/.test(i.entwurf?.was) && !i.photo;
 const SAUMG = {jeans:[67, 133], dungarees:[67, 133], cords:[67, 133], chinos:[67, 132], pinstripe:[67, 132], joggers:[70, 130]};
 const HAUT = "#ddd0bf", SCHATTEN = "#cbbba6";
 const RUMPF = `<path d="M91 62V79C88 84 72 85 66 90C58 95 56 106 54 124L44 186C42 204 40 222 39 240C38 250 38 262 43 264C49 265 51 254 52 243L62 186L70 142C71 166 70 186 68 206L66 232C78 246 92 250 100 254C108 250 122 246 134 232L132 206C130 186 129 166 130 142L138 186L148 243C149 254 151 265 157 264C162 262 162 250 161 240C160 222 158 204 156 186L146 124C144 106 142 95 134 90C128 85 112 84 109 79V62Z" fill="${HAUT}"/>`;

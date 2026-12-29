@@ -172,8 +172,8 @@ const V = {
     ${calRow(date, pl.occ)}
     ${chips(OCCS, pl.occ, "occ")}
     ${p ? `${wash.length ? washNote(wash, U.day) : ""}<section class="look" aria-label="Outfit-Vorschlag"><div class="seg" role="group" aria-label="Ansicht">${[["", "Einzeln"], ["an", "Angezogen"]].map(([k, t]) => `<button data-a="lookas" data-v="${k}" aria-pressed="${(S.look || "") === k}">${t}</button>`).join("")}</div>${(S.look ? figure : layout)(p, unf ? "unf" : "")}<p class="why">${esc(whyText(p, ctx))}</p>${drunterHaken(p, pl.worn, date, left)}${urteil(p)}</section>
-    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div><button class="btn selbst" data-a="bauen">${ico("schrank")}Selbst zusammenstellen</button>`}${teileListe(p, left, pl.worn)}`
-    : has("dress") || has("top") && has("bottom") ? `<div class="look stack" style="padding:24px 20px"><h2>Zu viel in der Wäsche</h2><p>Für ein Outfit fehlt ein sauberes Oberteil, Unterteil oder Kleid.</p><button class="btn main" data-a="wash">Wäsche ansehen</button><button class="btn" data-a="bauen">Selbst zusammenstellen</button></div>`
+    ${pl.worn ? `<div class="note">Outfit angezogen. ${p.length} Teile sind als getragen vermerkt.</div>` : `<div class="act"><button class="btn main" data-a="${U.day ? "fix" : "wear"}">${U.day ? (pl.ids ? "Eingeplant" : "Einplanen") : "Heute anziehen"}</button><button class="btn" data-a="next">Anderes Outfit</button></div><button class="btn selbst" data-a="bauen">${ico("schrank")}Selbst zusammenstellen</button>${U.day ? "" : gesternKnopf()}`}${teileListe(p, left, pl.worn)}`
+    : has("dress") || has("top") && has("bottom") ? `<div class="look stack" style="padding:24px 20px"><h2>Zu viel in der Wäsche</h2><p>Für ein Outfit fehlt ein sauberes Oberteil, Unterteil oder Kleid.</p><button class="btn main" data-a="wash">Wäsche ansehen</button><button class="btn" data-a="bauen">Selbst zusammenstellen</button>${U.day ? "" : `<button class="btn" data-a="gestern">Outfit von gestern</button>`}</div>`
     : `<div class="look stack" style="padding:24px 20px"><h2>Noch kein Outfit möglich</h2><p>Du brauchst mindestens ein Oberteil und ein Unterteil oder ein Kleid.</p><button class="btn main" data-a="add">Teile hinzufügen</button></div>`}
     ${old && !U.day ? `<div class="sec"><h2>Lange nicht gesehen</h2><button class="li" data-a="item" data-id="${old.id}"><span class="th">${pic(old)}</span><span class="tx"><h3>${esc(itemName(old))}</h3><span class="mut sm">${lastTxt(old)}</span></span></button></div>` : ""}`;
   },
@@ -347,7 +347,7 @@ function loadDemo(k) {
 // ---------- Teile hinzufügen ----------
 const addItem = o => { const i = {id:uid(), added:today(), last:null, wears:0, ...o}; S.items.push(i); return i; };
 function addSheet() {
-  sheet("Teile hinzufügen", `<div>${[["swipe","tee","weiß","Basics wischen","Schnellster Weg, ganz ohne Fotos"],["scan","blazer","navy","Produktpass scannen","QR-Code am Etikett, alle Infos sofort da"],["photo","dress","terrakotta","Foto aufnehmen","Für Einzelstücke, Hintergrund wird entfernt"],["entwurf","sweatshirt","navy","Selbst gestalten","Oberteile und Hosen: Schnitt, Struktur und Farben"]].map(([a, t, c, n, d]) => `<button class="li" data-a="${a}"><span class="th">${a === "entwurf" ? `<img class="gar" src="${entwurfSvg(EWBEISPIEL, c)}" alt="">` : garment(t, c)}</span><span class="tx"><h3>${n}</h3><span class="mut sm">${d}</span></span></button>`).join("")}</div>`);
+  sheet("Teile hinzufügen", `<div>${[["swipe","tee","weiß","Basics wischen","Schnellster Weg, ganz ohne Fotos"],["scan","blazer","navy","Produktpass scannen","QR-Code am Etikett, alle Infos sofort da"],["photo","dress","terrakotta","Foto aufnehmen","Für Einzelstücke, Hintergrund wird entfernt"],["entwurf","sweatshirt","navy","Selbst gestalten",forMen() ? "Oberteile, Hosen und Latzhosen" : "Oberteile, Hosen, Latzhosen und Röcke"]].map(([a, t, c, n, d]) => `<button class="li" data-a="${a}"><span class="th">${a === "entwurf" ? `<img class="gar" src="${entwurfSvg(EWBEISPIEL, c)}" alt="">` : garment(t, c)}</span><span class="tx"><h3>${n}</h3><span class="mut sm">${d}</span></span></button>`).join("")}</div>`);
 }
 let sw = null;
 const allCols = first => [...new Set([...first, ...Object.keys(COLORS)])];
@@ -1021,7 +1021,7 @@ const A = {
   theme(b) { S.theme = b.dataset.v; save(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
   typen(b) { typSheet(b.dataset.id); }, typset(b) { if (byId(b.dataset.id).type === b.dataset.v) itemSheet(b.dataset.id); else setType(b.dataset.id, b.dataset.v); },
   regalan(b) { if ((S.regal || "") === b.dataset.v) return; S.regal = b.dataset.v; regalAuf = true; save(); render(); $(`#view [data-a=regalan][data-v="${S.regal}"]`).focus({preventScroll:true}); },
-  unter:unterWahl, ...STUHLA, stuhlzeigen() { S.regal = "stuhl"; save(); go("schrank"); },
+  gestern:() => gesternNehmen(), unter:unterWahl, ...STUHLA, stuhlzeigen() { S.regal = "stuhl"; save(); go("schrank"); },
   regal(b) { if (regalVor(b)) A.item(b); },
   lookas(b) { if ((S.look || "") === b.dataset.v) return; S.look = b.dataset.v; save(); U.unfold = true; render(); $(`#view [data-a=lookas][data-v="${S.look}"]`).focus({preventScroll:true}); if (S.look) $("#view .look").scrollIntoView({block:"start", behavior:calm() ? "auto" : "smooth"}); },
   tnway(b) { if (tn.mode === b.dataset.v) return; stopCam(); tn.mode = b.dataset.v; drawTint(); $(`#tn [data-a=tnway][data-v="${tn.mode}"]`).focus({preventScroll:true}); },

@@ -15,8 +15,8 @@ const TEILUNG = {
     ["Art", {schick:"Schick", shirt:"Shirts", pulli:"Pullis"}, i => [HEMD.includes(i.type) || i.type === "polo" || /^(spitz|bubi)$/.test(i.entwurf?.kragen) || hemdName(i.name || "") ? "schick" : PULLI.includes(i.type) ? "pulli" : "shirt"]]
   ],
   bottom:[
-    ["Länge", LAENGE, i => [!ROCK.includes(i.type) && (i.type === "shorts" ? "kurz" : "lang")]],
-    ["Art", {schick:"Schick", jeans:"Jeans", cord:"Cord", bequem:"Bequem", rock:"Röcke"}, i => [ROCK.includes(i.type) ? "rock" : {chinos:"schick", pinstripe:"schick", jeans:"jeans", dungarees:"jeans", cords:"cord", joggers:"bequem"}[i.type]]]
+    ["Länge", LAENGE, i => [!ROCK.includes(i.type) && (i.type === "shorts" || i.type === "dungarees" && /^(kurz|knie)$/.test(i.entwurf?.laenge) ? "kurz" : "lang")]],
+    ["Art", {schick:"Schick", jeans:"Jeans", cord:"Cord", bequem:"Bequem", rock:"Röcke"}, i => [ROCK.includes(i.type) ? "rock" : i.entwurf?.was === "latz" ? {denim:"jeans", cord:"cord"}[i.entwurf.stoff] || "bequem" : {chinos:"schick", pinstripe:"schick", jeans:"jeans", dungarees:"jeans", cords:"cord", joggers:"bequem"}[i.type]]]
   ],
   drueber:jackenTeilung, layer:jackenTeilung, outer:jackenTeilung,
   shoes:[["Art", {schick:"Schick", sneaker:"Sneaker", boots:"Boots", sandal:"Offen"}, i => [i.type === "loafer" ? "schick" : i.type]]],
