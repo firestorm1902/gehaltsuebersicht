@@ -33,15 +33,15 @@ const gesternTag = () => addDays(today(), -1), gesternKnopf = () => `<button cla
 function gesternNehmen() {
   const pl = S.plans[gesternTag()], p = pl?.ids?.map(byId).filter(Boolean) || []; if (!pl?.worn || bauFehlt(p)) return bauSheet(p);
   const d = today(), h = planFor(d), jetzt = lookFor(d).p; if (jetzt && lookKey(jetzt.map(i => i.id)) === lookKey(p.map(i => i.id)) && h.ids) return toast("Das Outfit von gestern ist schon ausgewählt");
-  change("Heute wieder das Outfit von gestern", () => { S.plans[d] = {occ:h.occ, idx:h.idx, ids:p.map(i => i.id)}; }); U.unfold = true; render();
+  let kt; change(() => "Heute wieder das Outfit von gestern" + (kt ? `. ${kt}` : ""), () => { kt = ausKoffer(p, d); S.plans[d] = {occ:h.occ, idx:h.idx, ids:p.map(i => i.id)}; }); U.unfold = true; render();
 }
 // alt = Teile von gestern, sonst geht es um den gewählten Tag
 function bauSheet(alt) {
   const date = addDays(today(), U.day), heute = lookFor(date), {ctx} = heute, p = alt || heute.p, left = alt ? () => 1 : heute.left, me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && drunterNicht(p, date, left) === "" ? !!shirtIn(p) : S.drunter, zug:0, alt:!!alt};
-  const tag = U.day ? new Date(date + "T12:00").toLocaleDateString("de-DE", {weekday:"long"}) : "heute", art = Object.keys(TYPES), col = Object.keys(COLORS);
+  const tag = U.day ? new Date(date + "T12:00").toLocaleDateString("de-DE", {weekday:"long"}) : "heute", art = Object.keys(TYPES), col = Object.keys(COLORS), weg = alt ? new Set() : kofferWeg(date);
   // Gewähltes zuerst, dann Sauberes, dann nach Art und Farbe
-  const rang = i => (me.ids.has(i.id) ? 0 : left(i) > 0 ? 1 : 2) * 1e6 + art.indexOf(i.type) * 1000 + col.indexOf(i.color);
-  const rows = BAU.map(c => { const l = S.items.filter(i => TYPES[i.type].c === c).sort((a, b) => rang(a) - rang(b)); return l.length ? `<section><h3>${CATS[c]}</h3><div class="reihe">${l.map(i => `<button type="button" data-a="bauset" data-id="${i.id}" aria-label="${esc(itemName(i))}${left(i) > 0 ? "" : ", in der Wäsche"}"><span class="th">${pic(i)}</span><small>${esc(i.name || TYPES[i.type].n)}</small>${left(i) > 0 ? "" : `<em>Wäsche</em>`}</button>`).join("")}</div></section>` : ""; }).join("");
+  const rang = i => (me.ids.has(i.id) ? 0 : left(i) > 0 && !weg.has(i.id) ? 1 : 2) * 1e6 + art.indexOf(i.type) * 1000 + col.indexOf(i.color);
+  const rows = BAU.map(c => { const l = S.items.filter(i => TYPES[i.type].c === c).sort((a, b) => rang(a) - rang(b)); return l.length ? `<section><h3>${CATS[c]}</h3><div class="reihe">${l.map(i => `<button type="button" data-a="bauset" data-id="${i.id}" aria-label="${esc(itemName(i))}${weg.has(i.id) ? ", im Koffer" : left(i) > 0 ? "" : ", in der Wäsche"}"><span class="th">${pic(i)}</span><small>${esc(i.name || TYPES[i.type].n)}</small>${weg.has(i.id) ? "<em>Koffer</em>" : left(i) > 0 ? "" : `<em>Wäsche</em>`}</button>`).join("")}</div></section>` : ""; }).join("");
   sheet(alt ? "Was hattest du gestern an?" : `Outfit für ${tag}`, `<div id="bau"><div class="kopfz"><div class="bild" inert></div><div class="tipps"><div role="status"></div><button class="link" data-a="bauleer">Alles ablegen</button></div></div><label class="chk drunter" hidden><input type="checkbox" data-c="baushirt"${me.drunter ? " checked" : ""}><span>T-Shirt drunter<small></small></span></label><div class="wahl">${rows}</div><button class="btn main" data-a="bauok">${alt ? "Merken und heute wieder nehmen" : U.day ? "Einplanen" : "Für heute nehmen"}</button></div>`, {full:true, onClose() { if (bau === me) bau = null; }});
   bauZeigen();
 }
@@ -60,9 +60,9 @@ function bauNehmen() {
   const me = bau, p = me && bauTeile(); if (!me || bauFehlt(p)) return;
   const l = mitShirt(p); if (!drunterNicht(p, me.date, me.left) && oberIn(p)) S.drunter = me.drunter;
   if (me.alt) {
-    const g = gesternTag(), h = planFor(today()); change("Für gestern vermerkt und heute wieder dran", () => { for (const i of l) if (!i.last || i.last < g) { i.wears++; i.used = Math.min(999, (i.used || 0) + 1); i.last = g; } S.plans[g] = {occ:S.plans[g]?.occ || S.occ, idx:0, ids:l.map(i => i.id), worn:true}; S.plans[today()] = {occ:h.occ, idx:h.idx, ids:l.map(i => i.id)}; });
+    const g = gesternTag(), h = planFor(today()); let kt; change(() => "Für gestern vermerkt und heute wieder dran" + (kt ? `. ${kt}` : ""), () => { kt = ausKoffer(l, today()); for (const i of l) if (!i.last || i.last < g) { i.wears++; i.used = Math.min(999, (i.used || 0) + 1); i.last = g; } S.plans[g] = {occ:S.plans[g]?.occ || S.occ, idx:0, ids:l.map(i => i.id), worn:true}; S.plans[today()] = {occ:h.occ, idx:h.idx, ids:l.map(i => i.id)}; });
     closeSheet(); U.unfold = true; return render();
   }
-  change(me.day ? "Dein Outfit ist eingeplant" : "Dein Outfit für heute steht", () => { const pl = planFor(me.date); S.plans[me.date] = {occ:pl.occ, idx:pl.idx, ids:l.map(i => i.id)}; });
+  let kt; change(() => (me.day ? "Dein Outfit ist eingeplant" : "Dein Outfit für heute steht") + (kt ? `. ${kt}` : ""), () => { kt = ausKoffer(l, me.date); const pl = planFor(me.date); S.plans[me.date] = {occ:pl.occ, idx:pl.idx, ids:l.map(i => i.id)}; });
   closeSheet(); U.unfold = true; render();
 }
