@@ -1,140 +1,140 @@
 {
  "quelle": "onvista (LS Exchange, EUR); Reserve Eulerpool (Free-Plan), Umrechnung EZB-Referenzkurs",
- "stand": "2026-12-30T02:10:38.279Z",
+ "stand": "2026-12-30T21:28:42.744Z",
  "kurse": {
   "IE00B4L5Y983": {
    "name": "iShares Core MSCI World UCITS ETF USD Acc.",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:59:42.677Z",
-   "preis": 132.615,
+   "zeit": "2026-12-30T13:02:57.315Z",
+   "preis": 133.32,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "IE00B4L5YC18": {
    "name": "iShares MSCI Emerging Markets UCITS ETF USD Acc.",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:00:00.494Z",
-   "preis": 51.888,
+   "zeit": "2026-12-30T13:00:51.738Z",
+   "preis": 52.754,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "IE00B5BMR087": {
    "name": "iShares Core S&P 500 UCITS ETF USD Acc.",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:59:42.698Z",
-   "preis": 751.28,
+   "zeit": "2026-12-30T13:03:09.623Z",
+   "preis": 755.3,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "LU0908500753": {
    "name": "Amundi STOXX EUROPE 600 UCITS ETF Acc.",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:17:02.968Z",
-   "preis": 327.45,
+   "zeit": "2026-12-30T13:02:59.398Z",
+   "preis": 328.2,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "IE00B8GKDB10": {
    "name": "Vanguard FTSE All-World High Dividend Yield UCITS ETF USD Dis.",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:59:33.575Z",
-   "preis": 84.22,
+   "zeit": "2026-12-30T13:03:00.594Z",
+   "preis": 84.53,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "IE00BK5BQT80": {
    "name": "Vanguard FTSE All-World UCITS ETF USD Acc.",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:59:32.696Z",
-   "preis": 172.1,
+   "zeit": "2026-12-30T13:03:01.494Z",
+   "preis": 173,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "IE00BGV5VN51": {
    "name": "Xtrackers Artificial Intelligence and Big Data UCITS ETF 1C USD Acc.",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:54:26.314Z",
-   "preis": 211.9,
+   "zeit": "2026-12-30T13:02:17.497Z",
+   "preis": 214.15,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "IE00B4ND3602": {
    "name": "iShares Physical Gold ETC",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:59:59.704Z",
-   "preis": 64.475,
+   "zeit": "2026-12-30T13:01:28.472Z",
+   "preis": 64.46,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "IE00B1FZS798": {
    "name": "iShares USD Treasury Bond 7-10 years UCITS ETF USD Dis.",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:00:00.200Z",
-   "preis": 152.66,
+   "zeit": "2026-12-30T13:01:47.361Z",
+   "preis": 154.825,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "US0378331005": {
    "name": "Apple",
    "quelle": "onvista",
-   "zeit": "2026-12-29T22:00:00.095Z",
-   "preis": 322.1,
+   "zeit": "2026-12-30T13:02:39.567Z",
+   "preis": 322.9,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "US8522341036": {
    "name": "Block",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:44:41.480Z",
-   "preis": 68.05,
+   "zeit": "2026-12-30T13:02:03.539Z",
+   "preis": 67.75,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "BE0003604155": {
    "name": "Lotus Bakeries",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:48:52.326Z",
-   "preis": 14620,
+   "zeit": "2026-12-30T13:02:23.927Z",
+   "preis": 14660,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "US5949181045": {
    "name": "Microsoft",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:59:52.038Z",
-   "preis": 433.2,
+   "zeit": "2026-12-30T13:00:30.632Z",
+   "preis": 435.9,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "US67066G1040": {
    "name": "Nvidia",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:59:52.393Z",
-   "preis": 131.62,
+   "zeit": "2026-12-30T13:02:03.547Z",
+   "preis": 132.64,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "US6974351057": {
    "name": "Palo Alto Networks",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:59:52.380Z",
-   "preis": 476.6,
+   "zeit": "2026-12-30T13:02:03.532Z",
+   "preis": 493.6,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "US5949724083": {
    "name": "Strategy (ehem. MicroStrategy)",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:59:51.657Z",
-   "preis": 59.06,
+   "zeit": "2026-12-30T13:02:46.986Z",
+   "preis": 59.97,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   },
   "US92826C8394": {
    "name": "Visa",
    "quelle": "onvista",
-   "zeit": "2026-12-29T21:59:52.050Z",
-   "preis": 419.6,
+   "zeit": "2026-12-30T13:02:39.580Z",
+   "preis": 419.3,
    "waehrung": "EUR",
    "boerse": "LS Exchange (onvista)"
   }
