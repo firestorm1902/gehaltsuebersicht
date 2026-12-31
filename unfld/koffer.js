@@ -4,8 +4,8 @@ const KOFFERFOLGE = ["outer", "layer", "top", "dress", "bottom", "shoes", "acc"]
 const kofferTeile = () => (S.pack ? S.pack.ids.map(byId).filter(Boolean) : []).sort((a, b) => KOFFERFOLGE.indexOf(TYPES[a.type].c) - KOFFERFOLGE.indexOf(TYPES[b.type].c));
 const imKoffer = () => kofferTeile().filter(i => S.pack.done.includes(i.id));
 // Reicht das Teil nicht mehr bis zum ersten Waschen unterwegs, muss es vor der Reise in die Wäsche
-const vorherWaschen = (t, i) => { let n = 0; if (t.done.includes(i.id)) return false; if (wearsLeft(i) <= 0) return true; for (const [d, l] of t.looks.entries()) { if (t.wash?.[d]?.includes(i.id)) break; if (l.includes(i.id)) n++; } return n > wearsLeft(i); };
-const kofferTage = i => { const d = S.pack.looks.flatMap((l, n) => l.includes(i.id) ? [n + 1] : []); return d.length ? `Für Tag ${undListe(d)}` : ""; };
+const vorherWaschen = (t, i) => { let n = 0; if (t.done.includes(i.id)) return false; if (wearsLeft(i) <= 0) return true; let tag = -1; for (const d of tagFolge(t)) { if (t.wash?.[d]?.includes(i.id)) break; if (t.looks[d].includes(i.id) && tagDes(t, d) !== tag) { n++; tag = tagDes(t, d); } } return n > wearsLeft(i); };
+const kofferTage = i => { const d = [...new Set(tagFolge(S.pack).filter(n => S.pack.looks[n].includes(i.id)).map(n => tagDes(S.pack, n) + 1))]; return d.length ? `Für Tag ${undListe(d)}` : ""; };
 // Bis zum Abreisetag ist Eingepacktes für die Tagesoutfits weg, ab dann trägst du es ja unterwegs
 const kofferWeg = d => new Set(S.pack && d < S.pack.start ? S.pack.done : []);
 // Wer ein eingepacktes Teil trotzdem auswählt, nimmt es damit wieder heraus
@@ -14,7 +14,7 @@ const tagTeile = n => (S.pack.looks[n] || []).filter(byId), tagVoll = n => { con
 const tagStand = n => { const l = tagTeile(n), d = l.filter(x => S.pack.done.includes(x)).length; return !d ? "" : d === l.length ? "Komplett gepackt" : `${d} von ${l.length} gepackt`; };
 function tagPacken(n) {
   const l = tagTeile(n), voll = tagVoll(n), nass = voll ? 0 : l.filter(x => vorherWaschen(S.pack, byId(x))).length, y = $("#view").scrollTop; if (!l.length) return;
-  change(voll ? `Tag ${n + 1} ist wieder ausgepackt` : `Tag ${n + 1} ist komplett gepackt${nass ? `, ${nass} ${nass === 1 ? "Teil sollte" : "Teile sollten"} vorher in die Wäsche` : ""}`, () => { S.pack.done = voll ? S.pack.done.filter(x => !l.includes(x)) : [...new Set([...S.pack.done, ...l])]; });
+  change(voll ? `${tagName(n)} ist wieder ausgepackt` : `${tagName(n)} ist komplett gepackt${nass ? `, ${nass} ${nass === 1 ? "Teil sollte" : "Teile sollten"} vorher in die Wäsche` : ""}`, () => { S.pack.done = voll ? S.pack.done.filter(x => !l.includes(x)) : [...new Set([...S.pack.done, ...l])]; });
   render(); $("#view").scrollTop = y; const z = $(`.tagz[data-v="${n}"]`); if (z && !voll && !calm()) z.querySelectorAll(".mini span").forEach((e, i) => e.animate([{transform:"none"}, {transform:"translateY(-7px) scale(1.12)", offset:.4}, {transform:"none"}], {duration:380, delay:i * 55, easing:"ease-out"}));
 }
 function ausKoffer(l, d) { const weg = kofferWeg(d), raus = l.filter(i => weg.has(i.id)); if (raus.length) S.pack.done = S.pack.done.filter(x => !raus.some(i => i.id === x)); return raus.length ? `${raus.map(itemName).join(", ")} ${raus.length === 1 ? "ist" : "sind"} wieder aus dem Koffer` : ""; }

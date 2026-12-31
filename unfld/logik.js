@@ -230,20 +230,40 @@ function packTausch(pack, get, from, to, day = null) {
 }
 // Neues Outfit für einen Tag mit anderem Anlass. Schuhe und Jacken, die schon dabei sind, haben Vorrang. day = {temp, wet}
 function packAnlass(pack, get, alle, d, occ, day, ctx) {
-  const items = imSchrank(alle), n = i => pack.looks.reduce((s, l, x) => s + (x !== d && l.includes(i.id) ? 1 : 0), 0), bias = i => { const u = n(i), c = TYPES[i.type].c; return !u ? 0 : washMax(i) && u >= washMax(i) ? -3 : c === "shoes" || c === "outer" ? .6 : -.3; }, wert = occ === pack.occ ? bias : i => bias(i) - zuLeger(i, occ);
+  // Am selben Tag möglichst andere Teile, Schuhe und Jacke dürfen bleiben
+  const nah = tagOutfits(pack, tagDes(pack, d)).filter(x => x !== d).map(x => pack.looks[x]), items = imSchrank(alle), n = i => pack.looks.reduce((s, l, x) => s + (x !== d && l.includes(i.id) ? 1 : 0), 0), bias = i => { const u = n(i), c = TYPES[i.type].c; if (nah.some(l => l.includes(i.id)) && /^(top|bottom|dress)$/.test(c)) return -2.5; return !u ? 0 : washMax(i) && u >= washMax(i) ? -3 : c === "shoes" || c === "outer" ? .6 : -.3; }, wert = occ === pack.occ ? bias : i => bias(i) - zuLeger(i, occ);
   let [p] = buildLooks(items, {...day, occ, style:ctx.style, today:ctx.today, seed:"t" + d, drunter:pack.drunter, bias:wert, fest:ctx.fest, unter:ctx.unter, n:ctx.k === undefined ? 1 : 8}).slice(ctx.k || 0); if (!p) return null;
   if (ctx.unter) p = [...p, ctx.unter]; else if (pack.drunter) { const s = shirtDazu(p, items, ctx.today, bias); if (s) p = [...p, s]; }
   const occs = {...pack.occs}; if (occ === pack.occ) delete occs[d]; else occs[d] = occ;
   return packRechnen({...pack, occs}, get, pack.looks.map((l, x) => x === d ? p.map(i => i.id) : l));
 }
 const lookKey = l => [...l].sort().join();
+// Weitere Outfits eines Reisetags hängen hinten an looks, zu nennt für jedes den Tag. occs, fest und wash haben dieselbe Nummer wie der Look.
+const grundTage = t => t.looks.length - (t.zu?.length || 0), tagDes = (t, n) => { const g = grundTage(t); return n < g ? n : t.zu?.[n - g] ?? n; };
+const tagFolge = t => t.looks.map((_, n) => n).sort((a, b) => tagDes(t, a) - tagDes(t, b) || a - b), tagOutfits = (t, d) => tagFolge(t).filter(n => tagDes(t, n) === d);
+const tagListe = t => tagFolge(t).map(n => ({tag:tagDes(t, n), look:t.looks[n], occ:t.occs?.[n], fest:t.fest?.[n], zu:n >= grundTage(t)}));
+function tagBauen(pack, get, liste) {
+  const l = [...liste.filter(x => !x.zu), ...liste.filter(x => x.zu)], occs = {}, fest = {}; l.forEach((x, n) => { if (x.occ) occs[n] = x.occ; if (x.fest) fest[n] = x.fest; });
+  return packRechnen({...pack, occs, fest, zu:l.filter(x => x.zu).map(x => x.tag)}, get, l.map(x => x.look));
+}
+// Noch ein Outfit für Tag d. Ergebnis {pack, n} oder null, wenn mit dem Sauberen nichts geht
+function tagZusatz(pack, get, alle, d, occ, day, ctx) {
+  if (tagOutfits(pack, d).length > 3) return null; const leer = tagBauen(pack, get, [...tagListe(pack), {tag:d, look:[], occ:occ === pack.occ ? undefined : occ, zu:true}].sort((a, b) => a.tag - b.tag)), n = leer.looks.findIndex(l => !l.length);
+  const neu = packAnlass(leer, get, alle, n, occ, day, ctx); return neu && {pack:neu, n};
+}
+function tagWeg(pack, get, n) { const l = tagListe(pack), k = tagFolge(pack).indexOf(n), [x] = l.splice(k, 1); if (!x.zu) { const e = l.find(y => y.tag === x.tag); if (!e) return pack; e.zu = false; } return tagBauen(pack, get, l); }
 // Alle Outfits einer Reise neu, nur mit dem, was gerade sauber ist. Eingepacktes bleibt möglichst dabei, die bisherigen Looks rücken nach hinten.
 // ctx = {today, style, weather, nr, halt}. null = es geht kein anderes Outfit.
 function packNeu(pack, get, alle, ctx) {
-  const bald = pack.looks.map(lookKey), da = new Set(pack.done);
+  const bald = pack.looks.map(lookKey), da = new Set(pack.done), g = grundTage(pack), zu = tagListe(pack).filter(x => x.zu), grund = zu.length ? {...pack, occs:Object.fromEntries(Object.entries(pack.occs || {}).filter(([d]) => d < g))} : pack;
   for (let k = 1; k <= 4; k++) {
-    const r = packTrip(alle, pack, {...ctx, seed:`n${ctx.nr}-${k}`, wunsch:(i, d) => { const c = TYPES[i.type].c, gross = c === "shoes" || c === "outer"; return (da.has(i.id) ? .5 : 0) - (pack.looks[d]?.includes(i.id) ? (gross ? .2 : .6) * k : 0); }});
-    if (r.looks.length < pack.looks.length) return null;
+    const r = packTrip(alle, grund, {...ctx, seed:`n${ctx.nr}-${k}`, wunsch:(i, d) => { const c = TYPES[i.type].c, gross = c === "shoes" || c === "outer"; return (da.has(i.id) ? .5 : 0) - (pack.looks[d]?.includes(i.id) ? (gross ? .2 : .6) * k : 0); }});
+    if (r.looks.length < g) return null;
+    if (zu.length) {
+      let neu = tagBauen(pack, get, [...r.looks.map((look, n) => ({tag:n, look, occ:grund.occs[n], fest:n < g ? pack.fest?.[n] : undefined})), ...zu]); const g2 = r.looks.length;
+      zu.forEach((x, j) => { const h = ctx.halt?.[g + j]; if (!h?.ganz) neu = packAnders(neu, get, alle, g2 + j, ctx.weather(x.tag), {style:ctx.style, today:ctx.today, fest:h?.fest, unter:h?.unter}, [bald[g + j]]) || neu; });
+      if (g2 !== g || neu.looks.some((l, d) => lookKey(l) !== bald[d])) return neu; continue;
+    }
     if (r.looks.some((l, d) => lookKey(l) !== bald[d])) return packRechnen(pack, get, r.looks);
   }
   return null;
@@ -256,7 +276,12 @@ function packAnders(pack, get, alle, d, day, ctx, war) {
 // plus = selbst dazugelegte Teile aus dem Schrank, eigen = selbst geschriebene Einträge. Beides bleibt bei jeder Neuberechnung stehen.
 function packRechnen(pack, get, looks) {
   const worn = new Map(), fresh = new Set(), can = i => !washMax(i) || schon(worn, i) < washMax(i), neu = i => { worn.set(i, 0); fresh.add(i); };
-  const wash = looks.map((l, d) => { if (pack.mode === "minimal" && d && d % 4 === 0) for (const i of worn.keys()) if (!can(i)) neu(i); const p = l.map(get).filter(Boolean); for (const i of p) if (!can(i)) neu(i); const w = p.filter(i => fresh.delete(i)).map(i => i.id); for (const i of p) worn.set(i, schon(worn, i) + 1); return w; });
+  // Zwei Outfits am selben Tag zählen für ein Teil nur einmal
+  const t = {...pack, looks}, wash = looks.map(() => []); let tag = -1, dran;
+  for (const n of tagFolge(t)) {
+    const d = tagDes(t, n), p = looks[n].map(get).filter(Boolean); if (d !== tag) { if (pack.mode === "minimal" && d && d % 4 === 0) for (const i of worn.keys()) if (!can(i)) neu(i); dran = new Set(); tag = d; }
+    for (const i of p) if (!dran.has(i) && !can(i)) neu(i); wash[n] = p.filter(i => fresh.delete(i)).map(i => i.id); for (const i of p) if (!dran.has(i)) { worn.set(i, schon(worn, i) + 1); dran.add(i); }
+  }
   const ids = [...new Set([...looks.flat(), ...pack.plus || []])], mittel = "Reisewaschmittel", selbst = pack.eigen?.includes(mittel), extra = pack.extra.filter(x => x !== mittel || selbst); if (!selbst) if (pack.mode === "minimal" && pack.days > 4 || wash.some(w => w.length)) extra.splice(5, 0, mittel);
   const fest = {}; for (const d in pack.fest || {}) { const f = pack.fest[d].filter(i => looks[d]?.includes(i)); if (f.length) fest[d] = f; }
   return {...pack, looks, wash, ids, extra, fest, done:pack.done.filter(x => ids.includes(x) || extra.includes(x))};

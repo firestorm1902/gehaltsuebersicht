@@ -347,7 +347,7 @@ input[type=range]{width:100%;accent-color:var(--fir);height:32px}
 .seg.breit{width:100%;margin:0}.seg.breit button{flex:1;padding:0 6px;text-align:center}
 
 /* Outfit selbst zusammenstellen */
-.selbst{width:100%;margin-top:14px;gap:8px}.selbst svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}
+.plaetze{margin-bottom:12px}.plaetze .chip{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;border-radius:16px;font-weight:600}.plaetze small{font-size:13px;font-weight:400}.plaetze svg{width:15px;height:15px}.link.pweg{display:block;margin:12px auto 0}.selbst{width:100%;margin-top:14px;gap:8px}.selbst svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}
 #bau{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}#bau>.btn{flex:none}
 .kopfz{flex:none;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:12px 16px;border-radius:var(--r-look);background:var(--paper)}[data-dark] .kopfz{background:oklch(47% .022 166)}
 .kopfz .bild{width:min(42vw,170px);pointer-events:none;display:grid;place-items:center;text-align:center;min-height:min(210px,27vh)}.kopfz .zwi{margin:0}.kopfz .schi b{width:17px;height:17px;font-size:10.500px}.kopfz .iaz{display:none}.kopfz .fig{height:100%;min-height:0;margin:0}.kopfz .figt{display:none}

@@ -3,11 +3,11 @@
 // ---------- Kennzahlen ----------
 // Es zählen Outfits mit Vermerk „angezogen“. Teile, bei denen nur „Zuletzt getragen“ in den Zeitraum fällt, zählen einmal.
 function rbDaten(von, bis, st = S) {
-  const da = new Map(st.items.map(i => [i.id, i])), tage = Object.entries(st.plans).filter(([d, p]) => p.worn && p.ids && d >= von && d <= bis).sort(([a], [b]) => a < b ? -1 : 1).map(([d, p]) => ({d, occ:p.occ, p:[...new Set(p.ids)].map(i => da.get(i)).filter(i => i && !(i.ab && d <= i.ab))})).filter(t => t.p.length);
-  const n = new Map(); for (const t of tage) for (const i of t.p) n.set(i, (n.get(i) || 0) + 1);
+  const da = new Map(st.items.map(i => [i.id, i])), tage = Object.entries(st.plans).map(([k, p]) => [tagDatum(k), p]).filter(([d, p]) => p.worn && p.ids && d >= von && d <= bis).sort(([a], [b]) => a < b ? -1 : 1).map(([d, p]) => ({d, occ:p.occ, p:[...new Set(p.ids)].map(i => da.get(i)).filter(i => i && !(i.ab && d <= i.ab))})).filter(t => t.p.length);
+  const n = new Map(), je = new Map(); for (const t of tage) for (const i of t.p) if (je.get(i) !== t.d) { je.set(i, t.d); n.set(i, (n.get(i) || 0) + 1); }
   for (const i of st.items) if (!n.has(i) && i.last && !(i.ab && i.last < i.ab) && i.last >= von && i.last <= bis) n.set(i, 1);
   const teile = [...n].map(([i, z]) => ({i, z})).sort((a, b) => b.z - a.z || (a.i.id < b.i.id ? -1 : 1)), mal = teile.reduce((s, t) => s + t.z, 0);
-  let serie = 0, lauf = 0, vor = ""; for (const t of tage) { lauf = vor && daysBetween(vor, t.d) === 1 ? lauf + 1 : 1; serie = Math.max(serie, lauf); vor = t.d; }
+  let serie = 0, lauf = 0, vor = ""; for (const t of tage) { if (t.d === vor) continue; lauf = vor && daysBetween(vor, t.d) === 1 ? lauf + 1 : 1; serie = Math.max(serie, lauf); vor = t.d; }
   const f = new Map(); for (const {i, z} of teile) f.set(i.color, (f.get(i.color) || 0) + z); const farben = [...f].map(([c, z]) => ({c, z, a:z / mal})).sort((a, b) => b.z - a.z);
   const looks = new Map(); for (const t of tage) { const k = kern(t.p).join(); if (bauFehlt(t.p)) continue; const x = looks.get(k) || {p:ohneShirt(t.p), z:0}; x.z++; looks.set(k, x); } const look = [...looks.values()].sort((a, b) => b.z - a.z)[0] || null;
   const o = new Map(); for (const t of tage) o.set(t.occ, (o.get(t.occ) || 0) + 1); const anlass = [...o].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
@@ -114,7 +114,7 @@ async function rbBilder(l) {
 }
 // ---------- Oberfläche ----------
 let rb = null; // {von, bis, wahl, weg, blob, url, datei}
-const RBWAHL = {tage30:["30 Tage", t => [addDays(t, -29), t]], monat:["Dieser Monat", t => [t.slice(0, 8) + "01", t]], vormonat:["Letzter Monat", t => { const e = addDays(t.slice(0, 8) + "01", -1); return [e.slice(0, 8) + "01", e]; }], jahr:["Dieses Jahr", t => [t.slice(0, 5) + "01-01", t]], vorjahr:["Letztes Jahr", t => { const j = t.slice(0, 4) - 1; return [j + "-01-01", j + "-12-31"]; }], alles:["Alles", t => [[...Object.entries(S.plans).filter(([, p]) => p.worn).map(([d]) => d), ...S.items.map(i => i.last).filter(Boolean)].sort()[0] || t, t]]};
+const RBWAHL = {tage30:["30 Tage", t => [addDays(t, -29), t]], monat:["Dieser Monat", t => [t.slice(0, 8) + "01", t]], vormonat:["Letzter Monat", t => { const e = addDays(t.slice(0, 8) + "01", -1); return [e.slice(0, 8) + "01", e]; }], jahr:["Dieses Jahr", t => [t.slice(0, 5) + "01-01", t]], vorjahr:["Letztes Jahr", t => { const j = t.slice(0, 4) - 1; return [j + "-01-01", j + "-12-31"]; }], alles:["Alles", t => [[...Object.entries(S.plans).filter(([, p]) => p.worn).map(([d]) => tagDatum(d)), ...S.items.map(i => i.last).filter(Boolean)].sort()[0] || t, t]]};
 const rbKnopf = () => `<div class="sec"><h2>Rückblick</h2><button class="wx cal" data-a="rueckblick" style="margin:8px 0 0">${ico("film")}<span><b>Deine Zeit im Video</b><small>Zeitraum wählen, ansehen und teilen</small></span></button></div>`;
 function rbSheet() {
   const [von, bis] = RBWAHL.tage30[1](today()), me = rb = {von, bis, wahl:"tage30"};

@@ -1,6 +1,12 @@
 // Sicherung: Schrank als Datei speichern und wieder laden. Ohne DOM, damit separat testbar.
 // Beim Laden wird nur übernommen, was hier geprüft ist. Neue Felder im Speicherstand müssen auch hier ergänzt werden.
 "use strict";
+// Weitere Outfits je Tag (zu) nur, wenn alles zusammenpasst, sonst bleiben die normalen Tage
+function looksPruefen(t, own) {
+  const l = (Array.isArray(t.looks) ? t.looks : []).slice(0, 84).map(own), zu = Array.isArray(t.zu) ? t.zu.slice(0, 63) : [], g = Math.min(21, l.length - zu.length);
+  if (zu.length && l.length - zu.length === g && l.every(x => x.length) && zu.every((d, n) => Number.isInteger(d) && d >= 0 && d < g && (!n || d >= zu[n - 1]) && zu.filter(x => x === d).length < 4)) return {looks:l, zu};
+  return {looks:l.slice(0, Math.max(0, zu.length ? g : 21)).filter(x => x.length)};
+}
 const pack2file = (S, version, date) => JSON.stringify({app:"unfld", version, date, data:S});
 function readBackup(text, blank) {
   let f; try { f = JSON.parse(text); } catch (e) { return null; }
@@ -35,7 +41,7 @@ function readBackup(text, blank) {
   S.votes = arr(r.votes).slice(-300).map(obj).filter(x => x.v === 1 || x.v === -1).map(x => ({v:x.v, d:day(x.d), ids:own(x.ids).sort(), t:arr(x.t).slice(0, 12).filter(t => typeof t === "string" && has(TYPES, t.split(":")[0]) && has(COLORS, t.split(":")[1]))})).filter(x => x.t.length);
   S.occ = occ(r.occ); S.sound = r.sound !== false; S.drunter = r.drunter === true; S.theme = r.theme === "hell" || r.theme === "dunkel" ? r.theme : "auto"; S.look = r.look === "an" ? "an" : ""; S.stuhl = r.stuhl === "stuhl" || r.stuhl === "puppe" ? r.stuhl : ""; S.regal = r.regal === "an" || r.regal === "koffer" || r.regal === "stuhl" && S.stuhl ? r.regal : ""; S.bild = r.bild === "gez" ? "gez" : "foto"; S.fotoGez = r.fotoGez !== false; S.ready = true;
   for (const [d, x] of Object.entries(obj(r.plans)).slice(0, 4000)) {
-    if (!day(d)) continue; const l = obj(x);
+    if (!day(d.slice(0, 10)) || !/^.{10}(#[1-3])?$/.test(d)) continue; const l = obj(x);
     S.plans[d] = {occ:occ(l.occ), idx:int(l.idx, 0, 9999, 0), ids:Array.isArray(l.ids) ? own(l.ids) : null};
     if (l.ids && S.plans[d].ids.length < l.ids.length) S.plans[d].ids = null;
     if (ids.has(l.must)) S.plans[d].must = l.must; if (ids.has(l.unter)) S.plans[d].unter = l.unter; if (own(l.fest).length) S.plans[d].fest = own(l.fest).slice(0, 12); if (l.worn) S.plans[d].worn = true; if (l.worn && l.vor && typeof l.vor === "object") S.plans[d].vor = Object.fromEntries(Object.entries(l.vor).filter(([k]) => ids.has(k)).map(([k, x]) => [k, day(x) || ""]));
@@ -46,10 +52,10 @@ function readBackup(text, blank) {
     if (r.cal.demo) S.cal.demo = true;
   }
   const t = r.pack && obj(r.pack);
-  if (t && has(PACK_MODES, t.mode)) S.pack = {occ:occ(t.occ), mode:t.mode, gear:has(GEAR, t.gear) ? t.gear : "wandern", days:int(t.days, 1, 21, 1), dest:str(t.dest, 60), clim:["auto", "warm", "mild", "kalt"].includes(t.clim) ? t.clim : "auto", start:day(t.start) || "", drunter:t.drunter === true, wie:["date", "buero", "feier"].includes(t.wie) ? t.wie : "feier", occs:Object.fromEntries(Object.entries(obj(t.occs)).filter(([d, o]) => /^(1?\d|20)$/.test(d) && has(OCCS, o))), wx:Array.isArray(t.wx) ? t.wx.slice(0, 21).map(obj).map(w => ({temp:num(w.temp, -60, 60, 12), wet:w.wet === true})) : undefined,
-    looks:arr(t.looks).slice(0, 21).map(own).filter(l => l.length), wash:arr(t.wash).slice(0, 21).map(own), ids:own(t.ids), extra:arr(t.extra).slice(0, 60).map(x => str(x, 80)).filter(Boolean), wxTxt:str(t.wxTxt), done:arr(t.done).slice(0, 400).map(x => str(x, 80))};
+  if (t && has(PACK_MODES, t.mode)) S.pack = {occ:occ(t.occ), mode:t.mode, gear:has(GEAR, t.gear) ? t.gear : "wandern", days:int(t.days, 1, 21, 1), dest:str(t.dest, 60), clim:["auto", "warm", "mild", "kalt"].includes(t.clim) ? t.clim : "auto", start:day(t.start) || "", drunter:t.drunter === true, wie:["date", "buero", "feier"].includes(t.wie) ? t.wie : "feier", occs:Object.fromEntries(Object.entries(obj(t.occs)).filter(([d, o]) => /^\d{1,2}$/.test(d) && +d < 84 && has(OCCS, o))), wx:Array.isArray(t.wx) ? t.wx.slice(0, 21).map(obj).map(w => ({temp:num(w.temp, -60, 60, 12), wet:w.wet === true})) : undefined,
+    ...looksPruefen(t, own), wash:arr(t.wash).slice(0, 84).map(own), ids:own(t.ids), extra:arr(t.extra).slice(0, 60).map(x => str(x, 80)).filter(Boolean), wxTxt:str(t.wxTxt), done:arr(t.done).slice(0, 400).map(x => str(x, 80))};
   if (S.pack) { if (t.plus) S.pack.plus = own(t.plus).filter(x => S.pack.ids.includes(x)); if (t.eigen) S.pack.eigen = arr(t.eigen).slice(0, 60).map(x => str(x, 80)).filter(x => S.pack.extra.includes(x)); }
   if (S.pack && Array.isArray(t.tage)) { S.pack.tage = t.tage.slice(0, 21).map(w => w && typeof w === "object" ? {code:int(w.code, 0, 99, 3), min:num(w.min, -90, 60, 0), max:num(w.max, -90, 60, 0), temp:num(w.temp, -90, 60, 12), wet:w.wet === true} : null); S.pack.tageAm = day(t.tageAm) || ""; }
-  if (S.pack && t.fest) S.pack.fest = Object.fromEntries(Object.entries(obj(t.fest)).filter(([d]) => /^(1?\d|20)$/.test(d)).map(([d, l]) => [d, own(l).slice(0, 12)]).filter(([, l]) => l.length));
+  if (S.pack && t.fest) S.pack.fest = Object.fromEntries(Object.entries(obj(t.fest)).filter(([d]) => /^\d{1,2}$/.test(d) && +d < 84).map(([d, l]) => [d, own(l).slice(0, 12)]).filter(([, l]) => l.length));
   return {S, date:day(f.date), lost:r.items.length - S.items.length};
 }
