@@ -223,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 "use strict";
 // Version hier UND in sw.js (CACHE) erhöhen
-const VERSION = "1.35.0";
+const VERSION = "1.36.0";
 /* ================= Hilfsfunktionen ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -948,13 +948,15 @@ function vVorab(v){
   const years = []; for(let y = Math.max(firstY, 2018); y <= nowY; y++) years.push(y);
   if(!vpYear || !years.includes(vpYear)) vpYear = nowY;
   const Y = vpYear, YS = String(Y), isNow = Y === nowY;
-  const bzSaved = localStorage.getItem("depot.vpBz." + Y), bz = BASISZINS[Y] != null ? BASISZINS[Y] : bzSaved !== null ? +bzSaved : null;
+  const bzSaved = localStorage.getItem("depot.vpBz." + Y), bz0 = BASISZINS[Y] != null ? BASISZINS[Y] : bzSaved !== null && bzSaved !== "" ? +bzSaved : null;
+  // Noch kein amtlicher Basiszins (Veröffentlichung Anfang Januar): Vorschau mit dem letzten bekannten Wert
+  const lastBzY = Math.max(...Object.keys(BASISZINS).map(Number).filter(y => y < Y)), assumed = bz0 == null, bz = assumed ? BASISZINS[lastBzY] : bz0;
   // Freibetrag: gespeichert, sonst aus der Freistellungs-App (Freistellungsauftrag Trade Republic im Zuflussjahr Y+1, noch frei)
   let fsaAuto = null;
   try{ const f = JSON.parse(localStorage.getItem("fsa_manager_data_v2") || "null"); const o = f && (f.orders || []).find(o => /trade\s*rep/i.test(o.bankName || "") && (o.year === Y + 1 || (o.validityType === "unlimited" && o.year <= Y + 1)));
     if(o) fsaAuto = Math.max(0, (+o.amount || 0) - (o.year === Y + 1 ? (+o.usedAmount || 0) : 0)); }catch(e){}
   const fsaSaved = localStorage.getItem("depot.vpFsa"), fsa = fsaSaved !== null ? +fsaSaved : (fsaAuto ?? 0);
-  const liveNow = {}; AN.holdings.forEach(h => { liveNow[h.key] = h.price; });
+  const liveNow = {}; AN.holdings.forEach(h => { if(!h.live || !h.live.ts || h.live.ts >= new Date(Y, 0, 1).getTime()) liveNow[h.key] = h.price; }); // Kurs aus dem Vorjahr ist noch keine Entwicklung im Jahr
   // Fonds mit Bestand im Jahr
   const keys = [...new Set(rows.filter(r => ["kauf","einbuchung"].includes(r.kind) && r.date.slice(0, 4) <= YS && /FUND|ETF|ETC/i.test(r.assetClass || "FUND") && !/STOCK|CRYPTO|BOND/i.test(r.assetClass || "")).map(r => r.symbol || r.name))];
   const out = [];
@@ -967,31 +969,54 @@ function vVorab(v){
     const H = HISTPX && HISTPX[key];
     let p0 = H ? pxAt(H, (Y - 1) + "-12-31", 12) : 0;
     if(!(p0 > 0) && H){ const i = H.d.findIndex(d => d >= YS + "-01-01"); if(i >= 0 && H.d[i] <= YS + "-12-31") p0 = H.p[i]; } // erst im Jahr erstmals notiert/gekauft: erster Kurs des Jahres
-    const pEnd = isNow ? (liveNow[key] || (H ? pxAt(H, YS + "-12-31", 12) : 0)) : (H ? pxAt(H, YS + "-12-31", 12) : 0);
+    const pEnd = isNow ? (liveNow[key] || (H ? pxAt(H, new Date().toISOString().slice(0, 10), 12) : 0) || p0) : (H ? pxAt(H, YS + "-12-31", 12) : 0); // laufendes Jahr: aktueller Kurs, sonst noch keine Veränderung
     const divs = rows.filter(r => (r.symbol || r.name) === key && r.kind === "dividende" && r.date.startsWith(YS)).reduce((a, r) => a + r.amount - (r.tax || 0), 0), aus = divs / nEnd;
     if(art === "keine" || tf == null){ out.push({key, name, art, none:true}); continue; }
-    if(!(p0 > 0) || !(pEnd > 0) || bz == null){ out.push({key, name, art, missing:true, nEnd}); continue; }
+    if(!(p0 > 0) || !(pEnd > 0)){ out.push({key, name, art, missing:true, nEnd}); continue; }
     const basis = Math.max(0, Math.min(p0 * Math.max(0, bz) / 100 * 0.7, Math.max(0, pEnd - p0 + aus))), vpS = Math.max(0, basis - aus), vp = vpS * eff;
-    out.push({key, name, art, tf, nEnd, eff, p0, pEnd, aus, divs, v0: p0 * nEnd, gain: (pEnd - p0) * nEnd, vp, tax: vp * (1 - tf), capped: p0 * bz / 100 * 0.7 > pEnd - p0 + aus});
+    out.push({key, name, art, tf, nEnd, eff, p0, pEnd, aus, divs, v0: p0 * nEnd, gain: (pEnd - p0) * nEnd, vp, tax: vp * (1 - tf), capped: p0 * bz / 100 * 0.7 > pEnd - p0 + aus,
+      vpMax: p0 * Math.max(0, bz) / 100 * 0.7 * eff}); // Höchstwert: wenn der Fonds im Jahr mindestens um den Basisertrag steigt
   }
   const calc = out.filter(o => o.vp != null), vpSum = calc.reduce((a, o) => a + o.vp, 0), taxable = calc.reduce((a, o) => a + o.tax, 0);
   const afterFsa = Math.max(0, taxable - fsa), steuer = afterFsa * 0.26375, missing = out.filter(o => o.missing);
   const fmtD = d => new Date(d).toLocaleDateString("de-DE");
+  let prev = "";
+  if(isNow){
+    // Sparpläne: Ø der letzten 3 Monate je Fonds, nur aktive (letzte Ausführung höchstens 40 Tage vor der letzten Buchung)
+    const lastD = rows.length ? rows[rows.length - 1].date : "", g = {};
+    rows.filter(r => r.kind === "kauf" && isPlan(r)).forEach(r => { const o = g[r.symbol || r.name] ??= {m: {}, last: r.date}; o.m[r.date.slice(0, 7)] = (o.m[r.date.slice(0, 7)] || 0) + Math.abs(r.amount); o.last = r.date; });
+    const mNow = new Date().getMonth() + 1, tfOf = k => { const o = out.find(x => x.key === k); return o ? o.tf : (VP_ART.find(a => a[0] === vpArt(k, k)) || [])[2]; };
+    let planVp = 0, planTax = 0, planRate = 0; const planN = [];
+    Object.entries(g).forEach(([k, o]) => {
+      if((new Date(lastD) - new Date(o.last)) / 864e5 > 40) return;
+      const tf = tfOf(k); if(tf == null) return;
+      const ms = Object.keys(o.m).sort().slice(-3), rate = ms.reduce((a, m) => a + o.m[m], 0) / ms.length;
+      const done = o.last.startsWith(YS) ? +o.last.slice(5, 7) : mNow - 1; // diesen Monat schon ausgeführt?
+      let f = 0; for(let m = Math.max(done + 1, mNow); m <= 12; m++) f += (13 - m) / 12;
+      const vp = rate * Math.max(0, bz) / 100 * 0.7 * f; planVp += vp; planTax += vp * (1 - tf); planRate += rate; planN.push(k);
+    });
+    const maxVp = calc.reduce((a, o) => a + o.vpMax, 0) + planVp, maxTaxable = calc.reduce((a, o) => a + o.vpMax * (1 - o.tf), 0) + planTax;
+    const maxAfter = Math.max(0, maxTaxable - fsa), maxSt = maxAfter * 0.26375;
+    prev = `<div class="card"><h2>Vorschau ${Y}: höchstens zu erwarten</h2>
+    <div class="tiles">${tile("Vorabpauschale max.", fmtE(maxVp))}${tile("Steuerpflichtig max.", fmtE(maxTaxable))}${tile("Nach Freibetrag", fmtE(maxAfter))}${tile("Steuer max.", fmtE(maxSt), maxSt > 0 ? "neg" : "")}</div>
+    <p class="note" style="margin-top:10px">Annahme: Deine Fonds steigen ${Y} mindestens um den Basisertrag (${(bz * 0.7).toFixed(2).replace(".", ",")} % im Jahr) – dann wird nichts gedeckelt. Eingerechnet: dein heutiger Bestand${planN.length ? ` und deine Sparpläne (${fmtE(planRate)} im Monat in ${planN.length} Fonds) für die restlichen Monate, anteilig nach Kaufmonat` : ""}. Steigen die Fonds weniger oder fallen sie, wird es weniger – bis 0 €. ${maxSt > 0 ? `Fällig wäre die Steuer Anfang Januar ${Y + 1}.` : `Dein Freibetrag von ${fmtE(fsa)} würde das decken.`}</p></div>`;
+  }
   v.innerHTML = `<div class="card"><h2>Vorabpauschale ${Y}</h2>
     <div class="vpctl"><label class="muted">Steuerjahr <select id="vpYear">${years.slice().reverse().map(y => `<option${y === Y ? " selected" : ""}>${y}</option>`).join("")}</select></label>
-    <label class="muted">Basiszins % <input id="vpBz" type="number" step="0.01" inputmode="decimal" value="${bz ?? ""}" ${BASISZINS[Y] != null ? "disabled" : ""} placeholder="noch offen"></label>
+    <label class="muted">Basiszins % <input id="vpBz" type="number" step="0.01" inputmode="decimal" value="${bz0 ?? ""}" ${BASISZINS[Y] != null ? "disabled" : ""} placeholder="offen – ${String(bz).replace(".", ",")}"></label>
     <label class="muted">Freibetrag frei € <input id="vpFsa" type="number" step="1" min="0" inputmode="decimal" value="${Math.round(fsa * 100) / 100}"></label></div>
-    ${bz == null ? `<p class="pxwarn" role="status">${luIcon("triangle-alert")}<span>Der Basiszins für ${Y} wird erst Anfang Januar ${Y} vom Finanzministerium veröffentlicht – trag ihn oben ein, sobald er bekannt ist.</span></p>` : ""}
-    <div class="tiles" style="margin-top:12px">${tile("Vorabpauschale", fmtE(vpSum))}${tile("Steuerpflichtig", fmtE(taxable))}${tile("Nach Freibetrag", fmtE(afterFsa))}${tile("Steuer ca.", fmtE(steuer), steuer > 0 ? "neg" : "")}</div>
-    <p class="note" style="margin-top:10px">${steuer > 0 ? `Trade Republic bucht die Steuer Anfang Januar ${Y + 1} vom Verrechnungskonto ab – halte dort ca. <b>${fmtE(Math.ceil(steuer))}</b> bereit.` : vpSum > 0 ? `Dein Freibetrag deckt die Vorabpauschale – es fällt keine Steuer an, der Freibetrag wird aber um ${fmtE(taxable)} verbraucht.` : `Es fällt keine Vorabpauschale an${calc.length ? " (z. B. weil die Fonds im Jahr nicht gestiegen sind oder Ausschüttungen den Basisertrag decken)" : ""}.`}${isNow ? ` <b>Schätzung</b> mit dem aktuellen Kurs – endgültig zählt der letzte Kurs am 31.12.` : ""}</p></div>
+    ${assumed ? `<p class="pxwarn" role="status">${luIcon("triangle-alert")}<span>Der Basiszins für ${Y} ist noch nicht veröffentlicht (kommt Anfang Januar ${Y} vom Finanzministerium). Bis dahin rechnet die App mit <b>${String(bz).replace(".", ",")} %</b> aus ${lastBzY} – trag den amtlichen Wert oben ein, sobald er bekannt ist.</span></p>` : ""}
+    ${isNow ? `<h3 class="sub" style="margin-top:12px">Stand heute</h3>` : ""}<div class="tiles" style="margin-top:12px">${tile("Vorabpauschale", fmtE(vpSum))}${tile("Steuerpflichtig", fmtE(taxable))}${tile("Nach Freibetrag", fmtE(afterFsa))}${tile("Steuer ca.", fmtE(steuer), steuer > 0 ? "neg" : "")}</div>
+    <p class="note" style="margin-top:10px">${steuer > 0 ? `Trade Republic bucht die Steuer Anfang Januar ${Y + 1} vom Verrechnungskonto ab – halte dort ca. <b>${fmtE(Math.ceil(steuer))}</b> bereit.` : vpSum > 0 ? `Dein Freibetrag deckt die Vorabpauschale – es fällt keine Steuer an, der Freibetrag wird aber um ${fmtE(taxable)} verbraucht.` : `Es fällt keine Vorabpauschale an${calc.length ? " (z. B. weil die Fonds im Jahr nicht gestiegen sind oder Ausschüttungen den Basisertrag decken)" : ""}.`}${isNow ? ` <b>Stand heute</b>: mit der bisherigen Kursentwicklung ${Y} (aktueller Kurs gegen den Kurs zum Jahresbeginn) – endgültig zählt der letzte Kurs am 31.12.` : ""}</p></div>
+  ${prev}
   ${out.length ? `<div class="card"><h2>Je Fonds</h2><div class="tablewrap fade-x"><table class="vpt"><tr><th>Fonds</th><th class="n">Wert 1.1.</th><th class="n">Zuwachs</th><th class="n">Vorab&shy;pauschale</th><th class="n">Steuer&shy;pflichtig</th></tr>
   ${out.map(o => `<tr><td><b>${esc(o.name)}</b><br><select class="vpart" data-k="${esc(o.key)}" aria-label="Fondsart von ${esc(o.name)}">${VP_ART.map(([k, l]) => `<option value="${k}"${k === o.art ? " selected" : ""}>${l}</option>`).join("")}</select>${o.eff != null && o.eff < o.nEnd - 1e-6 ? `<small class="muted">Käufe in ${Y} anteilig: ${(o.eff / o.nEnd * 100).toFixed(0)} % der Anteile zählen</small>` : ""}${o.divs ? `<small class="muted">Ausschüttungen ${fmtE(o.divs)} abgezogen</small>` : ""}</td>
-    ${o.none ? `<td class="n muted" colspan="4">keine Vorabpauschale</td>` : o.missing ? `<td class="n muted" colspan="4">${bz == null ? "Basiszins fehlt" : "kein Kurs zum Jahresbeginn/-ende"}</td>` :
+    ${o.none ? `<td class="n muted" colspan="4">keine Vorabpauschale</td>` : o.missing ? `<td class="n muted" colspan="4">kein Kurs zum Jahresbeginn/-ende</td>` :
     `<td class="n">${fmtE(o.v0, 0)}</td><td class="n ${cls(o.gain)}">${fmtE(o.gain, 0)}</td><td class="n">${fmtE(o.vp)}${o.capped ? `<br><small class="muted">gedeckelt</small>` : ""}</td><td class="n">${fmtE(o.tax)}</td>`}</tr>`).join("")}
   </table></div>${missing.length ? `<p class="note">${missing.length} Fonds ohne Kurs zum Jahresbeginn oder -ende – dafür ist nichts eingerechnet.</p>` : ""}</div>` : `<div class="card"><p class="muted">Keine Fonds im Bestand ${Y}.</p></div>`}
-  <div class="card"><h2>So wird gerechnet</h2><p class="note">Je Anteil: <b>Basisertrag</b> = Kurs zum Jahresbeginn × Basiszins (${bz != null ? String(bz).replace(".", ",") + " %" : "–"}) × 70 %, höchstens die Wertsteigerung im Jahr plus Ausschüttungen. <b>Vorabpauschale</b> = Basisertrag − Ausschüttungen. Für Anteile, die du ${Y} gekauft hast, zählt je vollem Monat vor dem Kaufmonat ein Zwölftel weniger. Danach Teilfreistellung (Aktienfonds 30 %, Mischfonds 15 %), dein freier Sparerpauschbetrag und 26,375 % Abgeltungsteuer inkl. Soli – ohne Kirchensteuer. Die Vorabpauschale gilt als am ersten Werktag ${Y + 1} zugeflossen und wird beim späteren Verkauf vom Gewinn abgezogen, du zahlst also nicht doppelt. Verkaufte Anteile, Aktien, Krypto und ETCs (z. B. Gold) sind nicht betroffen, ebenso das Altersvorsorgedepot. „Wert 1.1.“ und „Zuwachs“ beziehen sich auf deine heutigen Anteile. Kurse: Tagesschlusskurse aus dem Kursverlauf (Handelsplatzkurs statt Rücknahmepreis – kleine Abweichungen möglich).</p></div>`;
+  <div class="card"><h2>So wird gerechnet</h2><p class="note">Je Anteil: <b>Basisertrag</b> = Kurs zum Jahresbeginn × Basiszins (${String(bz).replace(".", ",")} %${assumed ? ", angenommen" : ""}) × 70 %, höchstens die Wertsteigerung im Jahr plus Ausschüttungen. <b>Vorabpauschale</b> = Basisertrag − Ausschüttungen. Für Anteile, die du ${Y} gekauft hast, zählt je vollem Monat vor dem Kaufmonat ein Zwölftel weniger. Danach Teilfreistellung (Aktienfonds 30 %, Mischfonds 15 %), dein freier Sparerpauschbetrag und 26,375 % Abgeltungsteuer inkl. Soli – ohne Kirchensteuer. Die Vorabpauschale gilt als am ersten Werktag ${Y + 1} zugeflossen und wird beim späteren Verkauf vom Gewinn abgezogen, du zahlst also nicht doppelt. Verkaufte Anteile, Aktien, Krypto und ETCs (z. B. Gold) sind nicht betroffen, ebenso das Altersvorsorgedepot. „Wert 1.1.“ und „Zuwachs“ beziehen sich auf deine heutigen Anteile. Kurse: Tagesschlusskurse aus dem Kursverlauf (Handelsplatzkurs statt Rücknahmepreis – kleine Abweichungen möglich).</p></div>`;
   v.querySelector("#vpYear").onchange = e => { vpYear = +e.target.value; render(); };
-  v.querySelector("#vpBz").onchange = e => { localStorage.setItem("depot.vpBz." + Y, e.target.value); render(); };
+  v.querySelector("#vpBz").onchange = e => { if(e.target.value === "") localStorage.removeItem("depot.vpBz." + Y); else localStorage.setItem("depot.vpBz." + Y, e.target.value.replace(",", ".")); render(); };
   v.querySelector("#vpFsa").onchange = e => { if(e.target.value === "") localStorage.removeItem("depot.vpFsa"); else localStorage.setItem("depot.vpFsa", e.target.value); render(); };
   v.querySelectorAll(".vpart").forEach(s => s.onchange = () => { localStorage.setItem("depot.vpArt." + s.dataset.k, s.value); render(); });
   const before = histLoad, pl = loadPriceHistory(A.all);
