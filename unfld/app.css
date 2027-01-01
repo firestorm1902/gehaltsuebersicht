@@ -93,7 +93,7 @@ img.gar,.pic.hell{filter:drop-shadow(0 0 .6px rgb(35 45 48/.45)) drop-shadow(0 2
 .wx{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;background:var(--sand);border-radius:16px;padding:9px 15px;margin-bottom:20px}
 .wx svg{width:30px;height:30px;flex:none;fill:none;stroke:var(--fir);stroke-width:1.600;stroke-linecap:round;stroke-linejoin:round}
 .wx+.wx{margin-top:-12px}.wx.cal{background:none;border:1px solid var(--line)}.wx b{font-weight:600}.wx span{flex:1;line-height:1.35}.wx small{display:block;color:var(--mut);font-size:13.500px}
-.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:18px 0 12px}
+.days{display:flex;gap:4px;margin:18px 0 12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;position:relative}.days::-webkit-scrollbar{display:none}.days button{flex:none;width:calc((100% - 24px)/7)}.days .alt b{color:var(--mut)}.days .tick{position:absolute;bottom:1px;width:11px;height:11px;stroke:var(--fir);fill:none;stroke-width:3.500}.days [aria-pressed=true] .tick{stroke:var(--on)}.vtag{margin:18px 0 14px}.vwas{margin:2px 0 12px}
 .days button{display:grid;justify-items:center;padding:7px 0;border-radius:12px;font-size:13px;line-height:1.35;color:var(--mut);min-height:52px;position:relative}
 .days .rt::after{content:"";position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--fir)}.days .rt[aria-pressed=true]::after{background:var(--on)}.rband>svg:last-child{width:20px;height:20px;stroke:var(--mut)}
 .days b{font-weight:600;font-size:15px;color:var(--ink)}

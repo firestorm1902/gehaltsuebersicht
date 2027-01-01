@@ -6,7 +6,7 @@ function reiseN(k) { const t = S.pack, d = tagDatum(k), s = platzVon(k); if (!t?
 // Angezogen ist angezogen: Dann zählt, was für den Tag vermerkt ist
 const reiseOffen = d => S.plans[d]?.worn ? null : reiseN(d);
 // Der Reisetag, um den es gerade geht: der im offenen Fenster, sonst der unter Heute gewählte
-const tagHier = () => $("#ptag") ? +$("#ptag").dataset.day : U.tab === "heute" ? reiseOffen(festKey()) : null;
+const tagHier = () => $("#ptag") ? +$("#ptag").dataset.day : U.tab === "heute" && U.day >= 0 ? reiseOffen(festKey()) : null;
 // Nach einer Änderung neu zeichnen, ohne dass etwas springt. auf = das Fenster des Tages war offen
 function tagZeig(n, auf = !!$("#ptag")) {
   const v = $("#view"), y = v.scrollTop, s = auf && $("#ptag") ? $("#over .sheet").scrollTop : 0; save(); render(); v.scrollTop = y; if (auf) { packTag(n); $("#over .sheet").scrollTop = s; }

@@ -35,26 +35,29 @@ function gesternNehmen() {
   const d = festKey(), h = planFor(d), jetzt = lookFor(d).p; if (jetzt && lookKey(jetzt.map(i => i.id)) === lookKey(p.map(i => i.id)) && h.ids) return toast("Das Outfit von gestern ist schon ausgewählt");
   let kt; change(() => "Heute wieder das Outfit von gestern" + (kt ? `. ${kt}` : ""), () => { kt = ausKoffer(p, d); S.plans[d] = {occ:h.occ, idx:h.idx, ids:p.map(i => i.id)}; }); U.unfold = true; render();
 }
-// alt = Teile von gestern, sonst geht es um den gewählten Tag
-function bauSheet(alt) {
-  const date = festKey(), heute = lookFor(date), {ctx} = heute, p = alt || heute.p, left = alt ? () => 1 : heute.left, me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && drunterNicht(p, date, left) === "" ? !!shirtIn(p) : S.drunter, alt:!!alt};
+// alt = Teile von gestern, sonst geht es um den gewählten Tag. verg = {k, occ} für einen vergangenen Tag, alt ist dann das bisherige Outfit
+function bauSheet(alt, verg) {
+  const date = verg?.k || festKey(), heute = lookFor(date), {ctx} = heute, p = alt || heute.p, left = alt ? () => 1 : heute.left, me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && drunterNicht(p, date, left) === "" ? !!shirtIn(p) : S.drunter, alt:!!alt, verg};
   const tag = U.day ? new Date(tagDatum(date) + "T12:00").toLocaleDateString("de-DE", {weekday:"long"}) : "heute", art = Object.keys(TYPES), col = Object.keys(COLORS), weg = alt ? new Set() : kofferWeg(date);
   // Gewähltes zuerst, dann Sauberes, dann nach Art und Farbe
   const rang = i => (me.ids.has(i.id) ? 0 : left(i) > 0 && !weg.has(i.id) ? 1 : 2) * 1e6 + art.indexOf(i.type) * 1000 + col.indexOf(i.color);
   const rows = BAU.map(c => { const l = S.items.filter(i => TYPES[i.type].c === c).sort((a, b) => rang(a) - rang(b)); return l.length ? `<section><h3>${CATS[c]}</h3><div class="reihe">${l.map(i => `<button type="button" data-a="bauset" data-id="${i.id}" aria-label="${esc(itemName(i))}${weg.has(i.id) ? ", im Koffer" : left(i) > 0 ? "" : ", in der Wäsche"}"><span class="th">${pic(i)}</span><small>${esc(i.name || TYPES[i.type].n)}</small>${weg.has(i.id) ? "<em>Koffer</em>" : left(i) > 0 ? "" : `<em>Wäsche</em>`}</button>`).join("")}</div></section>` : ""; }).join("");
-  sheet(alt ? "Was hattest du gestern an?" : `Outfit für ${tag}`, `<div id="bau"><div class="kopfz"><div class="bild" inert></div><div class="tipps"><div role="status"></div><button class="link" data-a="bauleer">Alles ablegen</button></div></div><label class="chk drunter" hidden><input type="checkbox" data-c="baushirt"${me.drunter ? " checked" : ""}><span>T-Shirt drunter<small></small></span></label><div class="wahl">${rows}</div><button class="btn main" data-a="bauok">${alt ? "Merken und heute wieder nehmen" : U.day ? "Einplanen" : "Für heute nehmen"}</button></div>`, {full:true, onClose() { if (bau === me) bau = null; }});
+  sheet(verg ? `Outfit vom ${vergTag(tagDatum(date))}` : alt ? "Was hattest du gestern an?" : `Outfit für ${tag}`, `<div id="bau"><div class="kopfz"><div class="bild" inert></div><div class="tipps"><div role="status"></div><button class="link" data-a="bauleer">Alles ablegen</button></div></div><label class="chk drunter" hidden><input type="checkbox" data-c="baushirt"${me.drunter ? " checked" : ""}><span>T-Shirt drunter<small></small></span></label><div class="wahl">${rows}</div><button class="btn main" data-a="bauok">${verg ? "So getragen" : alt ? "Merken und heute wieder nehmen" : U.day ? "Einplanen" : "Für heute nehmen"}</button></div>`, {full:true, onClose() { if (bau === me) bau = null; }});
   bauZeigen();
 }
 function bauZeigen() {
   const me = bau, r = $("#bau"); if (!me || !r) return; const p = bauTeile(), los = bauFehlt(p);
   r.querySelectorAll("[data-a=bauset]").forEach(b => b.setAttribute("aria-pressed", me.ids.has(b.dataset.id)));
-  r.querySelector(".tipps>div").innerHTML = (me.alt ? [los ? los + "." : "Wird für gestern als getragen vermerkt."] : bauTipps(mitShirt(p), me.ctx, me.left)).map(t => `<p>${esc(t)}</p>`).join("");
+  r.querySelector(".tipps>div").innerHTML = (me.alt ? [los ? los + "." : me.verg ? "Wird für diesen Tag als getragen vermerkt." : "Wird für gestern als getragen vermerkt."] : bauTipps(mitShirt(p), me.ctx, me.left)).map(t => `<p>${esc(t)}</p>`).join("");
   const h = r.querySelector(".drunter"), sh = bauShirt(p), nicht = drunterNicht(p, me.date, me.left), box = h.querySelector("input"); h.hidden = nicht === null; box.disabled = !!nicht; box.checked = !nicht && me.drunter; h.querySelector("small").textContent = nicht || (sh ? itemName(sh) : "");
   r.querySelector("[data-a=bauok]").disabled = !!los; r.querySelector("[data-a=bauleer]").hidden = !p.length;
   r.querySelector(".bild").innerHTML = p.length ? zwiebel(mitShirt(p), "") : `<p class="mut sm">Tippe unten Teile an.</p>`;
 }
 function bauNehmen() {
   const me = bau, p = me && bauTeile(); if (!me || bauFehlt(p)) return;
+  if (me.verg) {
+    const {k, occ} = me.verg, l = mitShirt(p).map(i => i.id); vergNeu(`${vergTag(tagDatum(k))} ist vermerkt`, () => vergSetzen(k, l, occ)); U.platzTag = tagDatum(k); U.platz = platzVon(k); return render();
+  }
   const l = mitShirt(p), rn = me.alt ? null : reiseOffen(me.date);
   if (rn !== null) { change(`Dein Outfit für Reisetag ${tagDes(S.pack, rn) + 1} steht`, () => tagSetzen(rn, l.map(i => i.id))); closeSheet(); U.unfold = true; return render(); }
   if (!drunterNicht(p, me.date, me.left) && oberIn(p)) S.drunter = me.drunter;

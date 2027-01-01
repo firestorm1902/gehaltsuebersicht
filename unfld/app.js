@@ -210,11 +210,12 @@ function geschmackTxt() {
 }
 const V = {
   heute() {
+    if (U.day < 0) return head() + `<h1>Was du anhattest</h1>${tageHtml()}${vergHtml(festKey())}<button class="link" style="display:block;margin:24px auto 0" data-a="day" data-v="0">Zurück zu heute</button>`;
     const key = festKey(), date = tagDatum(key), viele = plaetze(date), {p, ctx, w, pl, wash, left} = lookFor(key), unten = platzUnten(viele, platzVon(key), pl.worn), hr = new Date().getHours();
     const hi = (hr < 11 ? "Guten Morgen" : hr < 18 ? "Hallo" : "Guten Abend") + (S.profile.name ? ", " + esc(S.profile.name) : "");
     const weg = kofferWeg(date), old = oldItems().find(i => !weg.has(i.id)), unf = U.unfold, has = c => S.items.some(i => TYPES[i.type].c === c), rn = reiseN(key), auf = rn !== null && !pl.worn, rw = auf ? (S.pack.wash?.[rn] || []).map(byId).filter(Boolean) : []; U.unfold = false;
     return head() + `<h1>${hi}</h1>
-    <div class="days">${[0,1,2,3,4,5,6].map(n => { const d = new Date(addDays(today(), n) + "T12:00"), rt = reiseN(addDays(today(), n)) !== null; return `<button data-a="day" data-v="${n}" aria-pressed="${n === U.day}" aria-label="${d.toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"})}${rt ? `, Reise ${esc(S.pack.dest)}` : ""}"${rt ? ` class="rt"` : ""}>${n ? d.toLocaleDateString("de-DE", {weekday:"short"}).replace(".", "") : "Heute"}<b>${d.getDate()}</b></button>`; }).join("")}</div>
+    ${tageHtml()}
     <div id="htag">${rn === null ? "" : reiseBand(rn, pl.worn)}${rn === null ? `<button class="wx" data-a="weather">${ico(w.icon)}<span><b>${w.main}</b><small>${esc(w.sub)}</small></span></button>` : reiseWxTag(rn)}
     ${calRow(date, pl.occ)}
     ${heuteReihe(date)}${chips(OCCS, pl.occ, auf ? "ptagocc" : "occ")}
@@ -289,11 +290,11 @@ function render() {
   tb.querySelectorAll("button").forEach(b => b.dataset.v === U.tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   const ind = tb.firstChild, at = names.indexOf(U.tab);
   if (ind.dataset.at !== String(at)) { const ms = 280 + 120 * Math.abs(at - (ind.dataset.at ?? at)); ind.style.transitionDuration = ms + "ms"; ind.style.transform = `translateX(${at * 100}%)`; if (ind.dataset.at && !calm()) ind.animate([{scale:"1 1"}, {scale:"1.350 .92", offset:.4}, {scale:"1 1"}], {duration:ms, easing:"ease-in-out"}); ind.dataset.at = at; }
-  const cs = v.querySelector(".chips"), x = cs ? cs.scrollLeft : 0, same = v.dataset.tab === U.tab;
+  const cs = v.querySelector(".chips"), x = cs ? cs.scrollLeft : 0, same = v.dataset.tab === U.tab, tl = same ? v.querySelector(".days")?.scrollLeft ?? null : null;
   v.innerHTML = V[U.tab]() + verBtn(); v.dataset.tab = U.tab;
   const c2 = v.querySelector(".chips"); if (same && c2) c2.scrollLeft = x;
   if (U.tab === "schrank") regalStart(); else regalAuf = true;
-  edges(); roll(); if (U.tab === "heute") reiseWxHeute();
+  edges(); roll(); if (U.tab === "heute") { tageRollen(tl); reiseWxHeute(); }
 }
 function go(tab, fromBack) {
   if (!S.ready) return; closeSheet();
@@ -854,6 +855,7 @@ function drawMore() {
   <button class="btn main" data-a="mcadd"${n ? "" : ` aria-disabled="true"`}>${n > 1 ? `${n} Teile hinzufügen` : "Hinzufügen"}</button><p class="err" id="mcerr" role="alert" hidden></p>`;
 }
 function pieceSheet(id) {
+  if (U.tab === "heute" && U.day < 0 && !$("#ptag")) return vergTausch(id);
   const rn = tagHier(); if (rn !== null) return packTauschSheet(id, rn);
   const i = byId(id), date = festKey(), {p:cur, left} = lookFor(date), c = TYPES[i.type].c, weg = kofferWeg(date);
   if (planFor(date).worn) return itemSheet(id);
@@ -1029,8 +1031,8 @@ function tagWechsel(z, x = 0) {
   const e = $("#ptag"), n = +e?.dataset.day; if (!e || z === null || z === n) return; const y = $("#over .sheet").scrollTop;
   const l = tagFolge(S.pack); tagSchub(e, l.indexOf(z) > l.indexOf(n) ? 1 : -1, x, () => { packTag(z); const sh = $("#over .sheet"); sh.scrollTop = y; if (!calm()) for (const q of sh.getAnimations()) q.cancel(); return $("#ptag"); });
 }
-// Dasselbe unter Heute, für heute und die sechs Tage danach
-const heuteTag = (n, r) => n + r < 0 || n + r > 6 ? null : n + r;
+// Dasselbe unter Heute, für heute, die sechs Tage danach und die vergangenen
+const heuteTag = (n, r) => n + r < -VERG_MAX || n + r > 6 ? null : n + r;
 function heuteWechsel(z, x = 0) { const y = $("#view").scrollTop; tagSchub($("#htag"), z > U.day ? 1 : -1, x, () => { U.day = z; render(); $("#view").scrollTop = y; return $("#htag"); }); }
 function packTag(n) {
   const t = S.pack, p = t?.looks[n]?.map(byId).filter(Boolean); if (!p?.length) return; const occ = t.occs?.[n] || t.occ, fehlt = schickFehlt(p, imSchrank(S.items), occ);
@@ -1113,7 +1115,7 @@ const A = {
   ptagas(b) { S.look = b.dataset.v; save(); render(); packTag(+$("#ptag").dataset.day); $(`#ptag [data-a=ptagas][data-v="${S.look}"]`).focus({preventScroll:true}); },
   ptauschok(b) { const {id, to} = b.dataset, day = tagVon(b), top = $("#view").scrollTop; change(to ? `${itemName(byId(to))} kommt mit` : `${itemName(byId(id))} bleibt zu Hause${day === null ? "" : `, ${tagName(day)}`}`, () => { if (day === null && S.pack.plus) S.pack.plus = S.pack.plus.filter(x => x !== id); S.pack = packTausch(S.pack, byId, id, to, day); }); closeSheet(); render(); $("#view").scrollTop = top; },
   piece(b) { const t = b.closest("#ptag"); if (t) packTauschSheet(b.dataset.id, +t.dataset.day); else if (b.closest("#stuhl")) A.item(b); else pieceSheet(b.dataset.id); }, item(b) { const [img, side] = kartenBild(b); itemSheet(b.dataset.id, img, side); },
-  swap(b) { const d = festKey(), {p, pl} = lookFor(d), sh = shirtIn(p); let n = p.map(i => i.id === b.dataset.id ? byId(b.dataset.to) : i).filter(Boolean); if (sh && shirtIn(n) !== sh) n = n.filter(i => i !== sh); const los = () => { S.plans[d] = {...pl, ids:n.map(i => i.id)}; return ausKoffer(n, d); }; closeSheet(); if (n.some(i => kofferWeg(d).has(i.id))) { let t; change(() => t, () => { t = los(); }); } else { los(); save(); } render(); },
+  swap(b) { const d = festKey(), {p, pl} = U.day < 0 ? vergWas(d) : lookFor(d), sh = shirtIn(p); let n = p.map(i => i.id === b.dataset.id ? byId(b.dataset.to) : i).filter(Boolean); if (sh && shirtIn(n) !== sh) n = n.filter(i => i !== sh); if (U.day < 0) return vergNeu(`${vergTag(tagDatum(d))} ist geändert`, () => vergSetzen(d, n.map(i => i.id), vergWas(d).occ)); const los = () => { S.plans[d] = {...pl, ids:n.map(i => i.id)}; return ausKoffer(n, d); }; closeSheet(); if (n.some(i => kofferWeg(d).has(i.id))) { let t; change(() => t, () => { t = los(); }); } else { los(); save(); } render(); },
   more:b => moreSheet(b.dataset.id),
   tint:b => tintSheet(b.dataset.id), farbe:b => tintSheet(b.dataset.id, false),
   bild(b) { S.bild = b.dataset.v; save(); render(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); },
@@ -1150,7 +1152,7 @@ const A = {
     sheet("Getragen zurücksetzen?", `<div class="stack"><div class="hero" style="height:170px">${foto(i)}</div><div class="note warn" role="alert"><b>${esc(itemName(i))}</b> steht danach wieder auf „0-mal getragen“${i.wears ? `. Bisher waren es ${i.wears}-mal` : ""}. Auch „Zuletzt getragen“ und die Zählung im Rückblick werden gelöscht.</div><p class="sm mut">Ob es sauber oder in der Wäsche ist, bleibt unverändert.</p><button class="btn weg" data-a="nullen" data-id="${i.id}">Ja, zurücksetzen</button><button class="btn" data-a="item" data-id="${i.id}">Abbrechen</button></div>`);
   },
   nullen(b) { const i = byId(b.dataset.id); buzz(8); closeSheet(); change(`${itemName(i)}: Getragen zurückgesetzt`, () => { i.wears = 0; i.last = null; i.ab = today(); }); render(); },
-  ...RUECKBLICK, gestern:() => gesternNehmen(), unter:unterWahl, tauschf:tauschFilter, ...STUHLA, ...KOFFERA, ...REISEWXA, ...REISETAGA, ...MEHRA, stuhlzeigen() { S.regal = "stuhl"; save(); go("schrank"); },
+  ...RUECKBLICK, gestern:() => gesternNehmen(), unter:unterWahl, tauschf:tauschFilter, ...STUHLA, ...KOFFERA, ...REISEWXA, ...REISETAGA, ...MEHRA, ...VERGA, stuhlzeigen() { S.regal = "stuhl"; save(); go("schrank"); },
   regal(b) { if (regalVor(b)) A.item(b); },
   lookas(b) { if ((S.look || "") === b.dataset.v) return; S.look = b.dataset.v; save(); U.unfold = true; render(); $(`#view [data-a=lookas][data-v="${S.look}"]`).focus({preventScroll:true}); if (S.look) $("#view .look").scrollIntoView({block:"start", behavior:calm() ? "auto" : "smooth"}); },
   tnway(b) { if (tn.mode === b.dataset.v) return; stopCam(); tn.mode = b.dataset.v; drawTint(); $(`#tn [data-a=tnway][data-v="${tn.mode}"]`).focus({preventScroll:true}); },

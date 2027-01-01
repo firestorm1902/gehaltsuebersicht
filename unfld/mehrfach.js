@@ -9,7 +9,7 @@ function plaetze(d) {
 // Welches Outfit unter Heute gerade offen ist. Beim Wechsel des Tags das erste, das noch nicht angezogen ist.
 function heutePlatz() {
   const d = addDays(today(), U.day), n = plaetze(d);
-  if (U.platzTag !== d) { U.platzTag = d; U.platz = Math.max(0, Array.from({length:n}, (_, s) => s).findIndex(s => !S.plans[tagKey(d, s)]?.worn)); }
+  if (U.platzTag !== d) { U.platzTag = d; U.platz = U.day < 0 ? 0 : Math.max(0, Array.from({length:n}, (_, s) => s).findIndex(s => !S.plans[tagKey(d, s)]?.worn)); }
   return Math.min(U.platz, n - 1);
 }
 const tagName = n => { const t = S.pack, d = tagDes(t, n), l = tagOutfits(t, d); return `Tag ${d + 1}${l.length > 1 ? `, Outfit ${l.indexOf(n) + 1}` : ""}`; };
@@ -27,10 +27,10 @@ let mehrFuer = null;
 const MEHRA = {
   mehr() {
     const auf = !!$("#ptag"), n = tagHier(), d = auf ? addDays(S.pack.start || today(), tagDes(S.pack, n)) : tagDatum(festKey()); mehrFuer = {auf, d, tag:n !== null ? tagDes(S.pack, n) : auf ? null : reiseN(d)};
-    sheet("Weiteres Outfit", `<div class="stack" style="gap:14px"><p>Wofür brauchst du es?</p>${chips(OCCS, "", "mehrok", true)}<p class="sm mut">Du bekommst einen eigenen Vorschlag und kannst alles daran ändern. Der Rest des Tages bleibt, wie er ist.</p></div>`);
+    sheet("Weiteres Outfit", `<div class="stack" style="gap:14px"><p>Wofür brauchst du es?</p>${chips(OCCS, "", "mehrok", true)}<p class="sm mut">${!auf && d < today() ? "Danach wählst du die Teile aus." : "Du bekommst einen eigenen Vorschlag und kannst alles daran ändern."} Der Rest des Tages bleibt, wie er ist.</p></div>`);
   },
   mehrok(b) {
-    const o = b.dataset.v, m = mehrFuer; if (!m) return;
+    const o = b.dataset.v, m = mehrFuer; if (!m) return; if (!m.auf && m.d < today()) return vergBau(tagKey(m.d, plaetze(m.d)), [], o);
     if (m.tag !== null) {
       const t = S.pack, r = tagZusatz(t, byId, S.items, m.tag, o, packWx(t, m.tag), {style:S.profile.style, today:today()}); if (!r) return toast("Mit den sauberen Teilen geht gerade kein weiteres Outfit.");
       change(`${OCCS[o][0]} ist an Tag ${m.tag + 1} dazugekommen`, () => { S.pack = r.pack; });
