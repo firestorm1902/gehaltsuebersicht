@@ -112,7 +112,7 @@
 </head>
 <body>
 <script src="../apps-nav.js"></script>
-<script>const APP_VERSION = "6.15.1"; // bei jeder Änderung erhöhen
+<script>const APP_VERSION = "6.16.0"; // bei jeder Änderung erhöhen
 document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("appVersion"); if(v) v.textContent = "v" + APP_VERSION; });</script>
 
 <div class="app-container">
@@ -437,21 +437,38 @@ document.addEventListener("DOMContentLoaded", () => { const v = document.getElem
     }
     function updateBalance(i, v) { state.pockets[i].balance = parseFloat(v) || 0; render(); }
     function updateMonthly(i, v) { state.pockets[i].monthly = parseFloat(v) || 0; render(); }
+    // Aufteilung eines abgeschlossenen Monats auf die Pockets. Ältere Einträge haben sie nicht gespeichert:
+    // dann nur, wenn die heutigen Monatsraten genau die damalige Summe ergeben (sonst unbekannt → null).
+    function historyParts(h) {
+        if (Array.isArray(h.parts)) return h.parts;
+        const cur = state.pockets.filter(p => p.monthly).map(p => ({ id: p.id, a: p.monthly }));
+        return Math.abs(cur.reduce((s, x) => s + x.a, 0) - h.amount) < 0.005 ? cur : null;
+    }
+    const euro = v => v.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
     async function deleteHistoryItem(i) {
-        if (!await APPFX.confirm({ title: 'Eintrag aus dem Verlauf löschen?', text: 'Du kannst das danach noch 5 Sekunden rückgängig machen.' })) return;
+        const h = state.history[i], parts = historyParts(h);
+        const list = parts ? parts.map(x => { const p = state.pockets.find(p => p.id === x.id); return p ? `${p.name} −${euro(x.a)}` : null; }).filter(Boolean) : [];
+        const text = parts
+            ? `Die ${euro(h.amount)} werden wieder von den Pockets abgezogen: ${list.join(', ') || '–'}. Du kannst das danach noch 5 Sekunden rückgängig machen.`
+            : `Bei diesem älteren Eintrag ist nicht gespeichert, wie sich die ${euro(h.amount)} auf die Pockets verteilt haben – es wird nur der Eintrag gelöscht. Passe die Kontostände bitte selbst an.`;
+        if (!await APPFX.confirm({ title: `${h.date} rückgängig machen?`, text, ok: parts ? 'Abziehen & löschen' : 'Nur Eintrag löschen' })) return;
         const rows = () => [...document.querySelectorAll('#historyList > .item')].map((r, j) => [r.textContent.trim() + '#' + j, r]);
         const all = document.querySelectorAll('#historyList > .item'), el = all[all.length - 1 - i]; // Liste ist umgekehrt sortiert
-        const snap = JSON.stringify(state.history);
-        APPFX.removeAndClose(el, rows, () => { state.history.splice(i, 1); render(); });
-        APPFX.toast('Eintrag gelöscht', { action: 'Rückgängig', onAction: () => { state.history = JSON.parse(snap); render(); } });
+        const snap = JSON.stringify({ history: state.history, pockets: state.pockets });
+        APPFX.removeAndClose(el, rows, () => {
+            if (parts) parts.forEach(x => { const p = state.pockets.find(p => p.id === x.id); if (p) p.balance = Math.round((p.balance - x.a) * 100) / 100; });
+            state.history.splice(i, 1); render();
+        });
+        APPFX.toast(parts ? `${euro(h.amount)} von den Pockets abgezogen` : 'Eintrag gelöscht', { action: 'Rückgängig', onAction: () => { const o = JSON.parse(snap); state.history = o.history; state.pockets = o.pockets; render(); } });
     }
 
     // Hold to Confirm statt Klick: verhindert versehentliches doppeltes Buchen
     APPFX.hold(document.getElementById('monthBtn'), () => executeMonth(), 900);
     function executeMonth() {
         let total = 0;
-        state.pockets.forEach(p => { p.balance += p.monthly; total += p.monthly; });
-        state.history.push({ date: new Date().toLocaleString('de-DE', { month: 'long', year: 'numeric' }), amount: total });
+        const parts = [];
+        state.pockets.forEach(p => { p.balance += p.monthly; total += p.monthly; if (p.monthly) parts.push({ id: p.id, a: p.monthly }); });
+        state.history.push({ date: new Date().toLocaleString('de-DE', { month: 'long', year: 'numeric' }), amount: total, parts }); // parts: damit Löschen genau zurückbucht
         render();
     }
 
