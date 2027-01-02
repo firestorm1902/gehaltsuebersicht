@@ -28,13 +28,32 @@ function bauTipps(p, {temp, wet}, left) {
   const wash = p.filter(i => left(i) <= 0); if (wash.length) out.push(`Vorher waschen: ${wash.map(itemName).join(", ")}.`);
   return out;
 }
-// Outfit von gestern noch einmal: Ist für gestern nichts vermerkt, fragt unfld erst, was es war.
-const gesternTag = () => addDays(today(), -1), gesternKnopf = () => `<button class="btn selbst" data-a="gestern">${ico("undo")}Outfit von gestern</button>`;
-function gesternNehmen() {
-  const pl = S.plans[gesternTag()], p = pl?.ids?.map(byId).filter(Boolean) || []; if (!pl?.worn || bauFehlt(p)) return bauSheet(p);
-  const d = festKey(), h = planFor(d), jetzt = lookFor(d).p; if (jetzt && lookKey(jetzt.map(i => i.id)) === lookKey(p.map(i => i.id)) && h.ids) return toast("Das Outfit von gestern ist schon ausgewählt");
-  let kt; change(() => "Heute wieder das Outfit von gestern" + (kt ? `. ${kt}` : ""), () => { kt = ausKoffer(p, d); S.plans[d] = {occ:h.occ, idx:h.idx, ids:p.map(i => i.id)}; }); U.unfold = true; render();
+// Ein früheres Outfit heute noch einmal: Zur Wahl steht, was in den letzten Tagen vermerkt, eingeplant oder für die Reise gepackt war.
+const gesternTag = () => addDays(today(), -1), fruehKnopf = () => `<button class="btn selbst" data-a="frueher">${ico("undo")}Outfit von einem früheren Tag</button>`;
+function fruehListe() {
+  const l = []; for (let n = 1; n <= VERG_MAX; n++) { const d = addDays(today(), -n), m = plaetze(d); for (let s = 0; s < m; s++) { const k = tagKey(d, s), v = vergWas(k); if (v.p.length && !bauFehlt(v.p)) l.push({...v, k, d, nr:m > 1 ? s + 1 : 0}); } } return l;
 }
+function fruehSheet() {
+  const l = fruehListe(), rn = reiseOffen(festKey()), zahl = (n, t) => n ? `${n} ${n === 1 ? "Teil" : "Teile"} ${t}` : "";
+  const zeile = ({k, d, nr, occ, p, ids, worn, reise}) => {
+    const hin = [zahl(ids.length - p.length, "nicht mehr im Schrank"), zahl(p.filter(i => wearsLeft(i) <= 0).length, "in der Wäsche"), rn === null ? "" : zahl(p.filter(i => !S.pack.done.includes(i.id)).length, "nicht im Koffer")].filter(Boolean).join(", ");
+    return `<button type="button" class="li frueh" data-a="fruehok" data-k="${k}"><div class="tx"><h3>${d === gesternTag() ? "Gestern" : vergTag(d)}${nr ? `, Outfit ${nr}` : ""}</h3><span class="mut sm">${OCCS[occ][0]}${worn ? "" : reise ? ", für die Reise geplant" : ", war eingeplant"}</span>${hin ? `<span class="sm mut">${hin}</span>` : ""}</div><div class="mini">${p.map(i => `<span title="${esc(itemName(i))}">${pic(i)}</span>`).join("")}</div>${ico("chev")}</button>`;
+  };
+  sheet("Früheres Outfit", `${l.length ? `<p class="mut" style="margin-bottom:8px">Tippe auf ein Outfit, dann steht es für heute bereit.</p>${l.map(zeile).join("")}` : `<p>Für die letzten ${VERG_MAX} Tage ist noch kein Outfit vermerkt.</p>`}${S.plans[gesternTag()]?.worn ? "" : `<button class="btn${l.length ? "" : " main"}" data-a="gestern" style="width:100%;margin-top:20px">Outfit von gestern eintragen</button>`}`);
+}
+// Macht l zum Outfit, das unter Heute gerade offen ist. Auf Reisen steht es in der Packliste.
+function heuteNehmen(l) {
+  const d = festKey(), rn = reiseOffen(d), ids = l.map(i => i.id); if (rn !== null) { tagSetzen(rn, ids); return ""; }
+  const kt = ausKoffer(l, tagDatum(d)), h = planFor(d); S.plans[d] = {occ:h.occ, idx:h.idx, ids}; return kt;
+}
+function heuteZeigen() { closeSheet(); U.unfold = true; render(); $("#view .look")?.scrollIntoView({block:"center"}); }
+function fruehNehmen(k) {
+  const {p} = vergWas(k), d = festKey(), jetzt = lookFor(d).p; if (!p.length || S.plans[d]?.worn) return;
+  if (jetzt && lookKey(jetzt.map(i => i.id)) === lookKey(p.map(i => i.id)) && (reiseOffen(d) !== null || planFor(d).ids)) return toast("Dieses Outfit ist schon ausgewählt");
+  const g = tagDatum(k); let kt; change(() => `Heute wieder das Outfit von ${g === gesternTag() ? "gestern" : vergTag(g)}` + (kt ? `. ${kt}` : ""), () => { kt = heuteNehmen(p); }); heuteZeigen();
+}
+// Was gestern dran war, ist nicht vermerkt: Dann fragt unfld erst nach
+const gesternNehmen = () => bauSheet(vergWas(gesternTag()).p);
 // alt = Teile von gestern, sonst geht es um den gewählten Tag. verg = {k, occ} für einen vergangenen Tag, alt ist dann das bisherige Outfit
 function bauSheet(alt, verg) {
   const date = verg?.k || festKey(), heute = lookFor(date), {ctx} = heute, p = alt || heute.p, left = alt ? () => 1 : heute.left, me = bau = {day:U.day, date, ctx, left, ids:new Set(ohneShirt(p || []).map(i => i.id)), shirt:p && shirtIn(p)?.id, drunter:p && drunterNicht(p, date, left) === "" ? !!shirtIn(p) : S.drunter, alt:!!alt, verg};
@@ -62,8 +81,8 @@ function bauNehmen() {
   if (rn !== null) { change(`Dein Outfit für Reisetag ${tagDes(S.pack, rn) + 1} steht`, () => tagSetzen(rn, l.map(i => i.id))); closeSheet(); U.unfold = true; return render(); }
   if (!drunterNicht(p, me.date, me.left) && oberIn(p)) S.drunter = me.drunter;
   if (me.alt) {
-    const g = gesternTag(), hk = festKey(), h = planFor(hk); let kt; change(() => "Für gestern vermerkt und heute wieder dran" + (kt ? `. ${kt}` : ""), () => { kt = ausKoffer(l, today()); for (const i of l) if (!i.last || i.last < g) { i.wears++; i.used = Math.min(999, (i.used || 0) + 1); i.last = g; } S.plans[g] = {occ:S.plans[g]?.occ || S.occ, idx:0, ids:l.map(i => i.id), worn:true}; S.plans[hk] = {occ:h.occ, idx:h.idx, ids:l.map(i => i.id)}; });
-    closeSheet(); U.unfold = true; return render();
+    const g = gesternTag(); let kt; change(() => "Für gestern vermerkt und heute wieder dran" + (kt ? `. ${kt}` : ""), () => { vergSetzen(g, l.map(i => i.id), vergWas(g).occ); kt = heuteNehmen(l); });
+    return heuteZeigen();
   }
   let kt; change(() => (me.day ? "Dein Outfit ist eingeplant" : "Dein Outfit für heute steht") + (kt ? `. ${kt}` : ""), () => { kt = ausKoffer(l, me.date); const pl = planFor(me.date); S.plans[me.date] = {occ:pl.occ, idx:pl.idx, ids:l.map(i => i.id)}; });
   closeSheet(); U.unfold = true; render();
